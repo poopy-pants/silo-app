@@ -1,0 +1,28 @@
+HOW TO OPEN SILO
+
+First, check the Mac: Apple menu > About This Mac.
+It needs an Apple chip (M1, M2, M3 or newer) and macOS 13.3 or newer.
+Silo can't run on a Mac with an Intel chip.
+
+1. Drag Silo onto the Applications folder next to it. Don't open it from
+   this window.
+2. Open Silo from Applications. Your Mac will say it can't check the app,
+   because Silo isn't registered with Apple yet. Click Done.
+3. Straight after that, open System Settings > Privacy & Security, scroll
+   all the way down, and click Open Anyway next to the message about Silo.
+
+NO "OPEN ANYWAY" BUTTON?
+
+- It only shows up after step 2, and goes away again after about an hour.
+  Do step 2 again, then look.
+- A work or school Mac may not allow it at all. Ask whoever looks after it.
+- If your Mac says Silo is damaged, or the button still isn't there, open
+  the Terminal app, paste this line and press Return. It tells your Mac that
+  you trust this one app, so only do it if you know who sent you Silo:
+
+  xattr -dr com.apple.quarantine /Applications/Silo.app
+
+  Then open Silo from Applications.
+
+You only do this once. Your images stay on your own Mac, in the
+SiloLibrary folder in your home folder.

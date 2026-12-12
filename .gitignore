@@ -1,0 +1,7 @@
+node_modules
+dist
+target
+shots
+Silo to share
+.DS_Store
+*.tsbuildinfo

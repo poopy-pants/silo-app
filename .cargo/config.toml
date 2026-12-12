@@ -1,0 +1,5 @@
+# the built app says nothing about whose computer it was made on
+[build]
+rustflags = ["--remap-path-prefix=/Users/deanwright=/build"]
+[env]
+CFLAGS = "-ffile-prefix-map=/Users/deanwright=/build"

@@ -1,0 +1,243 @@
+/** The details panel: one image's name, size, colours, boards, tags and what's written about it; or, for several, what they share. */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, PencilLine, Plus, Sparkles, X } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
+import { backend, native } from '../backend';
+import { caps, comboFor } from '../keys';
+import { clock, isGif, isPdf, isVideo, tubeOf } from '../poster';
+import { INSPECTOR } from '../rules';
+import { autoTag, canAutoTag, oops, patchItems, say, setView, takeOffBoard, useStore } from '../store';
+import type { Item } from '../types';
+import { isMac } from './bits';
+import { openBoardsMenu } from './menus';
+import { TagField } from './TagField';
+
+/** Keeps typing local and saves it shortly after the last key, on blur, and on the way out. */
+function useDraft(value: string, save: (v: string) => void) {
+  const [v, setV] = useState(value);
+  const latest = useRef({ v: value, saved: value, save });
+  latest.current.save = save;
+  const flush = () => {
+    const l = latest.current;
+    if (l.v !== l.saved) { l.saved = l.v; l.save(l.v); }
+  };
+  const timer = useRef(0);
+  useEffect(() => () => { clearTimeout(timer.current); flush(); }, []);
+  return {
+    value: v,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setV(e.target.value);
+      latest.current.v = e.target.value;
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(flush, 500);
+    },
+    onBlur: flush,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === 'Escape' || (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT')) (e.currentTarget as HTMLElement).blur();
+    },
+  };
+}
+
+const field = 'w-full rounded-lg bg-[var(--field)] px-2.5 py-1.5 text-[13px] outline-none placeholder:text-muted focus:ring-1 focus:ring-ring';
+const line = <div className="my-5 h-px bg-[var(--line)]" />;
+const square = 'grid size-[26px] place-items-center rounded-[7px] bg-[var(--pill)] text-muted hover:bg-[var(--pill-on)] hover:text-fg';
+
+/** A heading in small capitals; `act` shows the keys that go straight to it. */
+function Label({ children, act, className = '' }: { children: ReactNode; act?: string; className?: string }) {
+  const keys = useStore((s) => (act ? comboFor(act, s.settings.keys) : ''));
+  return (
+    <div className={`mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--faint)] ${className}`}>
+      {children}
+      {keys && <span data-keys className="rounded-[4px] border border-current px-[3px] text-[9px] leading-[13px] tracking-normal opacity-80">{caps(keys).join(isMac ? '' : '+')}</span>}
+    </div>
+  );
+}
+
+/** Enough Markdown for notes: headings, lists, bold, italic, code, links shown as text. */
+function inline(s: string): ReactNode[] {
+  return s.split(/(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\([^)]+\))/g).map((p, i) => {
+    if (p.startsWith('**')) return <b key={i}>{p.slice(2, -2)}</b>;
+    if (/^[*_].+[*_]$/.test(p)) return <i key={i}>{p.slice(1, -1)}</i>;
+    if (p.startsWith('`')) return <code key={i} className="rounded bg-[var(--pill-on)] px-1 text-[12px]">{p.slice(1, -1)}</code>;
+    const link = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    return link ? <span key={i} title={link[2]} className="underline">{link[1]}</span> : p;
+  });
+}
+function Markdown({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('\n').map((l, i) => {
+        const h = l.match(/^(#{1,3})\s+(.*)/);
+        if (h) return <div key={i} className={`font-semibold ${h[1].length === 1 ? 'text-[16px]' : 'text-[14px]'}`}>{inline(h[2])}</div>;
+        const li = l.match(/^\s*[-*]\s+(.*)/);
+        if (li) return <div key={i} className="flex gap-2"><span>•</span><span>{inline(li[1])}</span></div>;
+        return <div key={i}>{l ? inline(l) : ' '}</div>;
+      })}
+    </>
+  );
+}
+
+type Words = 'notes' | 'author' | 'location' | 'context';
+/** Something written about the images: a + until there is, then the words, which a click edits. For several, it's what all of them get. */
+function Writing({ ids, k, many, label, act, hint }: { ids: string[]; k: Words; many?: boolean; label: string; act?: string; hint: string }) {
+  const values = useStore(useShallow((s) => ids.map((id) => s.items[id]?.[k] ?? '')));
+  const same = values.every((v) => v === values[0]), value = same ? values[0] : '';
+  const [editing, setEditing] = useState(false);
+  return (
+    <section data-writing={k} className="mb-5">
+      <Label act={act}>{label}</Label>
+      {editing ? <WritingField ids={ids} k={k} value={value} many={many} hint={hint} done={() => setEditing(false)} />
+        : value || !same ? (
+          <div data-field={k} onClick={() => setEditing(true)} className={`cursor-text break-words text-[13px] leading-[1.5] ${same ? '' : 'italic text-muted'}`}>
+            {!same ? 'Different for each' : k === 'notes' ? <Markdown text={value} /> : value}
+          </div>
+        ) : <button data-field={k} data-add={k} aria-label={`Add ${label.toLowerCase()}`} onClick={() => setEditing(true)} className={square}><Plus size={15} /></button>}
+    </section>
+  );
+}
+function WritingField({ ids, k, value, many, hint, done }: { ids: string[]; k: Words; value: string; many?: boolean; hint: string; done: () => void }) {
+  const draft = useDraft(value, (v) => patchItems(ids, { [k]: many ? v : v.trim() }));
+  const props = { 'data-field': k, placeholder: hint, ...draft, autoFocus: true, onBlur: () => { draft.onBlur(); done(); }, className: `${field} leading-[1.5]` };
+  return many ? <textarea rows={4} {...props} className={`${props.className} resize-none`} /> : <input {...props} />;
+}
+
+/** A web address opens in the browser; the pencil changes it. */
+function Source({ item }: { item: Item }) {
+  const [editing, setEditing] = useState(false);
+  const url = /^https?:\/\/\S+$/i.test(item.sourceUrl.trim()) ? item.sourceUrl.trim() : '';
+  let body: ReactNode;
+  if (editing || (!url && item.sourceUrl)) body = <SourceField item={item} done={() => setEditing(false)} />;
+  else if (url) {
+    body = (
+      <div data-field="source-link" className="flex h-[31px] items-center gap-1 rounded-lg bg-[var(--field)] pl-2.5 pr-1">
+        <button title={`Open in your browser: ${url}`} onClick={() => void backend.openWeb(url).catch(oops)} className="min-w-0 flex-1 truncate text-left text-[13px] text-[var(--here)] hover:underline">{url.replace(/^https?:\/\/(www\.)?/i, '')}</button>
+        <button data-edit-source data-field="source" title="Edit" aria-label="Edit source URL" onClick={() => setEditing(true)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-[var(--pill-on)] hover:text-fg"><PencilLine size={13} /></button>
+      </div>
+    );
+  } else body = <button data-field="source" data-add="source" aria-label="Add a web address" onClick={() => setEditing(true)} className={square}><Plus size={15} /></button>;
+  return <section className="mb-5"><Label act="url">URL</Label>{body}</section>;
+}
+function SourceField({ item, done }: { item: Item; done: () => void }) {
+  const source = useDraft(item.sourceUrl, (sourceUrl) => patchItems([item.id], { sourceUrl: sourceUrl.trim() }));
+  return <input data-field="source" placeholder="https://" {...source} autoFocus onBlur={() => { source.onBlur(); done(); }} className={field} />;
+}
+
+/** The boards they're on, to go to or take them off, and + to put them on another. */
+function Boards({ ids }: { ids: string[] }) {
+  const boards = useStore(useShallow((s) => s.boards.filter((b) => ids.some((id) => s.members[b.id]?.includes(id)))));
+  return (
+    <section data-collections className="mb-5">
+      <Label act="boards">Collections</Label>
+      <div className="flex flex-wrap gap-2">
+        {boards.map((b) => (
+          <span key={b.id} className="group flex h-[26px] items-center rounded-[7px] bg-[var(--pill-on)] text-[12px] font-semibold uppercase">
+            <button title={`Go to ${b.name}`} onClick={() => { useStore.setState({ preview: null }); setView(`board:${b.id}`); }} className="max-w-[180px] truncate pl-2.5 pr-2.5 uppercase group-hover:pr-1">{b.name}</button>
+            <button aria-label={`Take off ${b.name}`} title={`Take off ${b.name}`} onClick={() => takeOffBoard(ids, b.id)} className="hidden pr-1.5 text-muted hover:text-fg group-hover:block"><X size={12} /></button>
+          </span>
+        ))}
+        <button data-add="boards" aria-label="Put on a board" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openBoardsMenu(ids, { x: r.left, y: r.bottom + 6 }); }} className={square}><Plus size={15} /></button>
+      </div>
+    </section>
+  );
+}
+
+function Tags({ ids }: { ids: string[] }) {
+  return (
+    <section className="mb-5">
+      <Label act="tags">Tags</Label>
+      <TagField ids={ids} more={canAutoTag() ? <button data-autotag aria-label="Tag automatically" title="Tag automatically: your Mac looks at the image and adds a few tags. Nothing leaves your computer." onClick={() => void autoTag(ids)} className={square}><Sparkles size={14} /></button> : null} />
+    </section>
+  );
+}
+
+const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
+const kindOf = (i: Item) => (tubeOf(i) ? 'YouTube' : isPdf(i) ? 'PDF' : isVideo(i) ? 'Video' : isGif(i) ? 'GIF' : i.ext === 'svg' ? 'Drawing' : 'Image');
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="min-w-0"><Label className="!mb-1">{label}</Label><div className="truncate text-[16px] tabular-nums">{children}</div></div>;
+
+/** The title, as big as the panel allows, on as many lines as it needs. */
+function Title({ item }: { item: Item }) {
+  const title = useDraft(item.name, (name) => name.trim() && patchItems([item.id], { name: name.trim() }));
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { const t = box.current; if (t) { t.style.height = '0'; t.style.height = `${t.scrollHeight}px`; } }, [title.value]);
+  return <textarea ref={box} data-field="title" rows={1} spellCheck={false} aria-label="Title" {...title}
+    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); title.onKeyDown(e); if (e.key === 'Enter') e.currentTarget.blur(); }}
+    className="-mx-1 w-[calc(100%+8px)] resize-none overflow-hidden rounded-md bg-transparent px-1 text-[19px] leading-[25px] outline-none focus:bg-[var(--field)]" />;
+}
+
+function One({ item }: { item: Item }) {
+  const copy = (hex: string) => navigator.clipboard.writeText(hex).then(() => say(`Copied ${hex}`), () => say(hex));
+  const added = new Date(item.addedAt), file = item.path.split(/[\\/]/).pop() ?? item.name;
+  return (
+    <>
+      <Title item={item} />
+      {line}
+      {isPdf(item) ? <Fact label="Pages">{item.pages || '…'}</Fact> : (
+        <div><Label className="!mb-1">Dimensions</Label><div data-dimensions className="text-[27px] font-light leading-8 tabular-nums">{item.w}<span className="mx-1 text-[19px] text-muted">×</span>{item.h}</div></div>
+      )}
+      <div className="mt-4 grid grid-cols-3 gap-3">
+        <Fact label="Size">{bytes(item.size)}</Fact>
+        {isVideo(item) && item.duration ? <Fact label="Length">{clock(item.duration)}</Fact> : <Fact label="Type">{kindOf(item)}</Fact>}
+        <div><Label className="!mb-1">Format</Label><span className="inline-block rounded-[6px] border border-fg/40 px-1.5 text-[12px] font-medium uppercase leading-[20px]">{item.ext === 'jpeg' ? 'jpg' : item.ext}</span></div>
+      </div>
+      {line}
+      {item.colors.length > 0 && (
+        <section className="mb-5">
+          <Label>Colors</Label>
+          <div className="flex gap-2.5">{item.colors.slice(0, 5).map((c) => <button key={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} className="size-[26px] rounded-[7px] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}</div>
+        </section>
+      )}
+      <Boards ids={[item.id]} />
+      <Tags ids={[item.id]} />
+      <Writing ids={[item.id]} k="author" label="Author" act="author" hint="Who made it" />
+      <Writing ids={[item.id]} k="location" label="Location" hint="Where it's from, or of" />
+      <Source item={item} />
+      <Writing ids={[item.id]} k="notes" many label="Note" act="note" hint="Write a note. Markdown works." />
+      <Writing ids={[item.id]} k="context" many label="Context" hint="What it's for, or why it's here" />
+      {line}
+      <Label className="!mb-1">Added</Label>
+      <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-fg/80">{added.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} at {added.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+      <Label className="!mb-1 mt-4">File</Label>
+      <div data-file className="flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.06em] text-fg/80">
+        <span title={item.path} className="min-w-0 truncate">{item.missing ? `${file} (missing)` : file}</span>
+        {native && !item.missing && <button title={isMac ? 'Show in Finder' : 'Show in its folder'} aria-label="Show the file" onClick={() => void backend.reveal(item.id).catch(oops)} className="grid size-[17px] shrink-0 place-items-center rounded-full bg-fg/70 text-[var(--side-solid)] hover:bg-fg"><ArrowRight size={12} strokeWidth={2.6} /></button>}
+      </div>
+    </>
+  );
+}
+
+function Several({ ids }: { ids: string[] }) {
+  const size = useStore((s) => ids.reduce((a, id) => a + (s.items[id]?.size ?? 0), 0));
+  return (
+    <>
+      <Label className="!mb-0">Items selected</Label>
+      <div data-count className="text-[68px] font-extralight leading-[80px] tabular-nums">{ids.length}</div>
+      {line}
+      <Fact label="Size">{bytes(size)}</Fact>
+      {line}
+      <Boards ids={ids} />
+      <Tags ids={ids} />
+      <Writing ids={ids} k="author" label="Author" act="author" hint="Who made them" />
+      <Writing ids={ids} k="notes" many label="Note" act="note" hint="A note for all of them" />
+    </>
+  );
+}
+
+export function Inspector() {
+  const open = useStore((s) => s.inspector && (!s.settings.infoOnlyOpen || !!s.preview));
+  const items = useStore((s) => s.items);
+  const selection = useStore((s) => s.selection);
+  const last = useStore((s) => s.lastOpened);
+  const preview = useStore((s) => (s.preview && s.items[s.preview] ? s.preview : null));
+  if (!open) return null;
+  const chosen = preview ? [preview] : selection.filter((id) => items[id]);
+  // nothing chosen: the picture that was last opened full screen
+  const picked = !chosen.length && last && items[last] ? [last] : chosen;
+  return (
+    <aside data-hud="inspector" className={`slide scroll absolute inset-y-0 right-0 bg-[var(--side-solid)] ${preview ? 'z-[46]' : 'z-[19]'} overflow-y-auto border-l border-[var(--line)] px-5 pb-8 pt-[64px]`} style={{ width: INSPECTOR }}>
+      {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} />
+        : picked.length ? <Several key={picked.join()} ids={picked} />
+        : <p className="mt-24 text-center text-[13px] text-muted">Open an image to see its details here.</p>}
+    </aside>
+  );
+}

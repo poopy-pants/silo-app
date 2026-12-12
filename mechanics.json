@@ -1,0 +1,573 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "pile pull distance",
+      "group": "piles",
+      "value": 24,
+      "unit": "px",
+      "source": "spec 5B"
+    },
+    {
+      "name": "pile release distance",
+      "group": "piles",
+      "value": 60,
+      "unit": "px",
+      "source": "spec 5B"
+    },
+    {
+      "name": "quick tug speed",
+      "group": "piles",
+      "value": 1.8,
+      "unit": "px/ms",
+      "estimated": true
+    },
+    {
+      "name": "pile gap",
+      "group": "piles",
+      "value": 14,
+      "unit": "px",
+      "source": "reference/picture-3.jpg"
+    },
+    {
+      "name": "pile row width minimum",
+      "group": "piles",
+      "value": 570,
+      "unit": "px",
+      "source": "reference/picture-3.jpg"
+    },
+    {
+      "name": "pile border or label",
+      "group": "piles",
+      "value": false,
+      "source": "the person's note"
+    },
+    {
+      "name": "held image lean",
+      "group": "piles",
+      "value": 0.3,
+      "estimated": true
+    },
+    {
+      "name": "move a whole pile",
+      "group": "controls",
+      "value": "Option/Alt+drag",
+      "estimated": true
+    },
+    {
+      "name": "click on an image",
+      "group": "controls",
+      "value": "opens full screen",
+      "source": "the person's note"
+    },
+    {
+      "name": "full-screen zoom maximum",
+      "group": "camera",
+      "value": 8,
+      "unit": "x",
+      "estimated": true
+    },
+    {
+      "name": "zoom minimum",
+      "group": "camera",
+      "value": 0.1,
+      "unit": "x",
+      "source": "spec 4"
+    },
+    {
+      "name": "zoom maximum",
+      "group": "camera",
+      "value": 4,
+      "unit": "x",
+      "source": "spec 4"
+    },
+    {
+      "name": "full-size image above",
+      "group": "camera",
+      "value": 1.2,
+      "unit": "x",
+      "source": "spec 4"
+    },
+    {
+      "name": "pan glide",
+      "group": "camera",
+      "value": 150,
+      "unit": "ms",
+      "source": "the person's note"
+    },
+    {
+      "name": "zoom easing time",
+      "group": "camera",
+      "value": 80,
+      "unit": "ms",
+      "estimated": true
+    },
+    {
+      "name": "full-screen flight",
+      "group": "camera",
+      "value": 300,
+      "unit": "ms",
+      "source": "the person's note (snappier), time estimated"
+    },
+    {
+      "name": "pile wait",
+      "group": "piles",
+      "value": 45,
+      "unit": "ms",
+      "estimated": true
+    },
+    {
+      "name": "held image lean maximum",
+      "group": "piles",
+      "value": 36,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "image glide",
+      "group": "piles",
+      "value": 0.25,
+      "unit": "s",
+      "estimated": true
+    },
+    {
+      "name": "infinity view",
+      "group": "camera",
+      "value": "always endless",
+      "source": "the person's note"
+    },
+    {
+      "name": "leave full screen",
+      "group": "controls",
+      "value": "click again",
+      "source": "the person's note"
+    },
+    {
+      "name": "infinity wall moves by itself",
+      "group": "camera",
+      "value": false,
+      "source": "the person's note"
+    },
+    {
+      "name": "canvas kept reachable",
+      "group": "camera",
+      "value": 160,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "reset origin",
+      "group": "controls",
+      "value": "Cmd/Ctrl+0",
+      "source": "spec 4"
+    },
+    {
+      "name": "pan",
+      "group": "controls",
+      "value": "Space+drag",
+      "source": "spec 6"
+    },
+    {
+      "name": "zoom",
+      "group": "controls",
+      "value": "Cmd/Ctrl+mouse wheel",
+      "source": "the person's note"
+    },
+    {
+      "name": "select tool",
+      "group": "controls",
+      "value": "V",
+      "source": "spec 6"
+    },
+    {
+      "name": "text tool",
+      "group": "controls",
+      "value": "T",
+      "source": "spec 6"
+    },
+    {
+      "name": "remove from board",
+      "group": "controls",
+      "value": "Backspace/Delete",
+      "source": "spec 6"
+    },
+    {
+      "name": "undo",
+      "group": "controls",
+      "value": "Cmd/Ctrl+Z",
+      "source": "spec 6"
+    },
+    {
+      "name": "sidebar width",
+      "group": "layout",
+      "value": 244,
+      "unit": "px",
+      "source": "reference/picture-1.jpg"
+    },
+    {
+      "name": "details panel width",
+      "group": "layout",
+      "value": 280,
+      "unit": "px",
+      "source": "the person's note"
+    },
+    {
+      "name": "grid row height",
+      "group": "layout",
+      "value": 103,
+      "unit": "px",
+      "source": "reference/picture-1.jpg"
+    },
+    {
+      "name": "canvas image height",
+      "group": "layout",
+      "value": 156,
+      "unit": "px",
+      "source": "reference/picture-2.jpg"
+    },
+    {
+      "name": "infinity wall row height",
+      "group": "layout",
+      "value": 198,
+      "unit": "px",
+      "source": "attachments/picture-4.png"
+    },
+    {
+      "name": "infinity wall gap",
+      "group": "layout",
+      "value": 14,
+      "unit": "px",
+      "source": "attachments/picture-3.png"
+    },
+    {
+      "name": "infinity zoom minimum",
+      "group": "camera",
+      "value": 1,
+      "unit": "x",
+      "source": "attachments/picture-4.png"
+    },
+    {
+      "name": "corner radius at 1x",
+      "group": "layout",
+      "value": 8,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "corner radius at 4x",
+      "group": "layout",
+      "value": 6.5,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "infinity corner radius at 1x",
+      "group": "layout",
+      "value": 6,
+      "unit": "px",
+      "source": "attachments/picture-3.png"
+    },
+    {
+      "name": "hover growth",
+      "group": "layout",
+      "value": 1.2,
+      "unit": "%",
+      "estimated": true
+    },
+    {
+      "name": "dragged image stays highlighted",
+      "group": "controls",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "reset the layout",
+      "group": "controls",
+      "value": "asks first, then one group",
+      "source": "the person's note"
+    },
+    {
+      "name": "gap between images",
+      "group": "layout",
+      "value": 14,
+      "unit": "px",
+      "source": "reference/picture-1.jpg"
+    },
+    {
+      "name": "text size minimum",
+      "group": "text",
+      "value": 12,
+      "unit": "px",
+      "source": "spec 5C"
+    },
+    {
+      "name": "text size maximum",
+      "group": "text",
+      "value": 72,
+      "unit": "px",
+      "source": "spec 5C"
+    },
+    {
+      "name": "H1 size",
+      "group": "text",
+      "value": 40,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "H2 size",
+      "group": "text",
+      "value": 28,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "body size",
+      "group": "text",
+      "value": 16,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "thumbnail size",
+      "group": "library",
+      "value": 512,
+      "unit": "px",
+      "source": "spec 3"
+    },
+    {
+      "name": "palette colours",
+      "group": "library",
+      "value": 5,
+      "source": "spec 5D"
+    },
+    {
+      "name": "default folder",
+      "group": "library",
+      "value": "~/SiloLibrary",
+      "source": "the person's note"
+    },
+    {
+      "name": "several libraries",
+      "group": "library",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "a board shows the images of boards inside it",
+      "group": "library",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "the same file twice on a board",
+      "group": "library",
+      "value": "shown once",
+      "source": "the person's note"
+    },
+    {
+      "name": "dragging an image to another board",
+      "group": "library",
+      "value": "moves it",
+      "source": "the person's note"
+    },
+    {
+      "name": "collapsed board opens under a held image",
+      "group": "library",
+      "value": 650,
+      "unit": "ms",
+      "estimated": true
+    },
+    {
+      "name": "several tags at once",
+      "group": "library",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "tag suggestions shown at most",
+      "group": "library",
+      "value": 8,
+      "estimated": true
+    },
+    {
+      "name": "sidebar autohide key",
+      "group": "keys",
+      "value": "Cmd/Ctrl+S",
+      "source": "the person's note"
+    },
+    {
+      "name": "autohide edge",
+      "group": "keys",
+      "value": 6,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "autohide linger",
+      "group": "keys",
+      "value": 300,
+      "unit": "ms",
+      "estimated": true
+    },
+    {
+      "name": "highlight colour",
+      "group": "look",
+      "value": "#0fa396",
+      "source": "the person's note (teal)"
+    },
+    {
+      "name": "highlight colours to choose from",
+      "group": "look",
+      "value": 5,
+      "source": "the person's note"
+    },
+    {
+      "name": "Tab in search",
+      "group": "library",
+      "value": "keeps the tag or words and starts the next",
+      "source": "the person's note"
+    },
+    {
+      "name": "boards drag into boards and out",
+      "group": "library",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "delete a library",
+      "group": "library",
+      "value": "asks first, then to the Trash",
+      "source": "the person's note"
+    },
+    {
+      "name": "images from a web browser",
+      "group": "library",
+      "value": "drag in, or paste the image or its address",
+      "source": "the person's note"
+    },
+    {
+      "name": "new libraries folder",
+      "group": "library",
+      "value": "~/SiloLibraries",
+      "estimated": true
+    },
+    {
+      "name": "undo steps",
+      "group": "library",
+      "value": 100,
+      "estimated": true
+    },
+    {
+      "name": "lean while moving",
+      "group": "wiggle",
+      "value": 1.6e-05,
+      "unit": "radians per px/s",
+      "estimated": true
+    },
+    {
+      "name": "most lean on the canvas",
+      "group": "wiggle",
+      "value": 0.012,
+      "unit": "radians",
+      "estimated": true
+    },
+    {
+      "name": "most lean in Grid",
+      "group": "wiggle",
+      "value": 0.008,
+      "unit": "radians",
+      "estimated": true
+    },
+    {
+      "name": "most the ends move",
+      "group": "wiggle",
+      "value": 2.5,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "sway speed",
+      "group": "wiggle",
+      "value": 19,
+      "unit": "radians/s",
+      "estimated": true
+    },
+    {
+      "name": "sway fade",
+      "group": "wiggle",
+      "value": 0.32,
+      "unit": "damping ratio",
+      "estimated": true
+    },
+    {
+      "name": "largest corner radius",
+      "group": "settings",
+      "value": 24,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "largest spacing",
+      "group": "settings",
+      "value": 40,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "right-click on the Trash",
+      "group": "library",
+      "value": "empties it, after asking",
+      "source": "the person's note"
+    },
+    {
+      "name": "images that fly away when one opens",
+      "group": "full screen",
+      "value": "all on screen, up to 160",
+      "source": "the person's note"
+    },
+    {
+      "name": "how far they fly",
+      "group": "full screen",
+      "value": 0.4,
+      "unit": "share of the window's longer side",
+      "estimated": true
+    },
+    {
+      "name": "sample images",
+      "group": "library",
+      "value": 18,
+      "source": "the person's note"
+    },
+    {
+      "name": "light mode",
+      "group": "settings",
+      "value": "off until switched on",
+      "source": "the person's note"
+    },
+    {
+      "name": "PDF pages shown outside full screen",
+      "group": "library",
+      "value": 1,
+      "source": "the person's note"
+    },
+    {
+      "name": "own order in Grid",
+      "group": "grid",
+      "value": "by dragging",
+      "source": "the person's note"
+    },
+    {
+      "name": "zoom remembered between sessions",
+      "group": "view",
+      "value": true,
+      "source": "the person's note"
+    },
+    {
+      "name": "assistants allowed",
+      "group": "settings",
+      "value": "off until switched on",
+      "source": "estimated"
+    }
+  ]
+}

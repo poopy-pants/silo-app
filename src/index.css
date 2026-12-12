@@ -1,0 +1,149 @@
+@import 'tailwindcss' source('.');
+
+/* Colours and sizes measured in the reference pictures (see MECHANICS.md). */
+:root {
+  --accent: #0fa396; /* see look.ts */
+  --ring: #2ccfbd;
+  --bg: #1e1e1e;
+  --side-solid: #2e3137;
+  --row: rgb(255 255 255 / 0.05);
+  --row-line: rgb(255 255 255 / 0.12);
+  --fg: #e9e9eb;
+  --muted: #8d8f95;
+  --faint: rgb(255 255 255 / 0.42);
+  --line: rgb(255 255 255 / 0.13);
+  --glass: rgb(48 48 49 / 0.86);
+  --switch: rgb(70 70 71 / 0.44);
+  --switch-on: rgb(255 255 255 / 0.13);
+  --pill: rgb(255 255 255 / 0.055);
+  --pill-on: rgb(255 255 255 / 0.14);
+  --field: rgb(255 255 255 / 0.06);
+  --edge: inset 0 0 0 1px rgb(255 255 255 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --edge-strong: inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.16);
+  --drop: 0 8px 28px rgb(0 0 0 / 0.32);
+  /* Settings */
+  --card: #242528;
+  --nav: #26282e;
+  --page: #19191b;
+  --key: rgb(0 0 0 / 0.25);
+  --bar-on: var(--accent);
+  --bar-thumb: #fff;
+  --bar-off: rgb(255 255 255 / 0.14);
+  --danger: #ff6961;
+  --linked: #7fabff;
+  --copied: #4cc38a;
+  --veil: 8 8 9;
+  --here: var(--ring); /* where you are, in the sidebar */
+  color-scheme: dark;
+}
+/* Settings › Appearance › Theme: pure black, which an OLED screen leaves dark */
+:root[data-theme='oled'] {
+  --bg: #000;
+  --side-solid: #0a0a0b;
+  --row: rgb(255 255 255 / 0.06);
+  --glass: rgb(20 20 21 / 0.88);
+  --switch: rgb(36 36 38 / 0.5);
+  --card: #0e0e10;
+  --nav: #070708;
+  --page: #000;
+  --veil: 0 0 0;
+}
+/* Settings › Appearance › Theme */
+:root[data-theme='light'] {
+  --bg: #f4f4f5;
+  --side-solid: #e8e9ec;
+  --row: rgb(0 0 0 / 0.055);
+  --row-line: rgb(0 0 0 / 0.1);
+  --fg: #1d1d1f;
+  --muted: #66686f;
+  --faint: rgb(0 0 0 / 0.46);
+  --line: rgb(0 0 0 / 0.13);
+  --glass: rgb(255 255 255 / 0.92);
+  --switch: rgb(226 227 231 / 0.46);
+  --switch-on: rgb(255 255 255 / 0.95);
+  --pill: rgb(0 0 0 / 0.06);
+  --pill-on: rgb(0 0 0 / 0.09);
+  --field: rgb(0 0 0 / 0.055);
+  --edge: inset 0 0 0 1px rgb(0 0 0 / 0.09);
+  --edge-strong: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  --drop: 0 8px 28px rgb(0 0 0 / 0.14);
+  --card: #fff;
+  --nav: #e8e9ec;
+  --page: #f4f4f5;
+  --key: rgb(0 0 0 / 0.04);
+  --bar-on: var(--accent);
+  --bar-thumb: #fff;
+  --bar-off: rgb(0 0 0 / 0.1);
+  --danger: #d3222a;
+  --linked: #2460c4;
+  --copied: #18794a;
+  --veil: 255 255 255;
+  --here: var(--accent);
+  color-scheme: light;
+}
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
+}
+
+html, body, #root { height: 100%; overflow: hidden; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  overscroll-behavior: none;
+}
+input, textarea { user-select: text; -webkit-user-select: text; }
+button { cursor: default; }
+button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+img { -webkit-user-drag: none; }
+
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--edge), var(--drop);
+}
+.sidebar { background: var(--side-solid); }
+.sidebar[data-peek] { box-shadow: 8px 0 32px rgb(0 0 0 / 0.3); }
+/* Settings › General › Reduce motion */
+[data-calm='true'] *, [data-calm='true'] *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+[data-bar='none'] .topstrip { display: none; }
+[data-bar='gradient'] .topstrip { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(rgb(var(--veil) / 0.8), transparent); }
+/* the thick sliders of Settings: white up to where they're set */
+input[type='range'].bar { height: 20px; border-radius: 10px; overflow: hidden; background: linear-gradient(var(--bar-on), var(--bar-on)) 0 / calc(10px + (100% - 20px) * var(--part)) 100% no-repeat, var(--bar-off); }
+input[type='range'].bar::-webkit-slider-thumb { width: 20px; height: 20px; border-radius: 10px; background: var(--bar-thumb); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 1px 4px rgb(0 0 0 / 0.45); }
+/* a veil that's gone by its bottom edge */
+.topstrip {
+  background: linear-gradient(rgb(var(--veil) / 0.58), transparent);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
+}
+.overpic { text-shadow: 0 0 2px var(--bg), 0 0 8px var(--bg), 0 1px 12px var(--bg); }
+
+input[type='range'] { appearance: none; height: 3px; border-radius: 2px; background: var(--line); outline: none; }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+
+.scroll { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.scroll::-webkit-scrollbar { width: 8px; }
+.scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+@keyframes pop { from { opacity: 0; transform: scale(0.97); } }
+.pop { animation: pop 0.18s cubic-bezier(0.22, 0.8, 0.2, 1); }
+@keyframes fade { from { opacity: 0; } }
+.fade { animation: fade 0.2s ease-out; }
+@keyframes welcome { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+.welcome { animation: welcome 0.7s cubic-bezier(0.22, 0.8, 0.2, 1); }
+@keyframes slide { from { transform: translateX(100%); } }
+.slide { animation: slide 0.3s cubic-bezier(0.22, 0.8, 0.2, 1); }

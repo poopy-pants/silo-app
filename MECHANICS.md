@@ -1,0 +1,146 @@
+# How it behaves: the numbers
+
+Silo is an app for collecting images, not a game, so the sheet lists what shapes how the boards feel.
+Sources: **spec** = the person's written request · **person** = what they added while it was being built ·
+**picture N** = measured in reference/picture-N.jpg (2x screenshots, in points) · **estimated** = not settled by any evidence.
+
+## Opening an image
+| What | Value | Source |
+|---|---|---|
+| Click on an image (Grid, Canvas, Infinity) | opens it full screen, nothing is highlighted | person |
+| Full-screen view | only the image, on the same background as the view behind | person |
+| Going back | click again, on the image or beside it (or Esc) | person |
+| Flying to and from full screen | 420 ms | estimated |
+| Image fills | up to 92% of the window, at most twice its own size | estimated |
+| Dragging an image | highlights it until something else is clicked; never in Infinity | person |
+| Cropping | a frame in full screen; the original file is never changed | person (crop), rest estimated |
+| Reset button | asks first, then puts every image at normal size in one group | person |
+| Choosing several images | Cmd/Ctrl-click or Shift-click, or drag a box on the canvas | estimated |
+
+## Magnetic piles
+| What | Value | Source |
+|---|---|---|
+| What a pile is | images lying within 24 px of each other: no label, border or background | person |
+| A pile draws an image in from | 24 px (edge to edge, on screen) | spec 5B |
+| A pile lets go at | 60 px | spec 5B |
+| Quick tug that lets go sooner | 1.8 px/ms | estimated (spec says "rapidly") |
+| Pile layout | centred rows, 14 px gaps, at least 570 px wide | pictures 2 and 3 |
+| Held image leans towards its slot | 30% of the way, at most 36 px | estimated |
+| Wait before a pile makes room | 45 ms | estimated |
+| Images glide to new places | about 0.25 s on the canvas, starting and stopping gently | person (smooth, then snappier), time estimated |
+| Part of a pile dragged away | becomes a neat pile of its own | picture 3 |
+| Pictures taken out of the middle | what's left closes up into one pile, never two | person |
+| A pile that grows into another | nudges it 48 px clear | estimated |
+| Moving a whole pile | Option/Alt-drag, or box-select and drag | estimated |
+
+## Moving around
+| What | Value | Source |
+|---|---|---|
+| Zoom range | 0.1x to 4x | spec 4 |
+| Full-size image used above | 1.2x zoom (or when drawn larger than its thumbnail) | spec 4 |
+| Glide after letting go of a pan | 150 ms ease-out | person |
+| Zoom | Cmd (Mac) or Ctrl (Windows) + mouse wheel: canvas, infinity, grid and full screen; smooth, centred on the cursor | person |
+| Grid thumbnail size | 40 to 480 px | estimated |
+| Full-screen zoom | 1x to 8x | estimated |
+| Zoom easing | 80 ms time constant | estimated |
+| Infinity wall when untouched | still | person |
+| Back to the start | Cmd/Ctrl+0 | spec 4 |
+| Canvas edge | 160 px of the board always stays reachable | estimated |
+
+## Views
+| What | Value | Source |
+|---|---|---|
+| Sidebar width | 244 px | picture 1 |
+| Details panel width | 280 px | person |
+| Grid row height / gap | 103 / 14 px | picture 1 |
+| Canvas image height / gap | 156 / 14 px | picture 2 |
+| Canvas first layout | centred rows, at least 570 px wide | pictures 2 and 3 |
+| Infinity wall row height / gap | 198 / 14 px, which is also the furthest out it zooms | person's pictures 3 and 4 |
+| Opening full screen | 300 ms; every other image on screen flies straight away from it, 40% of the window's width, and has faded to nothing half-way, and fades back in over the second half of closing | person, time estimated |
+| Rounded corners, on screen | 8 px at 1x, 6.5 px at 4x; Infinity 6 px at 1x, 4.9 px at 4x; full screen 10 px, 7.3 px at 8x | Infinity measured in the person's picture 3, the rest estimated (never sharp) |
+| Under the mouse | an image grows 1.2% on every side and changes in no other way | person (slight), amount estimated |
+| Strip behind the top bar | dark tint (58%) and 4 px blur, gone by its bottom edge | person, amounts estimated |
+| Infinity wall order | every row starts 8/21 of the library further along and is reshuffled a little, so the same or similar images stay apart | person (never side by side), amounts estimated |
+| Selection ring | the highlight colour, 3 px with a 2 px gap; thinner when zoomed out, down to 1.5 px | size from picture 3, colour and thinning from the person |
+| Colours | workspace #1e1e1e, sidebar #2e3137, never see-through (person) | pictures 2 and 3 |
+| Highlight colour | teal #0fa396, or blue, purple, pink or the original's orange #ff7f44; in Settings under Appearance | person (teal, five choices), exact colours estimated except the orange |
+| Details panel | title, dimensions, size, type and format, colours, collections, tags, author, location, URL, note, context, when added and the file; for several: how many, their size, collections, tags, author and note | person's pictures 24 and 25 |
+| Library menu | as wide as the library button, plain rather than frosted | person's picture 26 |
+| Super dark (OLED) | in Settings under Appearance › Theme: pure black workspace, nearly black panels | person, panel colours estimated |
+| Empty places | Silo's mark, faint, above the words | person |
+| Light mode | in Settings under Appearance; dark to start with. Workspace #f4f4f5, sidebar #e8e9ec | person, colours estimated |
+| Infinity | always the endless wall | person |
+
+## Text
+| What | Value | Source |
+|---|---|---|
+| Size range | 12 to 72 px | spec 5C |
+| H1 / H2 / Body | 40 / 28 / 16 px | estimated |
+| Colours | 10 swatches | spec 5C |
+| Edit | double-click | person |
+
+## Library
+| What | Value | Source |
+|---|---|---|
+| Default folder | ~/SiloLibrary (an older library is renamed the first time Silo opens) | person |
+| More libraries | each has its own images, boards, folders and tags; switched, added, imported and renamed in the library menu, also in the web page version | person |
+| A board with boards inside it | shows their images too; search, filter, sort and Infinity cover them all; Filter can leave them out | person, leaving out estimated |
+| The same file on a board twice | shown once, also when the copies are on boards inside it; taking it off takes the copies along | person (shown once), the rest estimated |
+| Dragging an image to a board in the sidebar | from a board it moves (Option/Alt keeps it on both), from the library it's added | person (moves), the rest estimated |
+| Collapsing boards | arrow beside a board with boards inside; remembered; opens by itself when an image is held over it for 650 ms | person, time estimated |
+| Tags | several can be chosen in the sidebar: images with all of them, or any; typing a tag suggests the ones already used, up to 8 | person (several, suggestions), the rest estimated |
+| Tags from the right-click menu | on or off for every chosen image at once | person |
+| Searching | suggests tags; Tab keeps one, or the words as typed, and makes room for the next | person |
+| Boards | dragged in the sidebar onto another to go inside, between two to sit there, or onto the Collections heading to come out; undoable | person (in and out), the rest estimated |
+| Deleting a library | asks first, then its folder goes to the Trash; a folder with other files in it is left alone | person (delete), the Trash estimated |
+| Images from a browser | dragged in, or the image or its address pasted; Silo keeps its own copy and where it came from | person |
+| New libraries live in | ~/SiloLibraries, one folder each | estimated |
+| Thumbnail size | 512 px | spec 3 |
+| Palette | 5 colours | spec 5D |
+| Undo steps | 100 | estimated |
+
+## Keys
+Space+drag pan · Cmd/Ctrl+scroll zoom · V select · T text · Backspace/Delete remove from board · Cmd/Ctrl+Z undo (spec 6).
+Cmd/Ctrl+S makes the sidebar hide by itself (person); it comes out within 6 px of the left edge and goes 300 ms after the mouse has left it (estimated).
+Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I details, Cmd/Ctrl+1/2/3 views, Cmd+Option+1…5 sidebar (picture 6).
+
+## The wiggle
+| What | Value | Source |
+|---|---|---|
+| Images lean as they move and wiggle as they settle | a slight tilt, about their middle | person |
+| Lean | 0.1° for every 100 px a second, at most 0.7° on the canvas and 0.5° in Grid | person (very subtle), amounts estimated |
+| Large images lean less | their ends never move more than 2.5 px | estimated |
+| Sways | about three a second, gone after one or two | estimated |
+
+## Settings
+| What | Value | Source |
+|---|---|---|
+| Right-clicking the Trash | offers to empty it, and asks first | person |
+| Settings window | pages, cards and shortcut boxes | the person's pictures 8 to 18 |
+| Corner radius slider | 0 to 24, starts at 7 | pictures 8 to 18 (start: picture 2), top estimated |
+| Spacing slider | 0 to 40, starts at 14 | pictures 8 to 18, top estimated |
+| Adding a file that's already there | asks | pictures 8 to 18 |
+| Emptying the Trash by itself | never, until it's switched on; then after 7, 30 or 90 days | estimated |
+
+## The welcome and the tutorial
+| What | Value | Source |
+|---|---|---|
+| Welcome | the logo, with a tour or straight to the app; the first time Silo opens | person |
+| Tutorial | from the welcome, or from Settings under About | person |
+| Length | 7 short steps, with Skip on all but the last | person (short, can be skipped), steps estimated |
+
+## PDFs, videos and assistants
+| What | Value | Source |
+|---|---|---|
+| A PDF in a view | one page; the mouse over it brings out what changes it | person |
+| A PDF in full screen | pages turn with the arrows, the wheel, or a page selector | person |
+| Videos and GIFs | play under the mouse, without sound; videos have controls in full screen | person (support), behaviour estimated |
+| Moving images in Grid | the others make room; the order is remembered for each place | person, behaviour estimated |
+| A missing file | its small copy stays, with an orange dot at its top left; what can be done shows in full screen: found again, or taken off the board. Looked for when the window comes to the front, when an image is opened, and when the library's folder changes | person |
+| Grid layout | Columns to start with, and remembered | person |
+| YouTube videos | added from a link like any web image; shown as the video's picture with a play mark, and played in full screen | person |
+| Full screen button | bottom right: actual size, or fit to the screen | person |
+| Managing tags | in Settings under Tags: renaming, combining or deleting one changes it on every image, undo included | person |
+| Tagging automatically | up to 6 tags an image, from the Mac's own image recognition | person, amount estimated |
+| Zoom | the same as when Silo was last closed, at the same place | person |
+| Assistants (MCP) | off until switched on; then only looking, until changes are allowed too | person (support), limits estimated |

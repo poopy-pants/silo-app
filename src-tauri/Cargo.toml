@@ -1,0 +1,33 @@
+[package]
+name = "silo"
+version = "0.15.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# custom-protocol is on by default so a plain `cargo build --release` embeds the built interface.
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+notify = "8"
+arboard = { version = "3", features = ["image-data"] }
+ureq = "3"
+percent-encoding = "2"
+base64 = "0.22"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSFileManager", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard"] }
+objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNClassifyImageRequest", "VNRequest", "VNRequestHandler", "VNObservation", "VNTypes"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+xcap = "0.7"

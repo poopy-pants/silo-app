@@ -1,0 +1,64 @@
+/** The numbers that shape how the app feels; Settings changes a few of them.
+ * MECHANICS.md lists where each one comes from. */
+export const RULES = {
+  snapDistance: 24, // px on screen: closer than this, a pile draws an image in
+  detachDistance: 60, // px on screen: further than this, it lets go
+  fastPull: 1.8, // px per ms: a quick tug lets go sooner
+  magnet: 0.3, // how far a held image leans towards its slot in the pile…
+  magnetMax: 36, // …but never more px on screen than this
+  pileWait: 45, // ms a pile waits before it makes room, so passing over one doesn't stir it
+  pileStick: 24, // px a new slot has to be nearer before the pile swaps to it
+  glideSpring: 24, // images on the canvas gliding to their places: there in about a quarter of a second
+  gridSpring: 10, // the same in Grid, gentler
+  handSpring: 28, // a held image leaning, lifting and settling
+  wigglePer: 0.000016, // what's moving leans this much (radians) per px a second…
+  wiggleMost: 0.012, // …but never more than this…
+  wiggleGrid: 0.008, // …or this in Grid…
+  wiggleEdge: 2.5, // …or than moves its ends by this many px
+  wiggleSpring: 19, // how quickly it sways: about three times a second
+  wiggleFade: 0.32, // and how soon that dies out: after a sway or two
+  zoomMs: 80, // how softly zooming follows the wheel
+  previewMs: 300, // an image flying out to full screen
+  flyMost: 160, // at most this many of the others fly out of its way…
+  flyFar: 0.4, // …this share of the window's longer side
+  pileWidth: 570, // a small pile's rows are at least this wide
+  zoomMin: 0.1,
+  zoomMax: 4,
+  originalAbove: 1.2, // zoom past which the full-size picture is drawn
+  glideMs: 150, // ease-out glide when a pan is let go
+  itemHeight: 156,
+  itemGap: 14,
+  itemMaxWidth: 720,
+  corner: 8, // px on screen an image's corners are rounded at 100%…
+  wallCorner: 6, // …on the endless wall…
+  fullCorner: 10, // …and in full screen
+  cornerEase: 0.15, // zooming in makes them only a little smaller: about 6.5 px at 4x
+  cornerMost: 0.05, // never more than this share of the image
+  cornerMicro: 0.045, // …and the share of the smallest copies, seen from far away
+  hoverGrow: 0.012, // an image under the mouse: this much bigger on every side, and nothing else
+  hoverSpring: 22,
+  wallRow: 198,
+  wallGap: 14,
+  gridGap: 14,
+  gridCorner: 7, // px an image's corners are rounded at in Grid
+  wallZoomMin: 1, // as far out as the endless wall goes
+  gridRow: 103,
+  gridMin: 40,
+  gridMax: 480,
+  previewFill: 0.92, // share of the window a full-screen image fills
+  previewZoomMax: 8,
+  fontMin: 12,
+  fontMax: 72,
+  h1: 40,
+  h2: 28,
+  body: 16,
+  canvasKeepVisible: 160, // px of the board that always stay reachable in Canvas
+  undoSteps: 100,
+};
+
+export const SIDEBAR = 244;
+export const SIDEBAR_EDGE = 6; // px from the window's edge where a hidden sidebar comes out
+export const SIDEBAR_LINGER = 300; // ms it stays once the mouse is clear of it
+export const INSPECTOR = 280;
+
+export const SWATCHES = ['#ffffff', '#9a9ca3', '#3a3b40', '#ff5a52', '#ff9330', '#f5c84c', '#4cc38a', '#3bb8c4', '#4d8dff', '#a779f2'];
