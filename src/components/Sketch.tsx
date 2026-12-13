@@ -5,8 +5,8 @@ import { Eraser, Pencil } from 'lucide-react';
 import { own } from './Media';
 
 export type Line = { ink: string; pts: number[] }; // x, y, x, y… as fractions of the image
-export const INKS = ['#ff453a', '#ffd60a', '#32d74b', '#0a84ff', '#ffffff'];
-const NAMES: Record<string, string> = { '#ff453a': 'Red', '#ffd60a': 'Yellow', '#32d74b': 'Green', '#0a84ff': 'Blue', '#ffffff': 'White' };
+export const INKS = ['#ff453a', '#ffd60a', '#32d74b', '#0a84ff', '#ffffff', '#000000'];
+const NAMES: Record<string, string> = { '#ff453a': 'Red', '#ffd60a': 'Yellow', '#32d74b': 'Green', '#0a84ff': 'Blue', '#ffffff': 'White', '#000000': 'Black' };
 
 /** Whether it's drawing, what's drawn and with what; all forgotten for the next image. */
 export function useSketch(id: string) {
@@ -72,7 +72,7 @@ export function SketchTools({ sketch }: { sketch: Sketch }) {
           {INKS.map((c) => (
             <button key={c} data-ink={c} title={NAMES[c]} aria-label={NAMES[c]} aria-pressed={sketch.ink === c} onClick={() => sketch.setInk(c)}
               className="size-[18px] rounded-full transition-transform hover:scale-110"
-              style={{ background: c, boxShadow: sketch.ink === c ? '0 0 0 2px rgb(0 0 0 / 0.55), 0 0 0 3.5px #fff' : 'inset 0 0 0 1px rgb(255 255 255 / 0.15)' }} />
+              style={{ background: c, boxShadow: sketch.ink === c ? '0 0 0 2px rgb(0 0 0 / 0.55), 0 0 0 3.5px #fff' : (c === '#000000' ? 'inset 0 0 0 1px rgb(255 255 255 / 0.4)' : 'inset 0 0 0 1px rgb(255 255 255 / 0.15)') }} />
           ))}
           <span className="h-4 w-px bg-fg/20" />
           <button data-clear title="Clear all" aria-label="Clear all" disabled={!sketch.lines.length} onClick={sketch.clear}

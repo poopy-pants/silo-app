@@ -1252,7 +1252,7 @@ fn main() {
                     let stress = app.launch.view.as_deref() == Some("stress");
                     std::thread::sleep(Duration::from_secs(if stress { 150 } else { 40 }));
                     let _ = shoot(&app, &handle);
-                    std::thread::sleep(Duration::from_secs(40));
+                    std::thread::sleep(Duration::from_secs(60));
                     handle.exit(4);
                 });
             }

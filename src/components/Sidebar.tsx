@@ -72,6 +72,38 @@ function Row({ id, icon: Icon, label, count, hint, depth = 0, drop, folded, mark
   );
 }
 
+const CLAMP = 78; // three rows of tags
+/** A group of tags: past three rows it fades out, with a button to show them all (remembered), and back. */
+function Clamp({ id, data, children }: { id: string; data?: string; children: ReactNode }) {
+  const all = useStore((s) => s.closed.includes(`more:${id}`));
+  const inner = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const look = () => setTall(el.scrollHeight > CLAMP + 4);
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const cut = tall && !all;
+  return (
+    <div data-clamp={id}>
+      <div ref={inner} {...(data ? { [`data-${data}`]: true } : {})} className="flex flex-wrap gap-1.5 overflow-hidden px-5"
+        style={cut ? { maxHeight: CLAMP, maskImage: 'linear-gradient(to bottom, #000 45%, transparent)', WebkitMaskImage: 'linear-gradient(to bottom, #000 45%, transparent)' } : undefined}>
+        {children}
+      </div>
+      {tall && (
+        <button data-more={id} aria-expanded={all} onClick={() => foldBoard(`more:${id}`)} className="ml-5 mt-1.5 flex items-center gap-1 text-[11px] font-medium text-muted hover:text-fg">
+          {all ? 'Show less' : `Show all ${Array.isArray(children) ? children.length : ''}`.trim()}
+          <ChevronRight size={10} strokeWidth={2.6} className={`transition-transform ${all ? '-rotate-90' : 'rotate-90'}`} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Section({ title, out, onAdd, addTitle, aside, fold, children }: { title: string; out?: boolean; onAdd?: () => void; addTitle?: string; aside?: ReactNode; fold?: string; children: ReactNode }) {
   const shut = useStore((s) => !!fold && s.closed.includes(fold));
   return (
@@ -286,16 +318,14 @@ export function Sidebar({ hints }: { hints: boolean }) {
               <button title="Show every tag again" onClick={() => useStore.setState({ tags: [], without: [] })} className="rounded-full px-1 leading-[18px] hover:text-fg">Clear</button>
             </span>
           )}>
-            {tags.some((t) => !boardTags.has(t)) && <div className="flex flex-wrap gap-1.5 px-5">
-              {tags.filter((t) => !boardTags.has(t)).map((t) => tagChip(t))}
-            </div>}
+            {tags.some((t) => !boardTags.has(t)) && <Clamp id="tags">{tags.filter((t) => !boardTags.has(t)).map((t) => tagChip(t))}</Clamp>}
             {shows('colours') && colours.length > 0 && <>
               {subHead("section:colours", Palette, "Colour tags")}
-              {!s.closed.includes("section:colours") && <div data-colour-tags className="flex flex-wrap gap-1.5 px-5">{colours.map(([c]) => tagChip(COLOUR + c))}</div>}
+              {!s.closed.includes("section:colours") && <Clamp id="colours" data="colour-tags">{colours.map(([c]) => tagChip(COLOUR + c))}</Clamp>}
             </>}
             {tags.some((t) => boardTags.has(t)) && <>
               {subHead("section:boardtags", GalleryVerticalEnd, "Board tags")}
-              {!s.closed.includes("section:boardtags") && <div data-board-tags className="flex flex-wrap gap-1.5 px-5">{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</div>}
+              {!s.closed.includes("section:boardtags") && <Clamp id="boardtags" data="board-tags">{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</Clamp>}
             </>}
           </Section>
         )}

@@ -284,7 +284,7 @@ function usePages(): Page[] {
         { label: 'In this library', control: <span className="text-[13px] text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },
         { label: 'Size of its images', control: <span className="text-[13px] text-muted">{bytes(all.reduce((a, i) => a + i.size, 0))}</span> },
       ], note: 'Everything stays on your computer.' },
-    ], body: <p data-made className="pt-3 text-center text-[13px] text-muted">Made by an Amateur<span className="text-danger">♥︎</span></p> },
+    ], body: <p data-made className="pt-3 text-center text-[13px] text-muted">Made for the love<span className="text-danger">♥︎</span></p> },
   ];
 }
 

@@ -172,6 +172,7 @@ export async function runScreenshot(info: Init) {
     await wait(500);
   }
   if (extra.includes('mixtags')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] }); const b = newBoard(null, 'Lighting'); addToBoard(l.slice(2, 6), b.id); tagBoard(b.id); useStore.setState({ sidebar: true, autohide: false }); }
+  if (extra.includes('manytags')) { const l = Object.keys(useStore.getState().items); ['moodboard','editorial','packaging','typography','poster','minimal','retro','warm tones','print','branding','illustration','texture','geometric','vintage','modern','pattern','nature','interior'].forEach((t, n) => patchItems([l[n % l.length]], { tags: [t] })); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('sketch')) {
     await wait(800);
     openImage(shownItems(useStore.getState())[1].id);
@@ -184,7 +185,7 @@ export async function runScreenshot(info: Init) {
       const ring = (cx: number, cy: number, rad: number) => { ev('pointerdown', cx + rad, cy); for (let k = 1; k <= 40; k++) ev('pointermove', cx + rad * Math.cos(k / 40 * 6.6), cy + rad * 0.8 * Math.sin(k / 40 * 6.6)); ev('pointerup', cx, cy); };
       ring(r.left + r.width * 0.55, r.top + r.height * 0.35, r.width * 0.12);
       await wait(100);
-      document.querySelector<HTMLElement>('[data-ink="#ffd60a"]')?.click();
+      document.querySelector<HTMLElement>('[data-ink="#000000"]')?.click();
       await wait(100);
       ev('pointerdown', r.left + r.width * 0.2, r.top + r.height * 0.75);
       for (let k = 1; k <= 20; k++) ev('pointermove', r.left + r.width * (0.2 + k * 0.012), r.top + r.height * (0.75 - k * 0.012));
@@ -389,8 +390,8 @@ export async function runSelfTest() {
   let drawn = 0, now = 'getting ready';
   const count = () => { drawn++; requestAnimationFrame(count); };
   requestAnimationFrame(count);
-  const late = (why: string) => backend.finishSelfTest({ version: 1, steps: [...steps, { step: now, passed: false, detail: `stopped: ${why}, ${drawn} frames drawn, window ${document.visibilityState}${document.querySelector('#root, [data-hud]') ? '' : `, ${document.body.textContent}`}` }] });
-  setTimeout(() => void late('ran out of time'), 75_000);
+  const late = (why: string) => backend.finishSelfTest({ version: 1, steps: [...steps, { step: now, passed: false, detail: `stopped: ${why} after ${Object.keys(sofar).slice(-2).join(' / ')}, ${drawn} frames drawn, window ${document.visibilityState}${document.querySelector('#root, [data-hud]') ? '' : `, ${document.body.textContent}`}` }] });
+  setTimeout(() => void late('ran out of time'), 95_000);
   const started = samplesOk();
   // a library from before: twelve samples in Uncategorized, and one that isn't there at all
   loosen();
@@ -770,6 +771,25 @@ export async function runSelfTest() {
       useStore.setState({ ...side, tags: [], query: 'green' });
       await frames(4);
       const looked = list().split(',').includes(t2);
+      {
+        // lots of tags: three rows, faded, and a button for the rest
+        const many = Object.values(S().items).filter((i) => !i.trashed).slice(0, 12).map((i) => i.id);
+        many.forEach((id, n) => patchItems([id], { tags: [`many tag ${n}`, `another ${n}`] }));
+        useStore.setState({ sidebar: true, autohide: false });
+        await wait(300);
+        const box = () => document.querySelector<HTMLElement>('[data-clamp="tags"] > div')!;
+        const dbg = [box()?.scrollHeight, Math.round(box()?.getBoundingClientRect().height ?? -1), !!box(), document.querySelectorAll('[data-clamp="tags"] [data-tag]').length, S().sidebar].join('/');
+        const short = box()?.getBoundingClientRect().height <= 80 && !!document.querySelector('[data-more="tags"]');
+        await press('[data-more="tags"]');
+        const open = box()?.getBoundingClientRect().height > 100;
+        await press('[data-more="tags"]');
+        const back = box()?.getBoundingClientRect().height <= 80;
+        patchItems(many, { tags: [] });
+        useStore.setState(side);
+        await frames(4);
+        parts['lots of tags fade, and show all'] = short && open && back;
+        if (!parts['lots of tags fade, and show all']) parts[`many tags: ${[short, open, back, dbg]}`] = true;
+      }
       useStore.setState({ query: '' });
       patchItems([t2], { colors: was });
       await frames(4);
@@ -910,7 +930,7 @@ export async function runSelfTest() {
     parts['light mode and back'] = pale === 'rgb(244, 244, 245)' && black === 'rgb(0, 0, 0)' && ground() === 'rgb(30, 30, 30)' && !!find('Theme');
     if (!parts['light mode and back']) parts[`themes: ${[pale, black, ground()]}`] = true;
     await press('[data-page="about"]');
-    parts['about'] = !!document.querySelector('[data-made]')?.textContent?.startsWith('Made by an Amateur♥') && !document.querySelector('[data-version]');
+    parts['about'] = !!document.querySelector('[data-made]')?.textContent?.startsWith('Made for the love♥') && !document.querySelector('[data-version]');
     await press('[data-page="shortcuts"]');
     await press('[data-shortcut="like"]');
     key('j');
@@ -1259,13 +1279,16 @@ export async function runSelfTest() {
         await press('[data-ink="#ffd60a"]');
         await stroke(cx, cy + 40);
         const yellow = lines().length === 2 && lines()[1].getAttribute('stroke') === '#ffd60a';
+        await press('[data-ink="#000000"]');
+        await stroke(cx, cy + 80);
+        const black = lines().length === 3 && lines()[2].getAttribute('stroke') === '#000000';
         await press('[data-clear]');
         const cleared = lines().length === 0;
         await stroke(cx, cy);
         await press('[data-draw]');
         const wiped = lines().length === 0 && !document.querySelector('[data-sketch-pad]') && !!S().preview;
-        parts['draws in full screen, and wipes it'] = pad && drew && yellow && cleared && wiped;
-        if (!parts['draws in full screen, and wipes it']) parts[`drawing: ${[pad, drew, yellow, cleared, wiped]}`] = true;
+        parts['draws in full screen, and wipes it'] = pad && drew && yellow && black && cleared && wiped;
+        if (!parts['draws in full screen, and wipes it']) parts[`drawing: ${[pad, drew, yellow, black, cleared, wiped]}`] = true;
       }
       closeImage();
       await wait(700);
