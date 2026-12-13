@@ -12,6 +12,7 @@ import { TagsPage } from './TagsPage';
 import { below, isMac } from './bits';
 import { askNewLibrary } from './menus';
 import { version } from '../../package.json';
+import { checkUpdates } from './Update';
 
 /** `reset`: puts it back to how Silo comes; only there when it's been changed */
 export interface RowDef { label: string; hint?: string; control: ReactNode; words?: string; reset?: () => void }
@@ -278,7 +279,8 @@ function usePages(): Page[] {
     { id: 'mcp', label: 'MCP', icon: Plug, group: 'Silo', body: <AssistantsPage /> },
     { id: 'about', label: 'About', icon: Info, group: 'Silo', cards: [
       { rows: [
-        { label: 'Version', control: <span className="text-[13px] text-muted">Silo {version}</span> },
+        { label: 'Version', words: 'update new latest upgrade', control: <span className="flex items-center gap-2.5"><span className="text-[13px] text-muted">Silo {version}</span>{native && <Push onClick={() => void checkUpdates(true)}>Check for updates</Push>}</span> },
+        ...(native ? [flip('Look for new versions by itself', 'updates', 'Asks GitHub when Silo opens, and offers a new version when there is one.')] : []),
         { label: 'Tutorial', words: 'tour help how', control: <Push onClick={() => startTour()}>Show again</Push> },
         { label: 'Library', control: <span className="truncate text-[13px] text-muted">{info.libraryName}</span> },
         { label: 'In this library', control: <span className="text-[13px] text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },

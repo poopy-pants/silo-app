@@ -1,5 +1,5 @@
 //! Runs the file and database layer on real photos (the project's reference pictures).
-use crate::{db, media};
+use crate::{db, media, update};
 use std::path::{Path, PathBuf};
 
 #[test]
@@ -340,4 +340,31 @@ fn assistants_only_do_what_is_allowed() {
     assert!(mcp::connect(&file, Some("x")).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn knows_a_newer_version_and_its_file() {
+    assert!(update::newer("v0.19.0", "0.18.5"));
+    assert!(update::newer("1.0.0", "0.99.9"));
+    assert!(!update::newer("v0.18.5", "0.18.5"));
+    assert!(!update::newer("0.18.4", "0.18.5"));
+    assert!(!update::newer("nonsense", "0.18.5"));
+    let names = ["Silo-0.19.0-1.x86_64.rpm", "Silo_0.19.0_amd64.AppImage", "Silo_0.19.0_amd64.deb", "Silo_0.19.0_universal.app.tar.gz", "Silo_0.19.0_universal.dmg", "Silo_0.19.0_x64-setup.exe", "Silo_0.19.0_x64_en-US.msi"];
+    assert_eq!(update::pick(&names, "macos", false), Some("Silo_0.19.0_universal.app.tar.gz"));
+    assert_eq!(update::pick(&names[4..5], "macos", false), Some("Silo_0.19.0_universal.dmg"));
+    assert_eq!(update::pick(&names, "linux", true), Some("Silo_0.19.0_amd64.AppImage"));
+    assert_eq!(update::pick(&names, "linux", false), Some("Silo_0.19.0_amd64.deb"));
+    if std::env::consts::ARCH != "aarch64" {
+        assert_eq!(update::pick(&names, "windows", false), Some("Silo_0.19.0_x64-setup.exe"));
+    }
+    assert_eq!(update::pick(&names[..1], "macos", false), None);
+}
+
+#[test]
+#[ignore]
+fn asks_github() {
+    // a release still being built may not have this computer's file yet
+    let u = update::check("0.0.1");
+    println!("{u:?}");
+    assert!(u.is_ok());
 }

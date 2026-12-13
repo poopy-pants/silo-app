@@ -52,10 +52,10 @@ Sources: **spec** = the person's written request · **person** = what they added
 |---|---|---|
 | Sidebar width | 244 px | picture 1 |
 | Details panel width | 280 px | person |
-| Grid row height / gap | 103 / 14 px | picture 1 |
+| Grid row height / gap | 103 px / 8 px to start (Spacing in Settings; a 14 from before becomes 8 once) | picture 1, gap the person |
 | Canvas image height / gap | 156 / 14 px | picture 2 |
 | Canvas first layout | centred rows, at least 570 px wide | pictures 2 and 3 |
-| Infinity wall row height / gap | 198 / 14 px, which is also the furthest out it zooms | person's pictures 3 and 4 |
+| Infinity wall row height / gap | 198 / 8 px (the same Spacing), which is also the furthest out it zooms | person's pictures 3 and 4 |
 | Opening full screen | 300 ms; every other image on screen flies straight away from it, 40% of the window's width, and has faded to nothing half-way, and fades back in over the second half of closing | person, time estimated |
 | Rounded corners, on screen | 8 px at 1x, 6.5 px at 4x; Infinity 6 px at 1x, 4.9 px at 4x; full screen 10 px, 7.3 px at 8x | Infinity measured in the person's picture 3, the rest estimated (never sharp) |
 | Under the mouse | an image grows 1.2% on every side and changes in no other way | person (slight), amount estimated |
@@ -152,3 +152,4 @@ UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS
 | Colour tags | every image gets its main colour as a tag, worked out from its colours and never stored: red, orange, yellow, green, teal, blue, purple, pink, brown, beige, black, grey or white; mostly a quiet colour with a bright one next, it gets both; in the sidebar under Tags, between your own tags and the board tags, folding on its own; filtered and left out like tags, and found by searching the word | person (main colour, filter by green), names and bounds estimated |
 | Drawing in full screen | the pencil at the bottom right; red, yellow, green, blue, white or black, 4 px, and clearing it all; stopping, Escape, another image or leaving full screen wipes it | person |
 | Lots of tags | each group of tags in the sidebar shows three rows, fading out, then "Show all N"; opened stays opened | person (fade, button), three rows estimated |
+| New versions | asks GitHub (the latest release of the repository) 5 s after opening, if allowed; offers it with Update and restart or Later (Later skips that version); the file for this computer downloads and goes in place: the Mac app swaps itself and opens again, Windows runs the installer quietly, an AppImage swaps itself, a .deb opens in the system installer | person (one click, right file for the computer), how estimated |

@@ -37,6 +37,8 @@ export interface Settings {
   askTrash: boolean;
   /** deleting an image on a board only takes it off that board */
   offBoard: boolean;
+  /** asks GitHub for new versions by itself */
+  updates: boolean;
   /** shortcuts that aren't the usual ones; '' is none at all */
   keys: Record<string, string>;
 }
@@ -44,8 +46,8 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   theme: 'dark',
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
-  corner: 7, gap: 14, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
-  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, keys: {},
+  corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
+  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, updates: true, keys: {},
 };
 
 export function applySettings(s: Settings) {

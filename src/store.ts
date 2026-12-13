@@ -115,6 +115,15 @@ export const pref = <T,>(k: string, d: T): T => {
 };
 
 /** Remembers a choice for next time, unless this is only a check. */
+/** Spacing started at 8 instead of 14 in 0.19: a 14 from before then becomes 8, once. */
+function closer(s: Partial<Settings>): Partial<Settings> {
+  try {
+    if (localStorage.getItem('silo.gap8')) return s;
+    localStorage.setItem('silo.gap8', '1');
+    if (s.gap === 14) { const next = { ...s, gap: 8 }; localStorage.setItem('silo.settings', JSON.stringify(next)); return next; }
+  } catch { /* private window */ }
+  return s;
+}
 /** Blue took over from teal as the starting colour in 0.16: teal from before then turns blue, once. */
 function bluer(a: Accent): Accent {
   try {
@@ -169,7 +178,7 @@ export const useStore = create<State>()(() => ({
   managing: false,
   configuring: null,
   tour: null,
-  settings: { ...DEFAULTS, ...pref<Partial<Settings>>('settings', {}) },
+  settings: { ...DEFAULTS, ...closer(pref<Partial<Settings>>('settings', {})) },
   toast: null,
   renaming: null,
   closed: pref<string[]>('closed', []),

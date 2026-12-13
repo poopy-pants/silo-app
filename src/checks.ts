@@ -12,6 +12,7 @@ import { addToBoard, applyCrop, autoTag, importWeb, arrive, askReset, checkMissi
 import { openItemMenu, openTags } from './components/menus';
 import { addPickedColour } from './eyedropper';
 import { colourName, colourTags } from './colours';
+import { useUpdate } from './components/Update';
 import { RULES } from './rules';
 import { gather } from './samples';
 import type { Init, Mode, SelfTest } from './types';
@@ -173,6 +174,7 @@ export async function runScreenshot(info: Init) {
   }
   if (extra.includes('mixtags')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] }); const b = newBoard(null, 'Lighting'); addToBoard(l.slice(2, 6), b.id); tagBoard(b.id); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('manytags')) { const l = Object.keys(useStore.getState().items); ['moodboard','editorial','packaging','typography','poster','minimal','retro','warm tones','print','branding','illustration','texture','geometric','vintage','modern','pattern','nature','interior'].forEach((t, n) => patchItems([l[n % l.length]], { tags: [t] })); useStore.setState({ sidebar: true, autohide: false }); }
+  if (extra.includes('update')) { await wait(800); useUpdate.setState({ found: { version: '0.19.1', name: 'Silo_0.19.1_universal.app.tar.gz', size: 18.9e6, page: '' }, progress: null, error: null }); }
   if (extra.includes('sketch')) {
     await wait(800);
     openImage(shownItems(useStore.getState())[1].id);
@@ -930,6 +932,16 @@ export async function runSelfTest() {
     parts['light mode and back'] = pale === 'rgb(244, 244, 245)' && black === 'rgb(0, 0, 0)' && ground() === 'rgb(30, 30, 30)' && !!find('Theme');
     if (!parts['light mode and back']) parts[`themes: ${[pale, black, ground()]}`] = true;
     await press('[data-page="about"]');
+    {
+      // a new version on offer: shown, and Later puts it away
+      useUpdate.setState({ found: { version: '9.9.9', name: 'Silo_9.9.9_universal.app.tar.gz', size: 19e6, page: '' }, progress: null, error: null });
+      await frames(4);
+      const offer = document.querySelector('[data-update]')?.textContent ?? '';
+      document.querySelector<HTMLElement>('[data-update-later]')?.click();
+      await frames(4);
+      parts['offers a new version'] = offer.includes('Silo 9.9.9 is out') && !!offer.match(/Update and restart/) && !document.querySelector('[data-update]') && useUpdate.getState().later === '9.9.9';
+      useUpdate.setState({ later: null });
+    }
     parts['about'] = !!document.querySelector('[data-made]')?.textContent?.startsWith('Made for the love♥') && !document.querySelector('[data-version]');
     await press('[data-page="shortcuts"]');
     await press('[data-shortcut="like"]');

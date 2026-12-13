@@ -4,6 +4,7 @@ mod check;
 mod db;
 mod mcp;
 mod media;
+mod update;
 mod web;
 #[cfg(test)]
 mod tests;
@@ -613,6 +614,20 @@ fn find_file(app: State<App>, handle: AppHandle, id: String) -> Res<Vec<Item>> {
     l.found(&id, &file)
 }
 
+/// A newer version on GitHub for this computer, if there is one.
+#[tauri::command(async)]
+fn check_update(handle: AppHandle) -> Res<Option<update::Update>> {
+    update::check(&handle.package_info().version.to_string())
+}
+
+/// Downloads that version and puts it in place; Silo closes and opens again. Looked up again here, so only GitHub's own
+/// answer says what gets downloaded.
+#[tauri::command(async)]
+fn install_update(handle: AppHandle, version: String) -> Res<()> {
+    let u = update::check(&handle.package_info().version.to_string())?.filter(|u| u.version == version).ok_or("That version isn't there any more.")?;
+    update::install(&handle, &u)
+}
+
 /// The Mac's own colour sampler: a magnifying loupe for a cursor, and a click anywhere on screen picks that colour.
 /// Nothing when it's turned down with Escape, or on other systems (the interface has its own there).
 #[tauri::command(async)]
@@ -1109,7 +1124,7 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
             pick_folder, export_items, take_screenshot, finish_self_test
         ])

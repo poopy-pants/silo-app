@@ -16,6 +16,7 @@ import { INSPECTOR, SIDEBAR } from './rules';
 import { bringIn, unload } from './incoming';
 import { isWall, say, searching, shownItems, useStore } from './store';
 import { useShortcuts } from './shortcuts';
+import { checkSoon, UpdateBar } from './components/Update';
 import { Sampler } from './eyedropper';
 
 /** Silo's cards, faint: what's above the words in an empty place. */
@@ -84,6 +85,7 @@ function useDrops() {
 }
 
 export function App() {
+  useEffect(checkSoon, []);
   const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), sidebar: s.sidebar, inspector: s.inspector && !s.settings.infoOnlyOpen })));
   const view = useStore((x) => `${x.info?.libraryPath}|${x.view}`);
   const over = useDrops();
@@ -106,6 +108,7 @@ export function App() {
       <SettingsWindow />
       <Confirm />
       <Toast />
+      <UpdateBar />
       <Sampler />
       <MenuHost />
     </div>
