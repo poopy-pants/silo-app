@@ -8,7 +8,10 @@ import { clip, pdf, spin } from './fixtures';
 import { gapBetween } from './geometry';
 import { imagesSettled } from './images';
 import { pilesOf } from './piles';
-import { addToBoard, applyCrop, autoTag, importWeb, arrive, askReset, checkMissing, closeImage, configure, createLibrary, deleteLibrary, docKey, docOf, findLibrary, flushSaves, forgetLibrary, importFiles, inView, isGuest, isWall, newBoard, openImage, patchItems, refreshItems, removeBoard, removeSelected, renameLibrary, select, setAccent, setMode, setting, setView, showDoc, shownItems, showPage, startCrop, startTour, switchLibrary, toggleAutohide, trash, undo, useStore, wipe } from './store';
+import { addToBoard, applyCrop, autoTag, importWeb, arrive, askReset, checkMissing, closeImage, configure, createLibrary, deleteLibrary, docKey, docOf, findLibrary, flushSaves, forgetLibrary, importFiles, inView, isGuest, isWall, newBoard, openImage, patchItems, refreshItems, removeBoard, removeSelected, renameLibrary, select, setAccent, setMode, setting, setView, showDoc, tagBoard, toggleTag, shownItems, showPage, startCrop, startTour, switchLibrary, toggleAutohide, trash, undo, useStore, wipe } from './store';
+import { openItemMenu, openTags } from './components/menus';
+import { addPickedColour } from './eyedropper';
+import { colourName, colourTags } from './colours';
 import { RULES } from './rules';
 import { gather } from './samples';
 import type { Init, Mode, SelfTest } from './types';
@@ -149,6 +152,35 @@ export async function runScreenshot(info: Init) {
   if (extra.includes('light')) setting({ theme: 'light' });
   if (extra.includes('oled')) setting({ theme: 'oled' });
   if (extra.includes('several')) { select(shownItems(useStore.getState()).slice(0, 3).map((i) => i.id)); useStore.setState({ inspector: true }); }
+  if (extra.includes('leftout')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 6), { tags: ['warm'] }); patchItems(l.slice(6, 10), { tags: ['blue', 'pattern'] }); patchItems(l.slice(10, 13), { tags: ['poster'] }); useStore.setState({ tags: [], without: ['warm'], sidebar: true, autohide: false }); }
+  if (extra.includes('boardtags')) {
+    const l = shownItems(useStore.getState()).map((i) => i.id);
+    patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] });
+    const b = newBoard(null, 'Lighting');
+    addToBoard(l.slice(2, 6), b.id);
+    tagBoard(useStore.getState().boards[0].id); tagBoard(b.id);
+    select([l[2]]);
+    useStore.setState({ sidebar: true, autohide: false, inspector: true });
+  }
+  if (extra.includes('loupe')) {
+    const id = shownItems(useStore.getState())[1].id;
+    await wait(1200);
+    void addPickedColour(id, true);
+    await wait(300);
+    const r = document.querySelector<HTMLElement>(`[data-id="${id}"] img`)?.getBoundingClientRect();
+    if (r) document.querySelector('[data-sampler]')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * 0.55, clientY: r.top + r.height * 0.4 }));
+    await wait(500);
+  }
+  if (extra.includes('boardpick')) {
+    for (const n of ['Lighting', 'Textures', 'Type', 'Packaging', 'Client work 2']) newBoard(null, n);
+    const ids = shownItems(useStore.getState()).slice(0, 1).map((i) => i.id);
+    select(ids);
+    addToBoard(ids, useStore.getState().boards.at(-1)!.id);
+    await wait(200);
+    openItemMenu(560, 160, ids);
+    await wait(200);
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent === 'Add to board')?.click();
+  }
   if (extra.includes('libmenu')) { await wait(300); document.querySelector<HTMLElement>('[data-library]')?.click(); }
   if (extra.includes('empty')) setView('favorites');
   if (extra.includes('looks')) setting({ names: true, sizes: true, corner: 14, gap: 24 });
@@ -611,21 +643,48 @@ export async function runSelfTest() {
     const press = async (sel: string) => { document.querySelector<HTMLElement>(sel)?.click(); await frames(3); };
     parts['details panel'] = seen('[data-hud="inspector"] [data-field="title"]') && !!document.querySelector('[data-hud="inspector"] [data-dimensions]');
     {
-      // writing who made it; for several, a number and what they share
+      // writing a note; for several, a number and what they share
       const [a1, a2] = shownItems(S()).map((i) => i.id);
-      await press('[data-hud="inspector"] [data-add="author"]');
-      const who = document.querySelector<HTMLInputElement>('[data-hud="inspector"] input[data-field="author"]');
-      if (who) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(who, 'Ana'); who.dispatchEvent(new Event('input', { bubbles: true })); who.blur(); }
+      patchItems([a1, a2], { notes: '' });
       await frames(4);
-      const wrote = S().items[a1].author === 'Ana';
+      await press('[data-hud="inspector"] [data-add="notes"]');
+      const who = document.querySelector<HTMLTextAreaElement>('[data-hud="inspector"] textarea[data-field="notes"]');
+      if (who) { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(who, 'Ana'); who.dispatchEvent(new Event('input', { bubbles: true })); who.blur(); }
+      await frames(4);
+      const wrote = S().items[a1].notes === 'Ana' && !document.querySelector('[data-hud="inspector"] [data-writing="author"], [data-hud="inspector"] [data-writing="location"], [data-hud="inspector"] [data-writing="context"]');
       select([a1, a2]);
       await frames(6);
-      const count = document.querySelector('[data-hud="inspector"] [data-count]')?.textContent, mixed = document.querySelector('[data-hud="inspector"] [data-writing="author"] [data-field="author"]')?.textContent;
-      patchItems([a1], { author: '' });
+      const count = document.querySelector('[data-hud="inspector"] [data-count]')?.textContent, mixed = document.querySelector('[data-hud="inspector"] [data-writing="notes"] [data-field="notes"]')?.textContent;
+      patchItems([a1], { notes: '' });
       select([a1]);
       await frames(4);
-      parts['details: author, and several at once'] = wrote && count === '2' && mixed === 'Different for each';
-      if (!parts['details: author, and several at once']) parts[`details: ${[wrote, count, mixed]}`] = true;
+      {
+        const was = S().items[a1].colors;
+        // our own loupe (the Mac app uses the Mac's, which only a person can click)
+        const picking = addPickedColour(a1, true);
+        await frames(3);
+        const img = document.querySelector<HTMLElement>(`[data-id="${a1}"] img`), r = img?.getBoundingClientRect();
+        const cover = document.querySelector<HTMLElement>('[data-sampler]');
+        const loupe = !!cover && getComputedStyle(cover).cursor === 'none';
+        if (cover && r) {
+          const at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+          cover.dispatchEvent(new PointerEvent('pointermove', at));
+          await wait(400);
+          cover.dispatchEvent(new MouseEvent('click', at));
+        }
+        await Promise.race([picking, wait(3000)]);
+        await frames(4);
+        const got = S().items[a1].colors.at(-1) ?? '';
+        const one = /^#[0-9a-f]{6}$/.test(got) && S().items[a1].colors.length === was.length + 1 && !document.querySelector('[data-sampler]');
+        const swatch = !!document.querySelector(`[data-hud="inspector"] [data-colour="${got}"]`);
+        const swapped = loupe;
+        patchItems([a1], { colors: was });
+        await frames(2);
+        parts['picks a colour off the screen for the palette'] = one && swapped && swatch;
+        if (!parts['picks a colour off the screen for the palette']) parts[`palette: ${[one, loupe, swatch, got]}`] = true;
+      }
+      parts['details: a note, and several at once'] = wrote && count === '2' && mixed === 'Different for each';
+      if (!parts['details: a note, and several at once']) parts[`details: ${[wrote, count, mixed]}`] = true;
     }
 
     // tags: several at once, and suggestions while typing one
@@ -641,6 +700,19 @@ export async function runSelfTest() {
     await press('[data-match]');
     parts['several tags at once'] = first && both && list() === [t0, t1].sort().join();
     useStore.setState({ tags: [], anyTag: false });
+    await frames(4);
+    document.querySelector('[data-tag="red"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    await frames(4);
+    const hid = S().without.join() === 'red' && !list().split(',').includes(t0) && list().split(',').includes(t1) && !!document.querySelector('[data-tag="red"][data-out]');
+    useStore.setState({ without: [], query: '-alpine' });
+    await frames(4);
+    const typedOut = !list().split(',').includes(t0) && !list().split(',').includes(t1);
+    useStore.setState({ query: '' });
+    await press('[data-fold="section:tags"]');
+    const folded = !document.querySelector('[data-tag="red"]');
+    await press('[data-fold="section:tags"]');
+    parts['tags can be left out, and the list folds'] = hid && typedOut && folded && !!document.querySelector('[data-tag="red"]');
+    if (!parts['tags can be left out, and the list folds']) parts[`left out: ${[hid, typedOut, folded]}`] = true;
     select([t2]);
     await frames(4);
     await press('[data-hud="inspector"] [data-add="tags"]');
@@ -654,6 +726,29 @@ export async function runSelfTest() {
     await press('[data-suggest="Alpine"]');
     parts['suggests tags'] = offered === 'Alpine' && S().items[t2].tags.join() === 'Alpine';
     patchItems([t0, t1, t2], { tags: [] });
+
+    {
+      const named = [['#ffffff', 'white'], ['#e5484d', 'red'], ['#3e63dd', 'blue'], ['#f5e6c8', 'beige'], ['#2f7d32', 'green'], ['#151515', 'black'], ['#808080', 'grey'], ['#6b3e1f', 'brown']].every(([h, n]) => colourName(h) === n);
+      const was = S().items[t2].colors;
+      patchItems([t2], { colors: ['#f4f4f2', '#2f7d32', '#aaaaaa'] });
+      await frames(4);
+      const both = colourTags(S().items[t2]).join() === 'white,green';
+      toggleTag('colour:green');
+      await frames(4);
+      const only = list().split(',').includes(t2) && shownItems(S()).every((i) => colourTags(i).includes('green'));
+      const side = { sidebar: S().sidebar, autohide: S().autohide };
+      useStore.setState({ sidebar: true, autohide: false });
+      await frames(6);
+      const chip = !!document.querySelector('[data-colour-tags] [data-tag="colour:green"][aria-pressed="true"]');
+      useStore.setState({ ...side, tags: [], query: 'green' });
+      await frames(4);
+      const looked = list().split(',').includes(t2);
+      useStore.setState({ query: '' });
+      patchItems([t2], { colors: was });
+      await frames(4);
+      parts['colour tags from the main colour'] = named && both && only && chip && looked;
+      if (!parts['colour tags from the main colour']) parts[`colour tags: ${[named, both, only, chip, looked]}`] = true;
+    }
 
     // tags for several images at once, from the right-click menu
     const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent === label);
@@ -671,11 +766,57 @@ export async function runSelfTest() {
     await frames(4);
     item('Add tag')?.click();
     await frames(4);
+    const firstPick = document.querySelector<HTMLElement>('[data-tagmenu] [data-pick]')?.dataset.pick;
     await put(document.querySelector('[data-tagmenu] input'), 'Fresh', 'Enter');
     const given = [t0, t1].every((id) => S().items[id].tags.join() === 'fresh');
     await press('[data-pick="fresh"]');
     parts['tags several images from the menu'] = given && !!S().menu && [t0, t1].every((id) => !S().items[id].tags.length);
     useStore.setState({ menu: null });
+    {
+      // what's on them comes first
+      patchItems([t1], { tags: ['zzz'] });
+      patchItems([t2], { tags: ['aaa'] });
+      await frames(4);
+      openTags([t1]);
+      await frames(4);
+      const top = document.querySelector<HTMLElement>('[data-tagmenu] [data-pick]')?.dataset.pick;
+      useStore.setState({ menu: null });
+      patchItems([t1, t2], { tags: [] });
+      parts['the tags on it come first'] = top === 'zzz';
+      if (!parts['the tags on it come first']) parts[`first tag: ${[top, firstPick]}`] = true;
+    }
+    {
+      // lots of boards: a box to find them in, with the ones it's on first; and a board's name as a tag
+      const made = ['Pick one', 'Pick two', 'Pick three', 'Pick four', 'Pick five', 'Pick six'].map((n) => newBoard(null, n).id);
+      addToBoard([t0], made[4]);
+      await frames(4);
+      select([t0]);
+      await frames(4);
+      openItemMenu(500, 200, [t0]);
+      await frames(4);
+      const labels = (S().menu?.entries ?? []).map((e) => ('label' in e ? e.label : '-')).join('/');
+      item('Add to board')?.click();
+      await frames(4);
+      const top = document.querySelector<HTMLElement>('[data-boardmenu] [data-pick-board]')?.dataset.pickBoard;
+      const box = document.querySelector<HTMLInputElement>('[data-boardmenu] input');
+      if (box) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'six'); box.dispatchEvent(new Event('input', { bubbles: true })); }
+      await frames(4);
+      const shown = [...document.querySelectorAll<HTMLElement>('[data-boardmenu] [data-pick-board]')].map((b) => b.dataset.pickBoard).join();
+      await press('[data-pick-board="Pick six"]');
+      const added = !!S().members[made[5]]?.includes(t0);
+      useStore.setState({ menu: null });
+      tagBoard(made[4]);
+      const side = { sidebar: S().sidebar, autohide: S().autohide };
+      useStore.setState({ sidebar: true, autohide: false });
+      await frames(6);
+      const tagged = S().items[t0].tags.includes('pick five') && !!document.querySelector('[data-board-tags] [data-tag="pick five"] [data-board-mark]');
+      useStore.setState(side);
+      patchItems([t0], { tags: [] });
+      for (const b of made) removeBoard(b);
+      await frames(4);
+      parts['finds boards in the right-click menu'] = top === 'Pick five' && shown === 'Pick six' && added && tagged;
+      if (!parts['finds boards in the right-click menu']) parts[`boards box: ${[top, shown, added, tagged, labels]}`] = true;
+    }
 
     // searching: Tab keeps what was typed, as a tag or as words
     patchItems([t0, t1], { tags: ['meadow'] });
@@ -694,12 +835,12 @@ export async function runSelfTest() {
     await frames(4);
     const dots = document.querySelectorAll<HTMLElement>('[data-setting="Highlight colour"] button'), colours = dots.length;
     const shade = () => document.documentElement.style.getPropertyValue('--accent');
-    const teal = shade();
+    const blue = shade();
     dots[2]?.click();
     await frames(3);
     useStore.setState({ configuring: null });
-    parts['highlight colours'] = colours === 5 && teal === '#0fa396' && shade() === '#8b5cf6' && S().accent === 'purple' && !S().menu;
-    setAccent('teal');
+    parts['highlight colours'] = colours === 5 && blue === '#3b82f6' && shade() === '#8b5cf6' && S().accent === 'purple' && !S().menu;
+    setAccent('blue');
 
     // the sidebar that hides itself
     const save = () => key('s', { metaKey: isMac, ctrlKey: !isMac });
@@ -830,12 +971,12 @@ export async function runSelfTest() {
     const bin = document.querySelector('[data-hud="sidebar"] [data-drop="trash"]')!, at0 = bin.getBoundingClientRect();
     bin.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at0.x + 40, clientY: at0.y + 10 }));
     await frames(4);
-    item('Empty Trash…')?.click();
+    item('Empty Bin…')?.click();
     await frames(4);
     const asked = !!S().confirm && !!S().items[first1.id];
-    [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Empty Trash')?.click();
+    [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Empty Bin')?.click();
     await wait(300);
-    parts['right-click empties the Trash'] = asked && !S().items[first1.id] && !(await backend.listItems()).some((i) => i.id === first1.id);
+    parts['right-click empties the Bin'] = asked && !S().items[first1.id] && !(await backend.listItems()).some((i) => i.id === first1.id);
 
     // boards inside boards
     const pick = shownItems(S()).slice(0, 2).map((i) => i.id), [p0, p1] = pick;
@@ -1071,6 +1212,34 @@ export async function runSelfTest() {
       const w3 = pic();
       parts['full screen: actual size and fit'] = b1 === 'Actual size' && b2 === 'Fit to screen' && Math.abs(w2 - i1.w) < 3 && Math.abs(w1 - w3) < 3 && Math.abs(w1 - w2) > 10 && !!S().preview;
       if (!parts['full screen: actual size and fit']) parts[`fit: ${[b1, b2, w1, w2, w3, i1.w]}`] = true;
+      {
+        // drawing on it: inks, clearing, and nothing left after stopping
+        const stroke = async (x0: number, y0: number) => {
+          const pad = document.querySelector('[data-sketch-pad]');
+          if (!pad) return;
+          const ev = (type: string, x: number, y: number) => pad.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+          ev('pointerdown', x0, y0);
+          for (let k = 1; k <= 6; k++) ev('pointermove', x0 + k * 12, y0 + k * 6);
+          ev('pointerup', x0 + 72, y0 + 36);
+          await frames(3);
+        };
+        const lines = () => [...document.querySelectorAll<SVGPathElement>('[data-sketch] path')];
+        const r = document.querySelector('[data-preview] img[draggable="false"]')!.getBoundingClientRect(), cx = r.left + r.width / 3, cy = r.top + r.height / 3;
+        await press('[data-draw]');
+        const pad = !!document.querySelector('[data-sketch-pad]') && !!document.querySelector('[data-sketch-tools]');
+        await stroke(cx, cy);
+        const drew = lines().length === 1 && lines()[0].getAttribute('stroke') === '#ff453a' && !!S().preview;
+        await press('[data-ink="#ffd60a"]');
+        await stroke(cx, cy + 40);
+        const yellow = lines().length === 2 && lines()[1].getAttribute('stroke') === '#ffd60a';
+        await press('[data-clear]');
+        const cleared = lines().length === 0;
+        await stroke(cx, cy);
+        await press('[data-draw]');
+        const wiped = lines().length === 0 && !document.querySelector('[data-sketch-pad]') && !!S().preview;
+        parts['draws in full screen, and wipes it'] = pad && drew && yellow && cleared && wiped;
+        if (!parts['draws in full screen, and wipes it']) parts[`drawing: ${[pad, drew, yellow, cleared, wiped]}`] = true;
+      }
       closeImage();
       await wait(700);
 

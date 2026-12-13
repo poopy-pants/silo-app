@@ -8,7 +8,7 @@ import { useSize } from './bits';
 interface Step { title: string; text: string; at?: string; mode?: Mode }
 export const TOUR: Step[] = [
   { title: 'Add images', text: 'Drop images, videos or PDFs anywhere in the window, from your computer or a web page. You can paste them too, or press +.', at: '[data-hud="sidebar"] [title="Add"]', mode: 'grid' },
-  { title: 'Open one', text: 'Click an image to see it full size, and click again to go back. Right-click it for tags, favorites and more.', at: '[data-hud="grid"] [data-id]', mode: 'grid' },
+  { title: 'Open one', text: 'Click an image to see it full size, and click again to go back. Right-click it for tags, favourites and more.', at: '[data-hud="grid"] [data-id]', mode: 'grid' },
   { title: 'Three ways to look', text: 'Grid lines everything up; drag an image to change the order. In Canvas images go anywhere: bring them close and they join, pull one away and it lets go. Infinity goes on forever.', at: '[data-hud="switcher"]', mode: 'canvas' },
   { title: 'Make boards', text: 'Press + for a new board, then drag images onto its name. Boards can go inside other boards.', at: '[data-hud="sidebar"] section:has(> header[data-out])', mode: 'grid' },
   { title: 'Find things', text: 'Search by name or tag, filter what you see, and read an image’s details up here.', at: '[data-hud="actions"]', mode: 'grid' },

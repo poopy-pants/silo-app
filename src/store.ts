@@ -8,6 +8,7 @@ import { hasPoster, isPdf, isVideo, posterOf } from './poster';
 import { RULES } from './rules';
 import { applyAccent, type Accent } from './look';
 import { applySettings, DEFAULTS, type Settings } from './settings';
+import { COLOUR, colourTags } from './colours';
 import type { Board, Data, Doc, Folder, GridLayout, Init, Item, Kind, Mode, Placed, Rect, Smart, Sort, TextNode, Tool, Shelved } from './types';
 
 export interface MenuEntry {
@@ -54,6 +55,8 @@ interface State {
   /** words to look for, besides what's being typed */
   terms: string[];
   anyTag: boolean;
+  /** tags whose pictures are left out */
+  without: string[];
   kind: Kind;
   sort: Sort;
   seed: number;
@@ -112,6 +115,15 @@ export const pref = <T,>(k: string, d: T): T => {
 };
 
 /** Remembers a choice for next time, unless this is only a check. */
+/** Blue took over from teal as the starting colour in 0.16: teal from before then turns blue, once. */
+function bluer(a: Accent): Accent {
+  try {
+    if (localStorage.getItem('silo.blueStart')) return a;
+    localStorage.setItem('silo.blueStart', '1');
+    if (a === 'teal') { localStorage.setItem('silo.accent', JSON.stringify('blue')); return 'blue'; }
+  } catch { /* private window */ }
+  return a;
+}
 export function keep(k: string, v: unknown) {
   if (get().info?.mode !== 'normal') return;
   try { localStorage.setItem(`silo.${k}`, JSON.stringify(v)); } catch { /* private window */ }
@@ -135,6 +147,7 @@ export const useStore = create<State>()(() => ({
   tags: [],
   terms: [],
   anyTag: false,
+  without: [],
   kind: 'all',
   sort: 'manual',
   seed: 1,
@@ -145,7 +158,7 @@ export const useStore = create<State>()(() => ({
   sidebar: !pref('autohide', false),
   autohide: pref('autohide', false),
   inspector: false,
-  accent: pref<Accent>('accent', 'teal'),
+  accent: bluer(pref<Accent>('accent', 'blue')),
   preview: null,
   previewFrom: null,
   flight: null,
@@ -201,16 +214,19 @@ const kindOk = (i: Item, k: Kind) => {
 };
 /** Whether a picture's name, notes and tags have all these words. */
 const says = (i: Item, words: string) => {
-  const hay = `${i.name} ${i.notes} ${i.tags.join(' ')} ${i.author ?? ''} ${i.location ?? ''} ${i.context ?? ''}`.toLowerCase();
-  return words.toLowerCase().split(/\s+/).every((w) => hay.includes(w.replace(/^#/, '')));
+  const hay = `${i.name} ${i.notes} ${i.tags.join(' ')} ${colourTags(i).join(' ')} ${i.author ?? ''} ${i.location ?? ''} ${i.context ?? ''}`.toLowerCase();
+  // a word starting with - is one it mustn't have
+  return words.toLowerCase().split(/\s+/).every((w) => (w.length > 1 && w[0] === '-' ? !hay.includes(w.slice(1).replace(/^#/, '')) : hay.includes(w.replace(/^#/, ''))));
 };
-const queryOk = (i: Item, f: { query: string; tags: string[]; terms: string[]; anyTag: boolean }) => {
-  const fits = [...f.tags.map((t) => i.tags.includes(t)), ...f.terms.map((t) => says(i, t))];
+const queryOk = (i: Item, f: { query: string; tags: string[]; terms: string[]; anyTag: boolean; without?: string[] }) => {
+  const has = (t: string) => (t.startsWith(COLOUR) ? colourTags(i).includes(t.slice(COLOUR.length)) : i.tags.includes(t));
+  if (f.without?.some(has)) return false;
+  const fits = [...f.tags.map(has), ...f.terms.map((t) => says(i, t))];
   if (fits.length && !(f.anyTag ? fits.some(Boolean) : fits.every(Boolean))) return false;
   return !f.query || says(i, f.query);
 };
 /** Whether anything is being searched for or filtered out. */
-export const searching = (s: State) => !!(s.query || s.tags.length || s.terms.length || s.kind !== 'all');
+export const searching = (s: State) => !!(s.query || s.tags.length || s.without.length || s.terms.length || s.kind !== 'all');
 
 /** What's on a board and the boards inside it. */
 const onBoard = (s: State, board: string) => new Set(family(s.boards, board).flatMap((b) => s.members[b] ?? []));
@@ -252,7 +268,7 @@ export function inView(s: State, view: View): Item[] {
   }
   if (view.startsWith('smart:')) {
     const f = s.smart.find((x) => x.id === view.slice(6))?.filter;
-    return f ? live.filter((i) => kindOk(i, f.kind) && queryOk(i, { query: f.query, tags: f.tags ?? (f.tag ? [f.tag] : []), terms: f.terms ?? [], anyTag: !!f.anyTag })) : [];
+    return f ? live.filter((i) => kindOk(i, f.kind) && queryOk(i, { query: f.query, tags: f.tags ?? (f.tag ? [f.tag] : []), terms: f.terms ?? [], anyTag: !!f.anyTag, without: f.without })) : [];
   }
   return live;
 }
@@ -263,13 +279,17 @@ export function tagCounts(items: Record<string, Item>): Map<string, number> {
   for (const i of Object.values(items)) if (!i.trashed) for (const t of i.tags) out.set(t, (out.get(t) ?? 0) + 1);
   return out;
 }
-export const toggleTag = (t: string) => set((s) => ({ tags: s.tags.includes(t) ? s.tags.filter((x) => x !== t) : [...s.tags, t] }));
+/** Shows only pictures with this tag, or (out) leaves those with it out; or stops. */
+export const toggleTag = (t: string, out = false) => set((s) => {
+  const list = out ? s.without : s.tags, next = list.includes(t) ? list.filter((x) => x !== t) : [...list, t];
+  return out ? { without: next, tags: s.tags.filter((x) => x !== t) } : { tags: next, without: s.without.filter((x) => x !== t) };
+});
 
 let lastKey: unknown[] = [];
 let lastList: Item[] = [];
 /** The pictures the current view shows, filtered and sorted. Same array until something relevant changes. */
 export function shownItems(s: State): Item[] {
-  const key = [s.items, s.members, s.smart, s.view, s.query, s.tags, s.terms, s.anyTag, s.kind, s.sort, s.seed, s.orders, s.boards, s.ownOnly, s.prints];
+  const key = [s.items, s.members, s.smart, s.view, s.query, s.tags, s.terms, s.anyTag, s.without, s.kind, s.sort, s.seed, s.orders, s.boards, s.ownOnly, s.prints];
   if (key.length === lastKey.length && key.every((k, i) => k === lastKey[i])) return lastList;
   lastKey = key;
   const own = s.ownOnly && boardIdOf(s.view) ? new Set(s.members[boardIdOf(s.view)!]) : null;
@@ -313,7 +333,7 @@ export function reorder(ids: string[]) {
 }
 
 export function viewTitle(s: State): string {
-  const names: Record<string, string> = { all: 'All Items', inbox: 'Uncategorized', favorites: 'Favorites', linked: 'Linked Folders', trash: 'Trash' };
+  const names: Record<string, string> = { all: 'All Items', inbox: 'Uncategorised', favorites: 'Favourites', linked: 'Linked Folders', trash: 'Bin' };
   const id = s.view.split(':')[1];
   return (
     names[s.view] ??
@@ -673,8 +693,8 @@ export function removeBoard(id: string) {
 
 export function saveSmart(name: string) {
   const s = get();
-  const f: Smart = { id: uid(), name, filter: { query: s.query, kind: s.kind, tag: s.tags[0] ?? null, tags: s.tags, terms: s.terms, anyTag: s.anyTag } };
-  set({ smart: [...s.smart, f], query: '', kind: 'all', tags: [], terms: [], renaming: `smart:${f.id}` });
+  const f: Smart = { id: uid(), name, filter: { query: s.query, kind: s.kind, tag: s.tags[0] ?? null, tags: s.tags, terms: s.terms, anyTag: s.anyTag, without: s.without } };
+  set({ smart: [...s.smart, f], query: '', kind: 'all', tags: [], without: [], terms: [], renaming: `smart:${f.id}` });
   void backend.upsertSmart(f).catch(oops);
   setView(`smart:${f.id}`);
 }
@@ -711,6 +731,14 @@ export function tagItems(ids: string[], tag: string, on = true) {
   }
   for (const g of alike.values()) patchItems(g.ids, { tags: g.tags });
 }
+/** Gives everything on a board a tag of the board's name. */
+export function tagBoard(board: string) {
+  const s = get(), tag = (s.boards.find((b) => b.id === board)?.name ?? '').trim().replace(/^#/, '').toLowerCase();
+  if (!tag) return;
+  const ids = (s.members[board] ?? []).filter((id) => s.items[id] && !s.items[id].tags.includes(tag));
+  tagItems(ids, tag);
+  say(ids.length ? `Tagged ${ids.length} ${ids.length === 1 ? 'image' : 'images'} “${tag}”` : `Everything on it is tagged “${tag}” already`);
+}
 /** Gives pictures these tags, those that end up alike in one go. */
 function putTags(to: Record<string, string[]>) {
   const alike = new Map<string, string[]>();
@@ -740,7 +768,7 @@ function retag(change: (t: string) => string | null) {
       void backend.upsertSmart(next).catch(oops);
     }
     const there = tagCounts(get().items);
-    set((x) => ({ tags: side ? swap(x.tags) : x.tags.filter((t) => there.has(t)) }));
+    set((x) => ({ tags: side ? swap(x.tags) : x.tags.filter((t) => there.has(t) || t.startsWith(COLOUR)), without: side ? swap(x.without) : x.without.filter((t) => there.has(t) || t.startsWith(COLOUR)) }));
   };
   put(now, 1);
   remember({ undo: () => put(was, 0), redo: () => put(now, 1) });
@@ -778,7 +806,7 @@ export function setFavorite(ids: string[], favorite: boolean) { patchItems(ids, 
 export function trash(ids: string[], trashed = true, sure = false) {
   if (!ids.length) return;
   if (trashed && !sure && get().settings.askTrash) {
-    return set({ confirm: { title: ids.length === 1 ? 'Move this image to the Trash?' : `Move ${ids.length} images to the Trash?`, body: 'You can put it back any time.'.replace('it', ids.length === 1 ? 'it' : 'them'), action: 'Move', run: () => trash(ids, true, true) } });
+    return set({ confirm: { title: ids.length === 1 ? 'Move this image to the Bin?' : `Move ${ids.length} images to the Bin?`, body: 'You can put it back any time.'.replace('it', ids.length === 1 ? 'it' : 'them'), action: 'Move', run: () => trash(ids, true, true) } });
   }
   if (trashed) ids = withCopies(ids);
   patchItems(ids, { trashed });
@@ -801,7 +829,7 @@ export function wipe(list: string[]) {
 }
 export function emptyTrash() {
   const ids = inView(get(), 'trash').map((i) => i.id);
-  if (ids.length) deleteForever(ids, 'Empty the Trash?', `${ids.length === 1 ? 'The image in it is' : `The ${ids.length} images in it are`} deleted for good. Originals in linked folders are left alone.`, 'Empty Trash');
+  if (ids.length) deleteForever(ids, 'Empty the Bin?', `${ids.length === 1 ? 'The image in it is' : `The ${ids.length} images in it are`} deleted for good. Originals in linked folders are left alone.`, 'Empty Bin');
 }
 /** Deletes what has been in the Trash for longer than was chosen in Settings. */
 async function purge() {
@@ -902,7 +930,7 @@ function settle(items: Item[], at?: { x: number; y: number }) {
     else showDoc(key, place(doc, items, at));
     set({ selection: [] });
   }
-  say(board ? `Added ${n} to ${viewTitle(s)}` : `Added ${n} to Uncategorized`);
+  say(board ? `Added ${n} to ${viewTitle(s)}` : `Added ${n} to Uncategorised`);
 }
 
 export async function importing(work: Promise<Item[]>, at?: { x: number; y: number }) {
@@ -1140,7 +1168,7 @@ export function loadLibrary(info: Init) {
     info, items, boards: [...d.boards].sort((a, b) => a.sort - b.sort), folders: d.folders, smart: d.smart, docs, orders: d.orders ?? {}, turning: {},
     members: Object.fromEntries(d.boards.map((b) => [b.id, ownIds(docs[b.id])])),
     view: 'inbox', selection: [], editing: null, undoStack: [], redoStack: [], ready: true,
-    preview: null, previewFrom: null, flight: null, crop: null, lastOpened: null, renaming: null, menu: null, query: '', tags: [], terms: [], kind: 'all', ownOnly: false, prints: {},
+    preview: null, previewFrom: null, flight: null, crop: null, lastOpened: null, renaming: null, menu: null, query: '', tags: [], without: [], terms: [], kind: 'all', ownOnly: false, prints: {},
   });
   startSomewhere();
   void dressLate();

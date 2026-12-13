@@ -1,9 +1,9 @@
 import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { backend, native } from '../backend';
-import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, trash, useStore, type MenuEntry, type MenuState } from '../store';
+import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
 import { addresses } from '../incoming';
 import { isMac } from './bits';
-import { TagMenu } from './tags';
+import { BoardMenu, TagMenu } from './tags';
 
 const open = (menu: MenuState) => useStore.setState({ menu });
 export const revealLabel = isMac ? 'Reveal in Finder' : /Win/.test(navigator.userAgent) ? 'Reveal in Explorer' : 'Show in file manager';
@@ -12,7 +12,7 @@ function trashEntries(): MenuEntry[] {
   const n = inView(useStore.getState(), 'trash').length;
   return [
     ...(n ? [{ label: 'Put everything back', icon: Undo2, run: () => trash(inView(useStore.getState(), 'trash').map((i) => i.id), false) }] : []),
-    { label: n ? 'Empty Trash…' : 'Trash is empty', icon: Trash2, danger: n > 0, disabled: !n, run: emptyTrash },
+    { label: n ? 'Empty Bin…' : 'The Bin is empty', icon: Trash2, danger: n > 0, disabled: !n, run: emptyTrash },
   ];
 }
 export const openTrashMenu = (x: number, y: number) => open({ x, y, entries: trashEntries() });
@@ -38,23 +38,33 @@ export function openItemMenu(x: number, y: number, chosen = useStore.getState().
   const entries: MenuEntry[] = [
     ...(lost ? [{ label: 'Find missing file…', icon: FolderSearch, run: () => void findFile(ids[0]) }, { sep: true }] : []),
     { label: 'Open full screen', icon: Eye, run: () => openImage(ids[0]) },
-    { label: liked ? 'Remove from favorites' : 'Add to favorites', icon: liked ? HeartOff : Heart, run: () => setFavorite(ids, !liked) },
+    { label: liked ? 'Remove from favourites' : 'Add to favourites', icon: liked ? HeartOff : Heart, run: () => setFavorite(ids, !liked) },
     { label: 'Add tag', icon: Tag, panel: () => <TagMenu ids={ids} /> },
     ...(canAutoTag() ? [{ label: 'Tag automatically', icon: Sparkles, run: () => void autoTag(ids) }] : []),
     ...(native && ids.length === 1 && !lost ? [{ label: revealLabel, icon: FolderOpen, run: () => void backend.reveal(ids[0]) }] : []),
     { sep: true },
-    ...s.boards.filter((b) => b.id !== board && !s.settings.archived.includes(b.id)).slice(0, 12).map((b) => ({ label: `Add to ${b.name}`, icon: GalleryVerticalEnd, run: () => addToBoard(ids, b.id) })),
+    ...boardEntries(ids, board),
     { label: 'Add to new board', icon: Plus, run: () => { const b = newBoard(); addToBoard(ids, b.id); useStore.setState({ renaming: `board:${b.id}` }); } },
   ];
   entries.push({ sep: true });
   if (board) entries.push({ label: 'Remove from board', icon: X, run: () => removeSelected(ids, true) });
-  entries.push({ label: 'Move to trash', icon: Trash2, danger: true, run: () => trash(ids) });
+  entries.push({ label: 'Move to Bin', icon: Trash2, danger: true, run: () => trash(ids) });
   open({ x, y, entries: entries.filter((e, n, l) => !(e.sep && l[n + 1]?.sep)) });
+}
+
+/** Up to five boards: each one, those they're on first. More: one that opens a box to find them in. */
+function boardEntries(ids: string[], board: string | null): MenuEntry[] {
+  const s = useStore.getState(), shelf = s.boards.filter((b) => !s.settings.archived.includes(b.id));
+  if (shelf.length > 5) return [{ label: 'Add to board', icon: GalleryVerticalEnd, panel: () => <BoardMenu ids={ids} /> }];
+  const on = (b: string) => ids.every((id) => s.members[b]?.includes(id));
+  return shelf.filter((b) => b.id !== board).sort((a, b) => +on(b.id) - +on(a.id))
+    .map((b) => (on(b.id) ? { label: `Take off ${b.name}`, icon: X, run: () => takeOffBoard(ids, b.id) } : { label: `Add to ${b.name}`, icon: GalleryVerticalEnd, run: () => addToBoard(ids, b.id) }));
 }
 
 /** The boards these could go on, and a new one. */
 export function openBoardsMenu(ids: string[], at: { x: number; y: number }) {
   const s = useStore.getState();
+  if (s.boards.filter((b) => !s.settings.archived.includes(b.id)).length > 5) return open({ ...at, entries: [], panel: () => <BoardMenu ids={ids} /> });
   open({ ...at, entries: [
     ...s.boards.filter((b) => !s.settings.archived.includes(b.id) && !ids.every((id) => s.members[b.id]?.includes(id))).map((b) => ({ label: b.name, icon: GalleryVerticalEnd, run: () => addToBoard(ids, b.id) })),
     { sep: true },

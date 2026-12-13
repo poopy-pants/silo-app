@@ -1,6 +1,7 @@
 /** The details panel: one image's name, size, colours, boards, tags and what's written about it; or, for several, what they share. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, PencilLine, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Copy, PencilLine, Pipette, Plus, Sparkles, X } from 'lucide-react';
+import { addPickedColour } from '../eyedropper';
 import { useShallow } from 'zustand/react/shallow';
 import { backend, native } from '../backend';
 import { caps, comboFor } from '../keys';
@@ -102,6 +103,29 @@ function WritingField({ ids, k, value, many, hint, done }: { ids: string[]; k: W
   return many ? <textarea rows={4} {...props} className={`${props.className} resize-none`} /> : <input {...props} />;
 }
 
+const copy = (hex: string) => navigator.clipboard.writeText(hex).then(() => say(`Copied ${hex}`), () => say(hex));
+
+/** The colours in it: click one to copy it, right-click to take it away; the pipette picks another off the screen. */
+function Palette({ item }: { item: Item }) {
+  const put = (colors: string[]) => patchItems([item.id], { colors });
+  const menu = (e: React.MouseEvent, c: string) => {
+    e.preventDefault();
+    useStore.setState({ menu: { x: e.clientX, y: e.clientY, entries: [
+      { label: `Copy ${c}`, icon: Copy, run: () => void copy(c) },
+      { label: 'Remove from colours', icon: X, danger: true, run: () => put(item.colors.filter((x) => x !== c)) },
+    ] } });
+  };
+  return (
+    <section data-palette className="mb-5">
+      <Label>Colours</Label>
+      <div className="flex flex-wrap gap-2.5">
+        {item.colors.map((c) => <button key={c} data-colour={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} onContextMenu={(e) => menu(e, c)} className="size-[26px] rounded-[7px] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}
+        <button data-add-colour title="Pick a colour from the screen" aria-label="Pick a colour from the screen" onClick={() => void addPickedColour(item.id)} className="grid size-[26px] place-items-center rounded-[7px] text-muted ring-1 ring-inset ring-[var(--line)] hover:text-fg"><Pipette size={14} /></button>
+      </div>
+    </section>
+  );
+}
+
 /** A web address opens in the browser; the pencil changes it. */
 function Source({ item }: { item: Item }) {
   const [editing, setEditing] = useState(false);
@@ -166,7 +190,6 @@ function Title({ item }: { item: Item }) {
 }
 
 function One({ item }: { item: Item }) {
-  const copy = (hex: string) => navigator.clipboard.writeText(hex).then(() => say(`Copied ${hex}`), () => say(hex));
   const added = new Date(item.addedAt), file = item.path.split(/[\\/]/).pop() ?? item.name;
   return (
     <>
@@ -181,19 +204,11 @@ function One({ item }: { item: Item }) {
         <div><Label className="!mb-1">Format</Label><span className="inline-block rounded-[6px] border border-fg/40 px-1.5 text-[12px] font-medium uppercase leading-[20px]">{item.ext === 'jpeg' ? 'jpg' : item.ext}</span></div>
       </div>
       {line}
-      {item.colors.length > 0 && (
-        <section className="mb-5">
-          <Label>Colors</Label>
-          <div className="flex gap-2.5">{item.colors.slice(0, 5).map((c) => <button key={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} className="size-[26px] rounded-[7px] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}</div>
-        </section>
-      )}
+      <Palette item={item} />
       <Boards ids={[item.id]} />
       <Tags ids={[item.id]} />
-      <Writing ids={[item.id]} k="author" label="Author" act="author" hint="Who made it" />
-      <Writing ids={[item.id]} k="location" label="Location" hint="Where it's from, or of" />
       <Source item={item} />
       <Writing ids={[item.id]} k="notes" many label="Note" act="note" hint="Write a note. Markdown works." />
-      <Writing ids={[item.id]} k="context" many label="Context" hint="What it's for, or why it's here" />
       {line}
       <Label className="!mb-1">Added</Label>
       <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-fg/80">{added.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} at {added.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
@@ -217,7 +232,6 @@ function Several({ ids }: { ids: string[] }) {
       {line}
       <Boards ids={ids} />
       <Tags ids={ids} />
-      <Writing ids={ids} k="author" label="Author" act="author" hint="Who made them" />
       <Writing ids={ids} k="notes" many label="Note" act="note" hint="A note for all of them" />
     </>
   );

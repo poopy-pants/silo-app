@@ -13,6 +13,7 @@ import { closeImage, useStore } from '../store';
 import type { Item } from '../types';
 import { useSize } from './bits';
 import { MissingNote, own, PageBar, Sheet } from './Media';
+import { SketchLines, SketchPad, SketchTools, useSketch } from './Sketch';
 
 export function Preview() {
   const item = useStore((s) => (s.preview ? s.items[s.preview] : undefined));
@@ -58,6 +59,7 @@ function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () 
   const player = useStore((s) => s.info?.player);
   const [playing, setPlaying] = useState('');
   const [sheet, setSheet] = useState({ id: '', n: 1, w: 1, h: 1 });
+  const sketch = useSketch(item.id);
   const page = paper && sheet.id === item.id ? sheet : { id: item.id, n: item.page ?? 1, w: item.w, h: item.h };
   const [sharp, setSharp] = useState(1);
   const sharpen = useRef(0);
@@ -270,14 +272,21 @@ function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () 
             className={`absolute inset-0 size-full bg-black transition-opacity duration-300 ${playing === tube ? 'opacity-100' : 'opacity-0'}`} style={{ borderRadius: RULES.fullCorner }} />
         )}
         {cropping && !closing && <CropFrame w={w} h={h} />}
+        {!closing && <SketchLines lines={sketch.lines} />}
       </div>
-      {!closing && !cropping && !tube && Math.abs(whole / actual - 1) > 0.02 && (
+      {sketch.drawing && !closing && <SketchPad sketch={sketch} under={fly} />}
+      {!closing && !cropping && !tube && (
+      <div className="absolute bottom-4 z-[2] flex items-center gap-2" style={{ right: (details ? INSPECTOR : 0) + 16 }}>
+        {!film && <SketchTools sketch={sketch} />}
+        {Math.abs(whole / actual - 1) > 0.02 && (
         <button data-fit {...own} aria-label={real ? 'Fit to screen' : 'Actual size'} onClick={(e) => { e.stopPropagation(); go(real ? whole : actual, 0, 0); }}
-          className="group glass absolute bottom-4 z-[2] flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-[13px] font-medium" style={{ right: (details ? INSPECTOR : 0) + 16 }}>
+          className="group glass flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-[13px] font-medium">
           {real ? <Maximize size={15} strokeWidth={1.9} /> : <Scan size={15} strokeWidth={1.9} />}
           {/* the words only under the mouse */}
           <span className="max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity,margin] duration-200 ease-out group-hover:ml-2 group-hover:max-w-[120px] group-hover:opacity-100">{real ? 'Fit to screen' : 'Actual size'}</span>
         </button>
+        )}
+      </div>
       )}
       {item.missing && !closing && <div className={`absolute z-[2] -translate-x-1/2 ${win.w < 980 ? 'bottom-16' : 'bottom-4'}`} style={{ left: win.w / 2 }}><MissingNote item={item} /></div>}
       {turns && !closing && <PageBar item={item} n={page.n} go={(n) => void turn(n)} x={win.w / 2} />}

@@ -31,7 +31,7 @@ function Window() {
   const askDelete = (l: Shelved) => ask({ confirm: {
     title: `Delete “${l.name}”?`,
     body: l.missing ? "Its folder can't be found, so it just comes off the list."
-      : native ? 'Its images and boards go to the Trash on your computer, where you can still get them back.'
+      : native ? 'Its images and boards go to the Bin on your computer, where you can still get them back.'
       : 'Its images and boards are deleted for good. The files on your computer stay.',
     action: 'Delete', run: () => void deleteLibrary(l.path),
   } });

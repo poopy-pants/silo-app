@@ -206,7 +206,7 @@ function usePages(): Page[] {
   const pick = <K extends keyof Settings>(label: string, k: K, options: [Settings[K] & (string | number), string][], hint?: string): RowDef =>
     ({ label, hint, control: <Choice label={label} value={st[k] as Settings[K] & (string | number)} options={options} set={(v) => setting({ [k]: v })} />, reset: back(k) });
 
-  const reset = () => useStore.setState({ confirm: { title: 'Reset every setting?', body: 'Shortcuts and colours too, and archived boards come back. Light or dark stays as it is. Your images and boards stay as they are.', action: 'Reset', run: () => { setting({ ...DEFAULTS, theme: st.theme }); setAccent('teal'); useStore.setState({ gridLayout: 'masonry' }); } } });
+  const reset = () => useStore.setState({ confirm: { title: 'Reset every setting?', body: 'Shortcuts and colours too, and archived boards come back. Light or dark stays as it is. Your images and boards stay as they are.', action: 'Reset', run: () => { setting({ ...DEFAULTS, theme: st.theme }); setAccent('blue'); useStore.setState({ gridLayout: 'masonry' }); } } });
 
   return [
     { id: 'general', label: 'General', icon: SlidersHorizontal, cards: [
@@ -237,7 +237,7 @@ function usePages(): Page[] {
     ] },
     { id: 'appearance', label: 'Appearance', icon: Palette, cards: [
       // dark to start with, but once light is chosen, nothing offers to go back
-      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'Highlight colour', words: 'accent theme color', reset: accent !== 'teal' ? () => setAccent('teal') : undefined, control: (
+      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'Highlight colour', words: 'accent theme color', reset: accent !== 'blue' ? () => setAccent('blue') : undefined, control: (
         <span className="flex gap-2">
           {(Object.keys(ACCENTS) as Accent[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: ACCENTS[k].accent, boxShadow: accent === k ? `0 0 0 2px var(--card), 0 0 0 4px ${ACCENTS[k].ring}` : undefined }} />)}
         </span>
@@ -257,19 +257,19 @@ function usePages(): Page[] {
         flip(`Zoom with ${isMac ? '⌘' : 'the Windows key'} and scroll`, 'scrollZoom', 'Pinching always zooms.'),
         flip('Remember scroll position', 'keepScroll', 'Coming back to a place in Grid, you are where you left off.'),
       ] },
-      { title: 'Sidebar', rows: [shows('Linked folders', 'linked'), shows('Collections', 'collections'), shows('Smart folders', 'smart'), shows('Tags', 'tags')] },
+      { title: 'Sidebar', rows: [shows('Linked folders', 'linked'), shows('Collections', 'collections'), shows('Smart folders', 'smart'), shows('Tags', 'tags'), shows('Colour tags', 'colours')] },
     ] },
     { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, body: <Shortcuts /> },
     { id: 'collections', label: 'Collections', icon: GalleryVerticalEnd, group: 'Library', cards: [
-      { title: 'Show in the sidebar', rows: [shows('Uncategorized', 'inbox'), shows('Favorites', 'favorites'), shows('Trash', 'trash')] },
+      { title: 'Show in the sidebar', rows: [shows('Uncategorised', 'inbox'), shows('Favourites', 'favorites'), shows('Bin', 'trash')] },
     ], body: <><h3 className="mb-2 pl-1 text-[12.5px] font-medium text-muted">Boards</h3><Boards /></> },
     { id: 'tags', label: 'Tags', icon: Tag, group: 'Library', body: <TagsPage /> },
     { id: 'importing', label: 'Importing', icon: ArrowDownToLine, group: 'Library', cards: [
       { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.')] },
       { title: 'Deleting', rows: [
-        flip('Ask before moving to the Trash', 'askTrash'),
-        { label: 'Deleting an image on a board', reset: back('offBoard'), control: <Choice label="Deleting an image on a board" value={st.offBoard ? 'off' : 'trash'} options={[['off', 'Takes it off the board'], ['trash', 'Moves it to the Trash']]} set={(v) => setting({ offBoard: v === 'off' })} /> },
-        pick('Empty the Trash by itself', 'purge', [[0, 'Never'], [7, 'After 7 days'], [30, 'After 30 days'], [90, 'After 90 days']], 'Checked each time a library opens. What it deletes is gone for good.'),
+        flip('Ask before moving to the Bin', 'askTrash'),
+        { label: 'Deleting an image on a board', reset: back('offBoard'), control: <Choice label="Deleting an image on a board" value={st.offBoard ? 'off' : 'trash'} options={[['off', 'Takes it off the board'], ['trash', 'Moves it to the Bin']]} set={(v) => setting({ offBoard: v === 'off' })} /> },
+        pick('Empty the Bin by itself', 'purge', [[0, 'Never'], [7, 'After 7 days'], [30, 'After 30 days'], [90, 'After 90 days']], 'Checked each time a library opens. What it deletes is gone for good.'),
       ] },
     ] },
     { id: 'media', label: 'Media', icon: Image, group: 'Library', cards: [

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, PencilLine, Plus, Sparkles, Trash2, Unlink } from 'lucide-react';
+import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, Palette, PencilLine, Plus, Sparkles, Tag, Trash2, Unlink } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { SIDEBAR, SIDEBAR_EDGE, SIDEBAR_LINGER } from '../rules';
-import { archive, askRemoveBoard, family, foldBoard, inView, linkFolder, moveBoard, newBoard, removeSmart, renameBoard, renameSmart, saveSmart, searching, setView, tagCounts, toggleTag, unlinkFolder, useStore, type MenuEntry } from '../store';
+import { archive, askRemoveBoard, family, foldBoard, inView, linkFolder, moveBoard, newBoard, removeSmart, renameBoard, renameSmart, saveSmart, searching, setView, tagBoard, tagCounts, toggleTag, unlinkFolder, useStore, type MenuEntry } from '../store';
 import { native } from '../backend';
+import { isMac } from './bits';
 import type { Board } from '../types';
 import { caps, comboFor } from '../keys';
 import { openAddMenu, openLibraryMenu, openTrashMenu } from './menus';
+import { BoardMark, useBoardTags } from './tags';
+import { COLOUR, colourCounts, SWATCH } from '../colours';
 
 type Where = 'inside' | 'before' | 'after';
 /** Where a held board would land: by another one, or (null) at the top level. */
@@ -69,19 +72,26 @@ function Row({ id, icon: Icon, label, count, hint, depth = 0, drop, folded, mark
   );
 }
 
-function Section({ title, out, onAdd, addTitle, aside, children }: { title: string; out?: boolean; onAdd?: () => void; addTitle?: string; aside?: ReactNode; children: ReactNode }) {
+function Section({ title, out, onAdd, addTitle, aside, fold, children }: { title: string; out?: boolean; onAdd?: () => void; addTitle?: string; aside?: ReactNode; fold?: string; children: ReactNode }) {
+  const shut = useStore((s) => !!fold && s.closed.includes(fold));
   return (
     <section className="mt-5">
       <header data-out={out || undefined} className="mb-1.5 flex h-5 items-center justify-between pl-5 pr-[18px]">
-        <span className="text-[11.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]">{title}</span>
-        {aside}
+        <span className="text-[11.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]">
+          {fold ? (
+            <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)} className="flex items-center gap-1 uppercase hover:text-fg">
+              {title}<ChevronRight size={11} strokeWidth={2.6} className={`transition-transform ${shut ? '' : 'rotate-90'}`} />
+            </button>
+          ) : title}
+        </span>
+        {!shut && aside}
         {onAdd && (
           <button title={addTitle} onClick={onAdd} className="grid size-3.5 place-items-center rounded-full bg-[var(--faint)] text-[var(--side-solid)] hover:opacity-80">
             <Plus size={10} strokeWidth={3} />
           </button>
         )}
       </header>
-      {children}
+      {!shut && children}
     </section>
   );
 }
@@ -120,13 +130,25 @@ function usePeek() {
 }
 
 export function Sidebar({ hints }: { hints: boolean }) {
-  const s = useStore(useShallow((s) => ({ open: s.sidebar, auto: s.autohide, boards: s.boards, folders: s.folders, smart: s.smart, items: s.items, members: s.members, prints: s.prints, closed: s.closed, tags: s.tags, anyTag: s.anyTag, info: s.info, hidden: s.settings.hidden, archived: s.settings.archived, filtering: searching(s) })));
+  const s = useStore(useShallow((s) => ({ open: s.sidebar, auto: s.autohide, boards: s.boards, folders: s.folders, smart: s.smart, items: s.items, members: s.members, prints: s.prints, closed: s.closed, tags: s.tags, without: s.without, anyTag: s.anyTag, info: s.info, hidden: s.settings.hidden, archived: s.settings.archived, filtering: searching(s) })));
   const peek = usePeek(), open = s.open || peek;
   const counts = useMemo(() => {
     const st = useStore.getState();
     return (v: string) => inView(st, v).length;
   }, [s.items, s.members, s.smart, s.folders, s.boards, s.prints]);
   const tags = useMemo(() => [...tagCounts(s.items).keys()].sort(), [s.items]);
+  const boardTags = useBoardTags();
+  const colours = useMemo(() => colourCounts(s.items), [s.items]);
+  const tagChip = (t: string, board = false, hue = t.startsWith(COLOUR) ? t.slice(COLOUR.length) : '') => (
+    <button key={t} data-tag={t} aria-pressed={s.tags.includes(t)} data-out={s.without.includes(t) || undefined} data-board-tag={board || undefined}
+      title={s.without.includes(t) ? `Images tagged “${hue || t}” are left out. Click to show them again.` : `Click to show only these. ${isMac ? 'Option' : 'Alt'}-click or right-click to leave them out.`}
+      onClick={(e) => (e.altKey || s.without.includes(t) ? toggleTag(t, true) : toggleTag(t))}
+      onContextMenu={(e) => { e.preventDefault(); menu(e, [
+        { label: s.tags.includes(t) ? 'Stop showing only these' : 'Show only these', icon: Eye, run: () => toggleTag(t) },
+        { label: s.without.includes(t) ? 'Stop leaving these out' : 'Leave these out', icon: EyeOff, run: () => toggleTag(t, true) },
+      ]); }}
+      className={`flex h-[22px] items-center gap-1 rounded-full px-2.5 text-[12px] ${s.tags.includes(t) ? 'bg-accent text-white' : s.without.includes(t) ? 'bg-[var(--pill)] text-fg/45 line-through' : 'bg-[var(--pill)] text-fg/75 hover:text-fg'}`}>{board && <BoardMark />}{hue ? <><span className="size-2 shrink-0 rounded-full ring-1 ring-fg/20" style={{ background: SWATCH[hue] }} />{hue}</> : t}</button>
+  );
   const menu = (e: React.MouseEvent, entries: MenuEntry[]) => useStore.setState({ menu: { x: e.clientX, y: e.clientY, entries } });
 
   const start = (parent: string | null) => {
@@ -204,6 +226,7 @@ export function Sidebar({ hints }: { hints: boolean }) {
           onMenu={(e) => menu(e, [
             { label: 'Rename', icon: PencilLine, run: () => useStore.setState({ renaming: `board:${b.id}` }) },
             { label: 'New board inside', icon: Plus, run: () => start(b.id) },
+            { label: `Tag its images “${b.name.trim().toLowerCase()}”`, icon: Tag, run: () => tagBoard(b.id) },
             ...(b.parentId ? [{ label: `Move out of “${s.boards.find((x) => x.id === b.parentId)?.name}”`, icon: CornerLeftUp, run: () => moveBoard(b.id, s.boards.find((x) => x.id === b.parentId)?.parentId ?? null, { id: b.parentId!, after: true }) }] : []),
             { label: 'Archive', icon: Archive, run: () => archive(b.id) },
             { sep: true },
@@ -222,14 +245,14 @@ export function Sidebar({ hints }: { hints: boolean }) {
       </div>
       <nav className="scroll min-h-0 flex-1 overflow-y-auto pb-3">
         <Row id="all" icon={GalleryHorizontal} label="All Items" count={counts('all')} hint={hints} />
-        {shows('inbox') && <Row id="inbox" icon={Inbox} label="Uncategorized" count={counts('inbox')} hint={hints} />}
-        {shows('favorites') && <Row id="favorites" icon={Heart} label="Favorites" count={counts('favorites')} hint={hints} drop="favorites" />}
+        {shows('inbox') && <Row id="inbox" icon={Inbox} label="Uncategorised" count={counts('inbox')} hint={hints} />}
+        {shows('favorites') && <Row id="favorites" icon={Heart} label="Favourites" count={counts('favorites')} hint={hints} drop="favorites" />}
         {shows('linked') && <Row id="linked" icon={FolderSymlink} label="Linked Folders" count={counts('linked')} hint={hints} onMenu={(e) => native && menu(e, [{ label: 'Link a folder…', icon: FolderSymlink, run: () => void linkFolder() }])} />}
         {shows('linked') && s.folders.map((f) => (
           <Row key={f.id} id={`folder:${f.id}`} icon={Folder} label={f.name} count={counts(`folder:${f.id}`)} depth={1}
             onMenu={(e) => menu(e, [{ label: 'Stop linking (files stay)', icon: Unlink, run: () => unlinkFolder(f.id) }])} />
         ))}
-        {shows('trash') && <Row id="trash" icon={Trash2} label="Trash" count={counts('trash')} hint={hints} drop="trash" onMenu={(e) => openTrashMenu(e.clientX, e.clientY)} />}
+        {shows('trash') && <Row id="trash" icon={Trash2} label="Bin" count={counts('trash')} hint={hints} drop="trash" onMenu={(e) => openTrashMenu(e.clientX, e.clientY)} />}
 
         {shows('collections') && <Section title="Collections" out addTitle="New Board" onAdd={() => start(null)}>
           {tree(null, 0)}
@@ -246,18 +269,24 @@ export function Sidebar({ hints }: { hints: boolean }) {
               ])} />
           ))}
         </Section>}
-        {shows('tags') && tags.length > 0 && (
-          <Section title="Tags" aside={s.tags.length > 0 && (
+        {shows('tags') && (tags.length > 0 || (shows('colours') && colours.length > 0)) && (
+          <Section title="Tags" fold="section:tags" aside={(s.tags.length > 0 || s.without.length > 0) && (
             <span className="flex items-center gap-1 text-[11px] text-muted">
               {s.tags.length > 1 && <button data-match title={s.anyTag ? 'Showing images with any of these tags' : 'Showing images with all of these tags'} onClick={() => useStore.setState({ anyTag: !s.anyTag })} className="rounded-full bg-[var(--pill)] px-2 leading-[18px] hover:text-fg">Match {s.anyTag ? 'any' : 'all'}</button>}
-              <button title="Show every tag again" onClick={() => useStore.setState({ tags: [] })} className="rounded-full px-1 leading-[18px] hover:text-fg">Clear</button>
+              <button title="Show every tag again" onClick={() => useStore.setState({ tags: [], without: [] })} className="rounded-full px-1 leading-[18px] hover:text-fg">Clear</button>
             </span>
           )}>
-            <div className="flex flex-wrap gap-1.5 px-5">
-              {tags.map((t) => (
-                <button key={t} data-tag={t} aria-pressed={s.tags.includes(t)} onClick={() => toggleTag(t)} className={`h-[22px] rounded-full px-2.5 text-[12px] ${s.tags.includes(t) ? 'bg-accent text-white' : 'bg-[var(--pill)] text-fg/75 hover:text-fg'}`}>{t}</button>
-              ))}
-            </div>
+            {tags.some((t) => !boardTags.has(t)) && <div className="flex flex-wrap gap-1.5 px-5">
+              {tags.filter((t) => !boardTags.has(t)).map((t) => tagChip(t))}
+            </div>}
+            {tags.some((t) => boardTags.has(t)) && <>
+              <div className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]"><GalleryVerticalEnd size={11} strokeWidth={2.2} />Board tags</div>
+              <div data-board-tags className="flex flex-wrap gap-1.5 px-5">{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</div>
+            </>}
+            {shows('colours') && colours.length > 0 && <>
+              <div className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]"><Palette size={11} strokeWidth={2.2} />Colour tags</div>
+              <div data-colour-tags className="flex flex-wrap gap-1.5 px-5">{colours.map(([c]) => tagChip(COLOUR + c))}</div>
+            </>}
           </Section>
         )}
       </nav>

@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Plus, Tag, X } from 'lucide-react';
 import { tagCounts, tagItems, useStore } from '../store';
-import { cleanTag, Marked, suggest } from './tags';
+import { BoardMark, cleanTag, Marked, suggest, useBoardTags } from './tags';
 
 export function TagField({ ids, more }: { ids: string[]; more?: ReactNode }) {
   const items = useStore((s) => s.items);
@@ -16,6 +16,7 @@ export function TagField({ ids, more }: { ids: string[]; more?: ReactNode }) {
     return all[0]?.filter((t) => all.every((l) => l.includes(t))) ?? [];
   }, [items, ids]);
   const counts = useMemo(() => tagCounts(items), [items]);
+  const boardTags = useBoardTags();
   const typed = cleanTag(text);
   const found = suggest(counts, typed, shared);
 
@@ -44,8 +45,8 @@ export function TagField({ ids, more }: { ids: string[]; more?: ReactNode }) {
     <div className="relative">
       <div className="flex flex-wrap gap-2">
         {shared.map((t) => (
-          <span key={t} className="flex h-[26px] items-center gap-1 rounded-[7px] bg-[var(--pill-on)] pl-2.5 pr-1.5 text-[12.5px]">
-            {t}
+          <span key={t} title={boardTags.has(t) ? 'A board’s name' : undefined} className="flex h-[26px] items-center gap-1 rounded-[7px] bg-[var(--pill-on)] pl-2.5 pr-1.5 text-[12.5px]">
+            {boardTags.has(t) && <BoardMark />}{t}
             <button title={`Remove ${t}`} onClick={() => tagItems(ids, t, false)}><X size={12} className="text-muted hover:text-fg" /></button>
           </span>
         ))}

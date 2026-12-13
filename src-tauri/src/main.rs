@@ -613,6 +613,36 @@ fn find_file(app: State<App>, handle: AppHandle, id: String) -> Res<Vec<Item>> {
     l.found(&id, &file)
 }
 
+/// The Mac's own colour sampler: a magnifying loupe for a cursor, and a click anywhere on screen picks that colour.
+/// Nothing when it's turned down with Escape, or on other systems (the interface has its own there).
+#[tauri::command(async)]
+fn sample_colour(handle: AppHandle) -> Res<Option<String>> {
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = mpsc::channel::<Option<String>>();
+        handle.run_on_main_thread(move || unsafe {
+            use objc2_app_kit::{NSColor, NSColorSampler, NSColorSpace};
+            let sampler = NSColorSampler::new();
+            let keep = sampler.clone();
+            let done = block2::RcBlock::new(move |c: *mut NSColor| {
+                let _ = &keep; // stays alive until it has answered
+                let hex = c.as_ref().and_then(|c| c.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())).map(|c| {
+                    let b = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    format!("#{:02x}{:02x}{:02x}", b(c.redComponent()), b(c.greenComponent()), b(c.blueComponent()))
+                });
+                let _ = tx.send(hex);
+            });
+            sampler.showSamplerWithSelectionHandler(&done);
+        }).map_err(err)?;
+        Ok(rx.recv().ok().flatten())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = handle;
+        Ok(None)
+    }
+}
+
 /// Words for what's in a picture, of which the interface makes tags.
 #[tauri::command(async)]
 fn recognise(app: State<App>, id: String) -> Res<Vec<String>> {
@@ -1079,7 +1109,7 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
             pick_folder, export_items, take_screenshot, finish_self_test
         ])

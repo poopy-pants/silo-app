@@ -1,13 +1,14 @@
 {
   "name": "silo",
   "private": true,
-  "version": "0.15.3",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",
     "desktop": "npm run build && cargo build --release",
     "bundle": "tauri build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "release": "git add . && (git diff --cached --quiet || git commit -m \"Release update\") && git pull --rebase && npm version patch -m \"v%s\" && git push && git push --tags"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -368,8 +368,10 @@ pub fn patch_item(db: &Connection, id: &str, patch: &Value) -> Result<()> {
             db.execute(&format!("UPDATE items SET {column}=?2 WHERE id=?1"), params![id, v])?;
         }
     }
-    if let Some(v) = patch.get("tags").filter(|v| v.is_array()) {
-        db.execute("UPDATE items SET tags=?2 WHERE id=?1", params![id, v.to_string()])?;
+    for column in ["tags", "colors"] {
+        if let Some(v) = patch.get(column).filter(|v| v.is_array()) {
+            db.execute(&format!("UPDATE items SET {column}=?2 WHERE id=?1"), params![id, v.to_string()])?;
+        }
     }
     Ok(())
 }

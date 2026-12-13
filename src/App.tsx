@@ -16,6 +16,7 @@ import { INSPECTOR, SIDEBAR } from './rules';
 import { bringIn, unload } from './incoming';
 import { isWall, say, searching, shownItems, useStore } from './store';
 import { useShortcuts } from './shortcuts';
+import { Sampler } from './eyedropper';
 
 /** Silo's cards, faint: what's above the words in an empty place. */
 function Mark() {
@@ -37,9 +38,9 @@ function Empty() {
   const s = useStore(useShallow((s) => ({ view: s.view, searching: searching(s) || s.ownOnly, texts: s.view.startsWith('board:') ? Object.keys(s.docs[s.view.slice(6)]?.texts ?? {}).length : 0, mode: s.mode })));
   if (n || (s.texts && s.mode !== 'grid')) return null;
   const msg = s.searching ? ['Nothing matches', 'Try another word, or clear the filter.']
-    : s.view === 'trash' ? ['Trash is empty', '']
+    : s.view === 'trash' ? ['The Bin is empty', '']
     : s.view === 'linked' ? ['No linked folders yet', 'Use + at the top of the sidebar to link one. Its files stay where they are.']
-    : s.view === 'favorites' ? ['No favorites yet', 'Right-click an image to add it here.']
+    : s.view === 'favorites' ? ['No favourites yet', 'Right-click an image to add it here.']
     : ['Drop images here', 'From your computer or a web page. Or paste one, or its address, or use + at the top of the sidebar.'];
   return (
     <div className="pointer-events-none absolute inset-y-0 right-0 z-10 grid place-items-center text-center" style={{ left: 'var(--left)' }}>
@@ -105,6 +106,7 @@ export function App() {
       <SettingsWindow />
       <Confirm />
       <Toast />
+      <Sampler />
       <MenuHost />
     </div>
   );

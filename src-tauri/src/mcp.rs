@@ -127,12 +127,12 @@ fn tools() -> Vec<Value> {
         ("library_overview", "Library overview", "How much is in the library, its boards, and the tags in use.", json!({}), vec![]),
         ("search_items", "Search", "Finds images, GIFs, videos and PDFs. Everything asked for has to fit; with nothing asked for, it lists the whole library.", json!({
             "query": text("Words in the name, notes or tags"), "tags": list("Tags it must all have"), "board": text("Only on this board: its id or name"),
-            "kind": { "type": "string", "enum": ["image", "gif", "video", "pdf"] }, "favorites": yes("Only favorites"), "untagged": yes("Only those without any tags"),
+            "kind": { "type": "string", "enum": ["image", "gif", "video", "pdf"] }, "favorites": yes("Only favourites"), "untagged": yes("Only those without any tags"),
             "limit": number("At most this many, up to 100 (normally 30)"), "offset": number("Skip this many first")
         }), vec![]),
         ("view_item", "Look at an item", "Shows one item: the picture itself (of a video a moment, of a PDF the page it's kept at) and everything known about it.", json!({ "id": text("The item's id"), "large": yes("A bigger picture, for small details") }), vec!["id"]),
         ("tag_items", "Tag items", "Adds tags to items, or takes them off. Tags already in use are best used again: library_overview lists them.", json!({ "ids": list("The items' ids"), "add": list("Tags to add"), "remove": list("Tags to take off") }), vec!["ids"]),
-        ("update_item", "Edit an item", "Changes an item's name, notes, author, location, context, web address, or whether it's a favorite. What's left out stays as it is.", json!({ "id": text("The item's id"), "name": text("Its name"), "notes": text("Its notes; Markdown works"), "author": text("Who made it"), "location": text("Where it's from, or of"), "context": text("What it's for, or why it's here"), "source_url": text("Where it's from"), "favorite": yes("Whether it's a favorite") }), vec!["id"]),
+        ("update_item", "Edit an item", "Changes an item's name, notes, web address, or whether it's a favourite. What's left out stays as it is.", json!({ "id": text("The item's id"), "name": text("Its name"), "notes": text("Its notes; Markdown works"), "source_url": text("Where it's from"), "favorite": yes("Whether it's a favourite") }), vec!["id"]),
         ("create_board", "New board", "Makes a new, empty board.", json!({ "name": text("What it's called"), "inside": text("The board it goes in: its id or name") }), vec!["name"]),
         ("add_to_board", "Put on a board", "Puts items on a board, below what's there already.", json!({ "board": text("The board's id or name"), "ids": list("The items' ids") }), vec!["board", "ids"]),
         ("remove_from_board", "Take off a board", "Takes items off a board. They stay in the library.", json!({ "board": text("The board's id or name"), "ids": list("The items' ids") }), vec!["board", "ids"]),

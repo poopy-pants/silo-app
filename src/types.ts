@@ -43,7 +43,7 @@ export interface TextNode {
 }
 export interface Folder { id: string; path: string; name: string }
 /** `tag`: how it was while there could be only one */
-export interface SmartFilter { query: string; kind: Kind; tag?: string | null; tags?: string[]; terms?: string[]; anyTag?: boolean }
+export interface SmartFilter { query: string; kind: Kind; tag?: string | null; tags?: string[]; terms?: string[]; anyTag?: boolean; without?: string[] }
 export interface Smart { id: string; name: string; filter: SmartFilter }
 
 /** Everything placed on one board. */

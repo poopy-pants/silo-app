@@ -168,7 +168,7 @@ export function MissingNote({ item }: { item: Item }) {
       {!trashed && (
         <div className="flex shrink-0 gap-2">
           <button onClick={() => void findFile(item.id)} className={`${button} bg-accent text-white hover:brightness-110`}><FolderSearch size={14} />Find file…</button>
-          <button onClick={() => dropMissing(item.id)} className={`${button} bg-[var(--pill-on)] hover:brightness-125`}><X size={14} />{board ? 'Remove from board' : 'Move to Trash'}</button>
+          <button onClick={() => dropMissing(item.id)} className={`${button} bg-[var(--pill-on)] hover:brightness-125`}><X size={14} />{board ? 'Remove from board' : 'Move to Bin'}</button>
         </div>
       )}
     </div>

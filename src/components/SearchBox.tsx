@@ -1,15 +1,16 @@
 /** Search: what's typed filters at once. Tab keeps it, as a tag or as words, and makes room for the next. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Tag, X } from 'lucide-react';
+import { EyeOff, Search, Tag, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { tagCounts, toggleTag, useStore } from '../store';
 import { mod } from './bits';
 import { cleanTag, Marked, suggest } from './tags';
+import { COLOUR } from '../colours';
 
 const pill = 'glass flex h-9 items-center rounded-full';
 
 export function SearchBox() {
-  const s = useStore(useShallow((s) => ({ query: s.query, tags: s.tags, terms: s.terms, any: s.anyTag, items: s.items })));
+  const s = useStore(useShallow((s) => ({ query: s.query, tags: s.tags, without: s.without, terms: s.terms, any: s.anyTag, items: s.items })));
   const [focus, setFocus] = useState(false);
   const [at, setAt] = useState<number | null>(null); // where the arrow keys have gone
   const ref = useRef<HTMLInputElement>(null);
@@ -20,18 +21,19 @@ export function SearchBox() {
     addEventListener('mb-search', f);
     return () => removeEventListener('mb-search', f);
   }, []);
-  const n = s.tags.length + s.terms.length;
+  const n = s.tags.length + s.without.length + s.terms.length;
   useEffect(() => { strip.current?.scrollTo(99999, 0); }, [n]);
 
   if (!focus && !s.query && !n) return <button title={`Search (${mod}F)`} className={`${pill} w-9 justify-center hover:brightness-125`} onClick={() => dispatchEvent(new Event('mb-search'))}><Search size={17} strokeWidth={2} /></button>;
 
-  const typed = cleanTag(s.query);
-  const found = typed ? suggest(counts, typed, s.tags, 6) : [];
+  // -tag: images with it are left out
+  const out = /^\s*-/.test(s.query), typed = cleanTag(s.query.replace(/^\s*-/, ''));
+  const found = typed ? suggest(counts, typed, [...s.tags, ...s.without], 6) : [];
   // the last choice is the words just as they are
   const last = found.length, on = Math.min(at ?? (found[0]?.[0].toLowerCase().startsWith(typed) ? 0 : last), last);
   const write = (query: string) => { setAt(null); useStore.setState({ query }); };
   const take = (i: number) => {
-    if (i < last) toggleTag(found[i][0]);
+    if (i < last) toggleTag(found[i][0], out);
     else if (!s.terms.includes(s.query.trim())) useStore.setState({ terms: [...s.terms, s.query.trim()] });
     write('');
     ref.current?.focus();
@@ -42,13 +44,13 @@ export function SearchBox() {
     if (e.key === 'Tab' && !e.shiftKey && typed) { e.preventDefault(); take(on); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (typed) setAt((on + (e.key === 'ArrowDown' ? 1 : last)) % (last + 1)); }
     if (e.key === 'Enter') { if (typed && at !== null) take(on); else e.currentTarget.blur(); }
-    if (e.key === 'Backspace' && !s.query && n) { if (s.terms.length) dropTerm(s.terms.at(-1)!); else toggleTag(s.tags.at(-1)!); }
-    if (e.key === 'Escape') { useStore.setState({ query: '', tags: [], terms: [] }); e.currentTarget.blur(); }
+    if (e.key === 'Backspace' && !s.query && n) { if (s.terms.length) dropTerm(s.terms.at(-1)!); else if (s.without.length) toggleTag(s.without.at(-1)!, true); else toggleTag(s.tags.at(-1)!); }
+    if (e.key === 'Escape') { useStore.setState({ query: '', tags: [], without: [], terms: [] }); e.currentTarget.blur(); }
   };
-  const chip = (t: string, isTag: boolean, off: () => void) => (
-    <span key={`${isTag}${t}`} data-chip={t} className={`flex h-5 shrink-0 items-center gap-1 rounded-full pl-2 pr-1 text-[11px] ${isTag ? 'bg-accent text-white' : 'bg-[var(--pill-on)]'}`}>
-      <span className="max-w-24 truncate">{t}</span>
-      <button title={`Stop searching for ${t}`} onMouseDown={(e) => e.preventDefault()} onClick={off}><X size={11} /></button>
+  const chip = (t: string, isTag: boolean, off: () => void, hide = false) => (
+    <span key={`${isTag}${hide}${t}`} data-chip={t} data-out={hide || undefined} className={`flex h-5 shrink-0 items-center gap-1 rounded-full pl-2 pr-1 text-[11px] ${hide ? 'bg-[var(--pill-on)] text-fg/60' : isTag ? 'bg-accent text-white' : 'bg-[var(--pill-on)]'}`}>
+      <span className={`max-w-24 truncate ${hide ? 'line-through' : ''}`}>{t.startsWith(COLOUR) ? t.slice(COLOUR.length) : t}</span>
+      <button title={hide ? `Stop leaving out ${t}` : `Stop searching for ${t}`} onMouseDown={(e) => e.preventDefault()} onClick={off}><X size={11} /></button>
     </span>
   );
   const row = (i: number, body: React.ReactNode) => (
@@ -65,6 +67,7 @@ export function SearchBox() {
         {n > 0 && (
           <div ref={strip} className="flex max-w-[150px] shrink-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {s.tags.map((t) => chip(t, true, () => toggleTag(t)))}
+            {s.without.map((t) => chip(t, true, () => toggleTag(t, true), true))}
             {s.terms.map((t) => chip(t, false, () => dropTerm(t)))}
           </div>
         )}
@@ -75,10 +78,10 @@ export function SearchBox() {
       </div>
       {focus && typed && (
         <div data-searching role="listbox" className="glass !bg-[color-mix(in_srgb,var(--side-solid)_88%,var(--fg))] absolute right-0 top-full mt-2 w-64 rounded-xl p-1.5 text-[13px]">
-          {found.length > 0 && <div className="px-2 pb-1 pt-0.5 text-[11px] font-semibold uppercase text-[var(--faint)]">Tags</div>}
-          {found.map(([t], i) => row(i, <><Tag size={13} className="shrink-0 opacity-60" /><Marked tag={t} typed={typed} /></>))}
+          {found.length > 0 && <div className="px-2 pb-1 pt-0.5 text-[11px] font-semibold uppercase text-[var(--faint)]">{out ? 'Leave out images tagged' : 'Tags'}</div>}
+          {found.map(([t], i) => row(i, <>{out ? <EyeOff size={13} className="shrink-0 opacity-60" /> : <Tag size={13} className="shrink-0 opacity-60" />}<Marked tag={t} typed={typed} /></>))}
           {found.length > 0 && <div className="mx-2 my-1 h-px bg-[var(--line)]" />}
-          {row(last, <><Search size={13} className="shrink-0 opacity-60" /><span className="min-w-0 flex-1 truncate">“{s.query.trim()}” anywhere</span></>)}
+          {row(last, <><Search size={13} className="shrink-0 opacity-60" /><span className="min-w-0 flex-1 truncate">{out ? <>Without “{s.query.trim().slice(1).trim()}” anywhere</> : <>“{s.query.trim()}” anywhere</>}</span></>)}
         </div>
       )}
     </div>

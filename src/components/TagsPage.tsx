@@ -1,11 +1,12 @@
 /** Settings › Tags: every tag in the library, to rename or delete everywhere at once. */
 import { useMemo, useState } from 'react';
-import { PencilLine, Tag, Trash2 } from 'lucide-react';
+import { GalleryVerticalEnd, PencilLine, Tag, Trash2 } from 'lucide-react';
 import { deleteTags, renameTag, tagCounts, useStore } from '../store';
 import { Card, Choice, Field, images } from './Settings';
-import { cleanTag } from './tags';
+import { cleanTag, useBoardTags } from './tags';
 
 export function TagsPage() {
+  const boardTags = useBoardTags();
   const items = useStore((s) => s.items);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'name' | 'most' | 'least'>('name');
@@ -54,7 +55,7 @@ export function TagsPage() {
         {shown.map(([t, n]) => (
           <div key={t} data-tag-row={t} className="mx-4 flex min-h-[45px] items-center gap-3 border-t border-fg/[0.07] first:border-t-0">
             <input type="checkbox" aria-label={`Choose ${t}`} checked={chosen.includes(t)} onChange={() => setMarked(chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t])} className="size-3.5 shrink-0 accent-[var(--color-accent)]" />
-            <Tag size={15} strokeWidth={1.7} className="shrink-0 opacity-70" />
+            {boardTags.has(t) ? <GalleryVerticalEnd size={15} strokeWidth={1.7} aria-label="Board tag" className="shrink-0 opacity-70" /> : <Tag size={15} strokeWidth={1.7} className="shrink-0 opacity-70" />}
             {editing === t ? (
               <input autoFocus aria-label="New name" defaultValue={t} maxLength={60} spellCheck={false} onFocus={(e) => e.target.select()}
                 onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t; e.currentTarget.blur(); } }}

@@ -15,7 +15,7 @@ async function start() {
   const info = await backend.init();
   if (info.mode !== 'normal') {
     keepHandsOff();
-    useStore.setState({ sidebar: true, autohide: false, closed: [], accent: 'teal', gridSize: RULES.gridRow, settings: { ...DEFAULTS, duplicates: 'both' } }); // whatever the person chose for themselves
+    useStore.setState({ sidebar: true, autohide: false, closed: [], accent: 'blue', gridSize: RULES.gridRow, settings: { ...DEFAULTS, duplicates: 'both' } }); // whatever the person chose for themselves
   }
   applyAccent(useStore.getState().accent);
   applySettings(useStore.getState().settings);

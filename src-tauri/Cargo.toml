@@ -1,6 +1,6 @@
 [package]
 name = "silo"
-version = "0.15.0"
+version = "0.18.0"
 edition = "2021"
 
 [build-dependencies]
@@ -25,7 +25,7 @@ base64 = "0.22"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSFileManager", "NSString", "NSURL"] }
-objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSPasteboard", "NSColor", "NSColorSampler", "NSColorSpace", "block2"] }
 objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNClassifyImageRequest", "VNRequest", "VNRequestHandler", "VNObservation", "VNTypes"] }
 objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2"] }
 

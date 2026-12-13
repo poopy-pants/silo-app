@@ -2,8 +2,8 @@
 
 /* Colours and sizes measured in the reference pictures (see MECHANICS.md). */
 :root {
-  --accent: #0fa396; /* see look.ts */
-  --ring: #2ccfbd;
+  --accent: #3b82f6; /* see look.ts */
+  --ring: #5b9bff;
   --bg: #1e1e1e;
   --side-solid: #2e3137;
   --row: rgb(255 255 255 / 0.05);

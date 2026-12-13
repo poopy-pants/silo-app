@@ -63,8 +63,8 @@ Sources: **spec** = the person's written request · **person** = what they added
 | Infinity wall order | every row starts 8/21 of the library further along and is reshuffled a little, so the same or similar images stay apart | person (never side by side), amounts estimated |
 | Selection ring | the highlight colour, 3 px with a 2 px gap; thinner when zoomed out, down to 1.5 px | size from picture 3, colour and thinning from the person |
 | Colours | workspace #1e1e1e, sidebar #2e3137, never see-through (person) | pictures 2 and 3 |
-| Highlight colour | teal #0fa396, or blue, purple, pink or the original's orange #ff7f44; in Settings under Appearance | person (teal, five choices), exact colours estimated except the orange |
-| Details panel | title, dimensions, size, type and format, colours, collections, tags, author, location, URL, note, context, when added and the file; for several: how many, their size, collections, tags, author and note | person's pictures 24 and 25 |
+| Highlight colour | blue #3b82f6, or teal, purple, pink or the original's orange #ff7f44; in Settings under Appearance; a teal left from before 0.16 turns blue once | person (blue to start, five choices), exact colours estimated except the orange |
+| Details panel | title, dimensions, size, type and format, colours (the pipette turns the cursor into a magnifying loupe and a click adds that colour: the Mac's own sampler in the Mac app, anywhere on screen; elsewhere ours, over the images; Escape stops; right-click a colour to take it away), collections, tags, URL, note, when added and the file; for several: how many, their size, collections, tags and note | person's pictures 24 and 25; no author, location or context (person) |
 | Library menu | as wide as the library button, plain rather than frosted | person's picture 26 |
 | Super dark (OLED) | in Settings under Appearance › Theme: pure black workspace, nearly black panels | person, panel colours estimated |
 | Empty places | Silo's mark, faint, above the words | person |
@@ -88,11 +88,13 @@ Sources: **spec** = the person's written request · **person** = what they added
 | The same file on a board twice | shown once, also when the copies are on boards inside it; taking it off takes the copies along | person (shown once), the rest estimated |
 | Dragging an image to a board in the sidebar | from a board it moves (Option/Alt keeps it on both), from the library it's added | person (moves), the rest estimated |
 | Collapsing boards | arrow beside a board with boards inside; remembered; opens by itself when an image is held over it for 650 ms | person, time estimated |
-| Tags | several can be chosen in the sidebar: images with all of them, or any; typing a tag suggests the ones already used, up to 8 | person (several, suggestions), the rest estimated |
-| Tags from the right-click menu | on or off for every chosen image at once | person |
-| Searching | suggests tags; Tab keeps one, or the words as typed, and makes room for the next | person |
+| Tags | several can be chosen in the sidebar: images with all of them, or any; Option-click or right-click one to leave its images out (crossed out); the section folds; typing a tag suggests the ones already used, up to 8 | person (several, suggestions, leaving out, folding), the rest estimated |
+| Tags from the right-click menu | on or off for every chosen image at once; those on them when it opens come first | person |
+| Searching | suggests tags; Tab keeps one, or the words as typed, and makes room for the next; -tag or -word leaves those out | person (leaving out), the - estimated |
+| Boards from the right-click menu | up to 5 boards: one line each, those it's on first, to take it off; more than 5: "Add to board" opens a box to find one by typing, ticked ones first; also C | person |
+| A board's name as a tag | right-click a board in the sidebar: "Tag its images"; such tags carry a board mark everywhere, and in the sidebar have their own group, Board tags, under the others | person (asked), how estimated |
 | Boards | dragged in the sidebar onto another to go inside, between two to sit there, or onto the Collections heading to come out; undoable | person (in and out), the rest estimated |
-| Deleting a library | asks first, then its folder goes to the Trash; a folder with other files in it is left alone | person (delete), the Trash estimated |
+| Deleting a library | asks first, then its folder goes to the Bin; a folder with other files in it is left alone | person (delete), the Bin estimated |
 | Images from a browser | dragged in, or the image or its address pasted; Silo keeps its own copy and where it came from | person |
 | New libraries live in | ~/SiloLibraries, one folder each | estimated |
 | Thumbnail size | 512 px | spec 3 |
@@ -115,12 +117,12 @@ Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I detail
 ## Settings
 | What | Value | Source |
 |---|---|---|
-| Right-clicking the Trash | offers to empty it, and asks first | person |
+| Right-clicking the Bin | offers to empty it, and asks first | person |
 | Settings window | pages, cards and shortcut boxes | the person's pictures 8 to 18 |
 | Corner radius slider | 0 to 24, starts at 7 | pictures 8 to 18 (start: picture 2), top estimated |
 | Spacing slider | 0 to 40, starts at 14 | pictures 8 to 18, top estimated |
 | Adding a file that's already there | asks | pictures 8 to 18 |
-| Emptying the Trash by itself | never, until it's switched on; then after 7, 30 or 90 days | estimated |
+| Emptying the Bin by itself | never, until it's switched on; then after 7, 30 or 90 days | estimated |
 
 ## The welcome and the tutorial
 | What | Value | Source |
@@ -144,3 +146,6 @@ Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I detail
 | Tagging automatically | up to 6 tags an image, from the Mac's own image recognition | person, amount estimated |
 | Zoom | the same as when Silo was last closed, at the same place | person |
 | Assistants (MCP) | off until switched on; then only looking, until changes are allowed too | person (support), limits estimated |
+
+## Words
+UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS calls it in the UK). | person |

@@ -57,7 +57,7 @@ function renameThis() {
   useStore.setState({ renaming: now().view });
 }
 const details = () => useStore.setState((s) => ({ inspector: !s.inspector }));
-const PLACES = [['all', 'All Items'], ['inbox', 'Uncategorized'], ['favorites', 'Favorites'], ['linked', 'Linked Folders'], ['trash', 'Trash']];
+const PLACES = [['all', 'All Items'], ['inbox', 'Uncategorised'], ['favorites', 'Favourites'], ['linked', 'Linked Folders'], ['trash', 'Bin']];
 
 export const ACTIONS: Act[] = [
   { id: 'settings', group: 'Silo', label: 'Settings', combo: 'mod+,', open: true, run: () => configure('general') },
@@ -82,7 +82,6 @@ export const ACTIONS: Act[] = [
   { id: 'uncrop', group: 'Images', label: 'Bring the whole image back', combo: '', open: true, can: (s) => single(s) && !!s.items[one(s)!].crop, run: () => void uncrop(one(now())!) },
   { id: 'name', group: 'Images', label: 'Rename', combo: '', open: true, can: single, run: () => write('title') },
   { id: 'boards', group: 'Images', label: 'Put on a board', combo: 'c', open: true, can: some, run: () => openBoardsMenu(pictures(now()), { x: innerWidth / 2 - 100, y: innerHeight * 0.3 }) },
-  { id: 'author', group: 'Images', label: 'Write who made it', combo: 'a', open: true, can: some, run: () => write('author') },
   { id: 'note', group: 'Images', label: 'Write a note', combo: 'n', open: true, can: some, run: () => write('notes') },
   { id: 'url', group: 'Images', label: 'Edit the web address', combo: 'u', open: true, can: single, run: () => write('source') },
   ...(native ? [{ id: 'reveal', group: 'Images', label: isMac ? 'Show in Finder' : 'Show in its folder', combo: '', open: true, can: single, run: () => void backend.reveal(one(now())!).catch(oops) }] : []),
