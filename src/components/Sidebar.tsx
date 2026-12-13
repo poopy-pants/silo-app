@@ -139,6 +139,16 @@ export function Sidebar({ hints }: { hints: boolean }) {
   const tags = useMemo(() => [...tagCounts(s.items).keys()].sort(), [s.items]);
   const boardTags = useBoardTags();
   const colours = useMemo(() => colourCounts(s.items), [s.items]);
+  /** The heading of a group of tags, which folds it. */
+  const subHead = (fold: string, Icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>, label: string) => {
+    const shut = s.closed.includes(fold);
+    return (
+      <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)}
+        className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)] hover:text-fg">
+        <Icon size={11} strokeWidth={2.2} />{label}<ChevronRight size={10} strokeWidth={2.6} className={`transition-transform ${shut ? '' : 'rotate-90'}`} />
+      </button>
+    );
+  };
   const tagChip = (t: string, board = false, hue = t.startsWith(COLOUR) ? t.slice(COLOUR.length) : '') => (
     <button key={t} data-tag={t} aria-pressed={s.tags.includes(t)} data-out={s.without.includes(t) || undefined} data-board-tag={board || undefined}
       title={s.without.includes(t) ? `Images tagged “${hue || t}” are left out. Click to show them again.` : `Click to show only these. ${isMac ? 'Option' : 'Alt'}-click or right-click to leave them out.`}
@@ -279,13 +289,13 @@ export function Sidebar({ hints }: { hints: boolean }) {
             {tags.some((t) => !boardTags.has(t)) && <div className="flex flex-wrap gap-1.5 px-5">
               {tags.filter((t) => !boardTags.has(t)).map((t) => tagChip(t))}
             </div>}
-            {tags.some((t) => boardTags.has(t)) && <>
-              <div className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]"><GalleryVerticalEnd size={11} strokeWidth={2.2} />Board tags</div>
-              <div data-board-tags className="flex flex-wrap gap-1.5 px-5">{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</div>
-            </>}
             {shows('colours') && colours.length > 0 && <>
-              <div className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]"><Palette size={11} strokeWidth={2.2} />Colour tags</div>
-              <div data-colour-tags className="flex flex-wrap gap-1.5 px-5">{colours.map(([c]) => tagChip(COLOUR + c))}</div>
+              {subHead("section:colours", Palette, "Colour tags")}
+              {!s.closed.includes("section:colours") && <div data-colour-tags className="flex flex-wrap gap-1.5 px-5">{colours.map(([c]) => tagChip(COLOUR + c))}</div>}
+            </>}
+            {tags.some((t) => boardTags.has(t)) && <>
+              {subHead("section:boardtags", GalleryVerticalEnd, "Board tags")}
+              {!s.closed.includes("section:boardtags") && <div data-board-tags className="flex flex-wrap gap-1.5 px-5">{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</div>}
             </>}
           </Section>
         )}

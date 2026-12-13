@@ -149,3 +149,5 @@ Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I detail
 
 ## Words
 UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS calls it in the UK). | person |
+| Colour tags | every image gets its main colour as a tag, worked out from its colours and never stored: red, orange, yellow, green, teal, blue, purple, pink, brown, beige, black, grey or white; mostly a quiet colour with a bright one next, it gets both; in the sidebar under Tags, between your own tags and the board tags, folding on its own; filtered and left out like tags, and found by searching the word | person (main colour, filter by green), names and bounds estimated |
+| Drawing in full screen | the pencil at the bottom right; red, yellow, green, blue or white, 4 px, and clearing it all; stopping, Escape, another image or leaving full screen wipes it | person |

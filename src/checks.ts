@@ -171,6 +171,27 @@ export async function runScreenshot(info: Init) {
     if (r) document.querySelector('[data-sampler]')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * 0.55, clientY: r.top + r.height * 0.4 }));
     await wait(500);
   }
+  if (extra.includes('mixtags')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] }); const b = newBoard(null, 'Lighting'); addToBoard(l.slice(2, 6), b.id); tagBoard(b.id); useStore.setState({ sidebar: true, autohide: false }); }
+  if (extra.includes('sketch')) {
+    await wait(800);
+    openImage(shownItems(useStore.getState())[1].id);
+    await wait(1200);
+    document.querySelector<HTMLElement>('[data-draw]')?.click();
+    await wait(200);
+    const pad = document.querySelector('[data-sketch-pad]'), r = document.querySelector('[data-preview] img[draggable="false"]')?.getBoundingClientRect();
+    if (pad && r) {
+      const ev = (type: string, x: number, y: number) => pad.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+      const ring = (cx: number, cy: number, rad: number) => { ev('pointerdown', cx + rad, cy); for (let k = 1; k <= 40; k++) ev('pointermove', cx + rad * Math.cos(k / 40 * 6.6), cy + rad * 0.8 * Math.sin(k / 40 * 6.6)); ev('pointerup', cx, cy); };
+      ring(r.left + r.width * 0.55, r.top + r.height * 0.35, r.width * 0.12);
+      await wait(100);
+      document.querySelector<HTMLElement>('[data-ink="#ffd60a"]')?.click();
+      await wait(100);
+      ev('pointerdown', r.left + r.width * 0.2, r.top + r.height * 0.75);
+      for (let k = 1; k <= 20; k++) ev('pointermove', r.left + r.width * (0.2 + k * 0.012), r.top + r.height * (0.75 - k * 0.012));
+      ev('pointerup', 0, 0);
+    }
+    await wait(400);
+  }
   if (extra.includes('boardpick')) {
     for (const n of ['Lighting', 'Textures', 'Type', 'Packaging', 'Client work 2']) newBoard(null, n);
     const ids = shownItems(useStore.getState()).slice(0, 1).map((i) => i.id);
@@ -740,14 +761,20 @@ export async function runSelfTest() {
       useStore.setState({ sidebar: true, autohide: false });
       await frames(6);
       const chip = !!document.querySelector('[data-colour-tags] [data-tag="colour:green"][aria-pressed="true"]');
+      document.querySelector<HTMLElement>('[data-fold="section:colours"]')?.click();
+      await frames(4);
+      const shut = !document.querySelector('[data-colour-tags]');
+      document.querySelector<HTMLElement>('[data-fold="section:colours"]')?.click();
+      await frames(4);
+      const folds = shut && !!document.querySelector('[data-colour-tags]');
       useStore.setState({ ...side, tags: [], query: 'green' });
       await frames(4);
       const looked = list().split(',').includes(t2);
       useStore.setState({ query: '' });
       patchItems([t2], { colors: was });
       await frames(4);
-      parts['colour tags from the main colour'] = named && both && only && chip && looked;
-      if (!parts['colour tags from the main colour']) parts[`colour tags: ${[named, both, only, chip, looked]}`] = true;
+      parts['colour tags from the main colour'] = named && both && only && chip && looked && folds;
+      if (!parts['colour tags from the main colour']) parts[`colour tags: ${[named, both, only, chip, looked, folds]}`] = true;
     }
 
     // tags for several images at once, from the right-click menu
