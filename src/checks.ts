@@ -780,12 +780,13 @@ export async function runSelfTest() {
         useStore.setState({ sidebar: true, autohide: false });
         await wait(300);
         const box = () => document.querySelector<HTMLElement>('[data-clamp="tags"] > div')!;
-        const dbg = [box()?.scrollHeight, Math.round(box()?.getBoundingClientRect().height ?? -1), !!box(), document.querySelectorAll('[data-clamp="tags"] [data-tag]').length, S().sidebar].join('/');
-        const short = box()?.getBoundingClientRect().height <= 80 && !!document.querySelector('[data-more="tags"]');
+        const dbg = document.querySelectorAll('[data-clamp="tags"] [data-tag]').length;
+        const chips = () => box()?.querySelectorAll('[data-tag]').length ?? 0;
+        const short = chips() === 20 && !!document.querySelector('[data-more="tags"]');
         await press('[data-more="tags"]');
-        const open = box()?.getBoundingClientRect().height > 100;
+        const open = chips() === 24;
         await press('[data-more="tags"]');
-        const back = box()?.getBoundingClientRect().height <= 80;
+        const back = chips() === 20;
         patchItems(many, { tags: [] });
         useStore.setState(side);
         await frames(4);
@@ -906,6 +907,17 @@ export async function runSelfTest() {
     save();
     await wait(600);
     parts['sidebar hides itself'] = hidden && out && back && side() && !S().autohide;
+    {
+      // the sidebar button: in view or hiding by itself, never just off
+      const both = () => `${S().sidebar}/${S().autohide}`;
+      key('\\', { metaKey: isMac, ctrlKey: !isMac });
+      await wait(300);
+      const first = both();
+      key('\\', { metaKey: isMac, ctrlKey: !isMac });
+      await wait(300);
+      parts['the sidebar stays or hides by itself'] = first === 'false/true' && both() === 'true/false';
+      if (!parts['the sidebar stays or hides by itself']) parts[`sidebar: ${[first, both()]}`] = true;
+    }
 
     // Settings
     const find = (name: string) => document.querySelector<HTMLElement>(`[data-settings] [data-setting="${name}"]`);

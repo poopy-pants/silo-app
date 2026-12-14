@@ -120,6 +120,8 @@ img { -webkit-user-drag: none; }
 /* Settings › General › Reduce motion */
 [data-calm='true'] *, [data-calm='true'] *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 [data-bar='none'] .topstrip { display: none; }
+/* blurring what's under it, over a canvas that redraws, flickers in WebKit when the window fills the screen */
+.topstrip[data-flat] { -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-bar='gradient'] .topstrip { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(rgb(var(--veil) / 0.8), transparent); }
 /* the thick sliders of Settings: white up to where they're set */
 input[type='range'].bar { height: 20px; border-radius: 10px; overflow: hidden; background: linear-gradient(var(--bar-on), var(--bar-on)) 0 / calc(10px + (100% - 20px) * var(--part)) 100% no-repeat, var(--bar-off); }

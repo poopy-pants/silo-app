@@ -92,7 +92,7 @@ export const ACTIONS: Act[] = [
   { id: 'modeNext', group: 'View', label: 'Next view', combo: 'alt+mod+arrowright', run: () => turn(1) },
   { id: 'modeBack', group: 'View', label: 'Previous view', combo: 'alt+mod+arrowleft', run: () => turn(-1) },
   { id: 'details', group: 'View', label: 'Show or hide the details', combo: 'i', open: true, run: details },
-  { id: 'sidebar', group: 'View', label: 'Show or hide the sidebar', combo: 'mod+\\', run: () => showSidebar() },
+  { id: 'sidebar', group: 'View', label: 'Keep the sidebar in view, or let it hide by itself', combo: 'mod+\\', run: () => showSidebar() },
   { id: 'autohide', group: 'View', label: 'Let the sidebar hide by itself', combo: 'mod+s', open: true, run: toggleAutohide },
   { id: 'zoomIn', group: 'View', label: 'Zoom in', combo: 'mod+=', open: true, repeats: true, run: () => zoom(1.25) },
   { id: 'zoomOut', group: 'View', label: 'Zoom out', combo: 'mod+-', open: true, repeats: true, run: () => zoom(0.8) },

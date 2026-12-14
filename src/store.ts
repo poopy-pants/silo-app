@@ -360,14 +360,14 @@ export function say(toast: string) {
 }
 export const oops = (e: unknown) => say(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Something went wrong.');
 
+/** The sidebar either stays in view or hides by itself, out at the left edge; there's no third way. */
 export function showSidebar(sidebar = !get().sidebar) {
-  set({ sidebar, ...(sidebar ? { autohide: false } : {}) });
-  if (sidebar) keep('autohide', false);
+  set({ sidebar, autohide: !sidebar });
+  keep('autohide', !sidebar);
 }
 export function toggleAutohide() {
   const autohide = !get().autohide;
-  set({ autohide, sidebar: !autohide });
-  keep('autohide', autohide);
+  showSidebar(!autohide);
   say(autohide ? 'The sidebar now hides by itself. Move the mouse to the left edge to bring it out.' : 'The sidebar stays in view');
 }
 

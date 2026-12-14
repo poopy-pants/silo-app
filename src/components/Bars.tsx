@@ -21,8 +21,8 @@ export function TopBar() {
 
   return (
     <>
-      <div data-tauri-drag-region className="topstrip absolute inset-x-0 top-0 z-20 h-16" style={{ left: 'var(--left)', right: 'var(--right)' }} />
-      <button title={`Show or hide the sidebar (${isMac ? '⌘' : 'Ctrl+'}\\). ${isMac ? '⌘' : 'Ctrl+'}S makes it hide by itself.`} onClick={() => showSidebar()} className="absolute top-[21px] z-40 grid h-[18px] w-5 place-items-center text-muted hover:text-fg" style={{ left: gap - 2 }}>
+      <div data-tauri-drag-region data-flat={s.mode !== 'grid' || undefined} className="topstrip absolute inset-x-0 top-0 z-20 h-16" style={{ left: 'var(--left)', right: 'var(--right)' }} />
+      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="absolute top-[21px] z-40 grid h-[18px] w-5 place-items-center text-muted hover:text-fg" style={{ left: gap - 2 }}>
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
       <header className="pointer-events-none absolute right-0 top-0 z-20 h-[58px]" style={{ left: 'var(--left)' }}>
