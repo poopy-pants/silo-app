@@ -270,6 +270,7 @@ function usePages(): Page[] {
       { title: 'Deleting', rows: [
         flip('Ask before moving to the Bin', 'askTrash'),
         { label: 'Deleting an image on a board', reset: back('offBoard'), control: <Choice label="Deleting an image on a board" value={st.offBoard ? 'off' : 'trash'} options={[['off', 'Takes it off the board'], ['trash', 'Moves it to the Bin']]} set={(v) => setting({ offBoard: v === 'off' })} /> },
+        ...(native ? [flip('Deleting for good deletes originals too', 'binOriginals', 'When the Bin is emptied, images from linked folders have their original files moved to your computer’s Bin as well, not only out of Silo.')] : []),
         pick('Empty the Bin by itself', 'purge', [[0, 'Never'], [7, 'After 7 days'], [30, 'After 30 days'], [90, 'After 90 days']], 'Checked each time a library opens. What it deletes is gone for good.'),
       ] },
     ] },

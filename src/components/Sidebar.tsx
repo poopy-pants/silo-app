@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, Palette, PencilLine, Plus, Sparkles, Tag, Trash2, Unlink } from 'lucide-react';
+import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, Palette, PencilLine, Plus, Search, Sparkles, Tag, Trash2, Unlink, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { SIDEBAR, SIDEBAR_EDGE, SIDEBAR_LINGER } from '../rules';
 import { archive, askRemoveBoard, family, foldBoard, inView, linkFolder, moveBoard, newBoard, removeSmart, renameBoard, renameSmart, saveSmart, searching, setView, tagBoard, tagCounts, toggleTag, unlinkFolder, useStore, type MenuEntry } from '../store';
@@ -9,7 +9,7 @@ import { isMac } from './bits';
 import type { Board } from '../types';
 import { caps, comboFor } from '../keys';
 import { openAddMenu, openLibraryMenu, openTrashMenu } from './menus';
-import { BoardMark, useBoardTags } from './tags';
+import { BoardMark, fuzzy, useBoardTags } from './tags';
 import { COLOUR, colourCounts, SWATCH } from '../colours';
 
 type Where = 'inside' | 'before' | 'after';
@@ -159,12 +159,17 @@ export function Sidebar({ hints }: { hints: boolean }) {
   const tags = useMemo(() => [...tagCounts(s.items).keys()].sort(), [s.items]);
   const boardTags = useBoardTags();
   const colours = useMemo(() => colourCounts(s.items), [s.items]);
+  // the box above the tags: what's typed only has to be in a tag in the same order, not side by side
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase();
+  const mine = tags.filter((t) => !boardTags.has(t) && fuzzy(q, t)), theirs = tags.filter((t) => boardTags.has(t) && fuzzy(q, t));
+  const hues = colours.filter(([c]) => fuzzy(q, c));
   /** The heading of a group of tags, which folds it. */
   const subHead = (fold: string, Icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>, label: string) => {
     const shut = s.closed.includes(fold);
     return (
       <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)}
-        className="mb-1.5 mt-3 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)] hover:text-fg">
+        className="mb-1.5 mt-2.5 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)] hover:text-fg">
         <Icon size={11} strokeWidth={2.2} />{label}<ChevronRight size={10} strokeWidth={2.6} className={`transition-transform ${shut ? '' : 'rotate-90'}`} />
       </button>
     );
@@ -306,15 +311,26 @@ export function Sidebar({ hints }: { hints: boolean }) {
               <button title="Show every tag again" onClick={() => useStore.setState({ tags: [], without: [] })} className="rounded-full px-1 leading-[18px] hover:text-fg">Clear</button>
             </span>
           )}>
-            {tags.some((t) => !boardTags.has(t)) && <Clamp id="tags" keep={20}>{tags.filter((t) => !boardTags.has(t)).map((t) => tagChip(t))}</Clamp>}
-            {shows('colours') && colours.length > 0 && <>
+            <label className="mx-4 mb-1 flex h-7 items-center gap-1.5 rounded-lg bg-[var(--field)] px-2 text-[12.5px] ring-1 ring-[var(--line)] focus-within:ring-ring">
+              <Search size={13} className="shrink-0 text-muted" />
+              <input data-tag-search value={find} placeholder="Find a tag" spellCheck={false} autoComplete="off" aria-label="Find a tag"
+                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); } }}
+                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" />
+              {find && <button aria-label="Clear" title="Clear" onClick={() => setFind('')} className="text-muted hover:text-fg"><X size={12} /></button>}
+            </label>
+            {mine.length > 0 && <>
+              {subHead("section:mytags", Tag, "Tags")}
+              {(q || !s.closed.includes("section:mytags")) && <Clamp id="tags" keep={q ? Infinity : 20}>{mine.map((t) => tagChip(t))}</Clamp>}
+            </>}
+            {shows('colours') && hues.length > 0 && <>
               {subHead("section:colours", Palette, "Colour tags")}
-              {!s.closed.includes("section:colours") && <Clamp id="colours" data="colour-tags" keep={10}>{colours.map(([c]) => tagChip(COLOUR + c))}</Clamp>}
+              {(q || !s.closed.includes("section:colours")) && <Clamp id="colours" data="colour-tags" keep={q ? Infinity : 10}>{hues.map(([c]) => tagChip(COLOUR + c))}</Clamp>}
             </>}
-            {tags.some((t) => boardTags.has(t)) && <>
+            {theirs.length > 0 && <>
               {subHead("section:boardtags", GalleryVerticalEnd, "Board tags")}
-              {!s.closed.includes("section:boardtags") && <Clamp id="boardtags" data="board-tags" keep={10}>{tags.filter((t) => boardTags.has(t)).map((t) => tagChip(t, true))}</Clamp>}
+              {(q || !s.closed.includes("section:boardtags")) && <Clamp id="boardtags" data="board-tags" keep={q ? Infinity : 10}>{theirs.map((t) => tagChip(t, true))}</Clamp>}
             </>}
+            {q && !mine.length && !theirs.length && !(shows('colours') && hues.length) && <p data-no-tags className="px-5 pt-1.5 text-[12px] text-muted">No tags like “{find.trim()}”</p>}
           </Section>
         )}
       </nav>

@@ -17,6 +17,7 @@ import { bringIn, unload } from './incoming';
 import { isWall, say, searching, shownItems, useStore } from './store';
 import { useShortcuts } from './shortcuts';
 import { checkSoon, UpdateBar } from './components/Update';
+import { Spotlight } from './components/Spotlight';
 import { Sampler } from './eyedropper';
 
 /** Silo's cards, faint: what's above the words in an empty place. */
@@ -109,6 +110,7 @@ export function App() {
       <Confirm />
       <Toast />
       <UpdateBar />
+      <Spotlight />
       <Sampler />
       <MenuHost />
     </div>

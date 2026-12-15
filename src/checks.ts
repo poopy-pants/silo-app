@@ -8,11 +8,12 @@ import { clip, pdf, spin } from './fixtures';
 import { gapBetween } from './geometry';
 import { imagesSettled } from './images';
 import { pilesOf } from './piles';
-import { addToBoard, applyCrop, autoTag, importWeb, arrive, askReset, checkMissing, closeImage, configure, createLibrary, deleteLibrary, docKey, docOf, findLibrary, flushSaves, forgetLibrary, importFiles, inView, isGuest, isWall, newBoard, openImage, patchItems, refreshItems, removeBoard, removeSelected, renameLibrary, select, setAccent, setMode, setting, setView, showDoc, tagBoard, toggleTag, shownItems, showPage, startCrop, startTour, switchLibrary, toggleAutohide, trash, undo, useStore, wipe } from './store';
+import { addToBoard, applyCrop, autoTag, importWeb, arrive, askReset, checkMissing, closeImage, configure, createLibrary, deleteLibrary, emptyTrash, docKey, docOf, findLibrary, flushSaves, forgetLibrary, importFiles, inView, isGuest, isWall, newBoard, openImage, patchItems, refreshItems, removeBoard, removeSelected, renameLibrary, select, setAccent, setMode, setting, setView, showDoc, tagBoard, toggleTag, shownItems, showPage, startCrop, startTour, switchLibrary, toggleAutohide, trash, undo, useStore, wipe } from './store';
 import { openItemMenu, openTags } from './components/menus';
 import { addPickedColour } from './eyedropper';
 import { colourName, colourTags } from './colours';
 import { useUpdate } from './components/Update';
+import { useSpot } from './components/Spotlight';
 import { RULES } from './rules';
 import { gather } from './samples';
 import type { Init, Mode, SelfTest } from './types';
@@ -175,6 +176,7 @@ export async function runScreenshot(info: Init) {
   if (extra.includes('mixtags')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] }); const b = newBoard(null, 'Lighting'); addToBoard(l.slice(2, 6), b.id); tagBoard(b.id); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('manytags')) { const l = Object.keys(useStore.getState().items); ['moodboard','editorial','packaging','typography','poster','minimal','retro','warm tones','print','branding','illustration','texture','geometric','vintage','modern','pattern','nature','interior'].forEach((t, n) => patchItems([l[n % l.length]], { tags: [t] })); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('update')) { await wait(800); useUpdate.setState({ found: { version: '0.19.1', name: 'Silo_0.19.1_universal.app.tar.gz', size: 18.9e6, page: '' }, progress: null, error: null }); }
+  if (extra.includes('spot')) { await wait(800); const l = Object.keys(useStore.getState().items); ['poster','warm tones','editorial','typography','retro','minimal','pattern','print'].forEach((t, n) => patchItems(l.slice(n, n + 5), { tags: [t, 'moodboard'] })); useSpot.setState({ open: true }); await wait(200); const b = document.querySelector<HTMLInputElement>('[data-spot-input]'); if (b) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(b, 'mood'); b.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } await wait(400); }
   if (extra.includes('sketch')) {
     await wait(800);
     openImage(shownItems(useStore.getState())[1].id);
@@ -731,11 +733,14 @@ export async function runSelfTest() {
     useStore.setState({ without: [], query: '-alpine' });
     await frames(4);
     const typedOut = !list().split(',').includes(t0) && !list().split(',').includes(t1);
+    useStore.setState({ query: '@alpine' });
+    await frames(4);
+    const atOut = !list().split(',').includes(t0) && !list().split(',').includes(t1) && list().length > 0;
     useStore.setState({ query: '' });
     await press('[data-fold="section:tags"]');
     const folded = !document.querySelector('[data-tag="red"]');
     await press('[data-fold="section:tags"]');
-    parts['tags can be left out, and the list folds'] = hid && typedOut && folded && !!document.querySelector('[data-tag="red"]');
+    parts['tags can be left out, and the list folds'] = hid && typedOut && atOut && folded && !!document.querySelector('[data-tag="red"]');
     if (!parts['tags can be left out, and the list folds']) parts[`left out: ${[hid, typedOut, folded]}`] = true;
     select([t2]);
     await frames(4);
@@ -757,6 +762,11 @@ export async function runSelfTest() {
       patchItems([t2], { colors: ['#f4f4f2', '#2f7d32', '#aaaaaa'] });
       await frames(4);
       const both = colourTags(S().items[t2]).join() === 'white,green';
+      patchItems([t2], { colors: ['#2f7d32', '#2e7c31', '#3e63dd'] });
+      await frames(2);
+      const second = colourTags(S().items[t2]).join() === 'green,blue';
+      patchItems([t2], { colors: ['#f4f4f2', '#2f7d32', '#aaaaaa'] });
+      await frames(2);
       toggleTag('colour:green');
       await frames(4);
       const only = list().split(',').includes(t2) && shownItems(S()).every((i) => colourTags(i).includes('green'));
@@ -787,17 +797,24 @@ export async function runSelfTest() {
         const open = chips() === 24;
         await press('[data-more="tags"]');
         const back = chips() === 20;
+        const findBox = document.querySelector<HTMLInputElement>('[data-tag-search]');
+        if (findBox) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(findBox, 'antr3'); findBox.dispatchEvent(new Event('input', { bubbles: true })); }
+        await frames(4);
+        const fuzzy = [...document.querySelectorAll<HTMLElement>('[data-clamp] [data-tag]')].map((b) => b.dataset.tag).join() === 'another 3';
+        if (findBox) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(findBox, ''); findBox.dispatchEvent(new Event('input', { bubbles: true })); }
+        await frames(4);
         patchItems(many, { tags: [] });
         useStore.setState(side);
         await frames(4);
-        parts['lots of tags fade, and show all'] = short && open && back;
+        parts['lots of tags fade, and show all'] = short && open && back && fuzzy;
+        parts['finds a tag in the sidebar, loosely'] = fuzzy;
         if (!parts['lots of tags fade, and show all']) parts[`many tags: ${[short, open, back, dbg]}`] = true;
       }
       useStore.setState({ query: '' });
       patchItems([t2], { colors: was });
       await frames(4);
-      parts['colour tags from the main colour'] = named && both && only && chip && looked && folds;
-      if (!parts['colour tags from the main colour']) parts[`colour tags: ${[named, both, only, chip, looked, folds]}`] = true;
+      parts['colour tags from the main colour'] = named && both && second && only && chip && looked && folds;
+      if (!parts['colour tags from the main colour']) parts[`colour tags: ${[named, both, second, only, chip, looked, folds]}`] = true;
     }
 
     // tags for several images at once, from the right-click menu
@@ -879,6 +896,29 @@ export async function runSelfTest() {
     parts['search suggests tags, Tab adds more'] = tagged && S().terms.join() === word && !S().query && list() === t0;
     useStore.setState({ query: '', tags: [], terms: [] });
     patchItems([t0, t1], { tags: [] });
+    {
+      // ⌘T: the search window, tags kept and left out, then shown in Grid
+      const was = S().view;
+      patchItems([t0], { tags: ['meadow', 'dusk'] });
+      patchItems([t1], { tags: ['meadow'] });
+      await frames(4);
+      key('t', { metaKey: isMac, ctrlKey: !isMac });
+      await frames(6);
+      const opened = !!document.querySelector('[data-spotlight]');
+      await put(document.querySelector('[data-spot-input]'), 'mdw', 'Enter');
+      const kept = !!document.querySelector('[data-spot-chip="meadow"]'), n1 = document.querySelector('[data-spot-count]')?.textContent;
+      await put(document.querySelector('[data-spot-input]'), '@dsk', 'Enter');
+      const left = !!document.querySelector('[data-spot-chip="dusk"][data-out]'), n2 = document.querySelector('[data-spot-count]')?.textContent;
+      document.querySelector<HTMLElement>('[data-spot-apply]')?.click();
+      await frames(6);
+      const shown = S().tags.join() === 'meadow' && S().without.join() === 'dusk' && S().view === 'all' && !document.querySelector('[data-spotlight]') && shownItems(S()).map((i) => i.id).join() === t1;
+      useStore.setState({ query: '', tags: [], without: [], terms: [] });
+      setView(was);
+      patchItems([t0, t1], { tags: [] });
+      await frames(6);
+      parts['searches in a window of its own'] = opened && kept && n1 === '2 items' && left && n2 === '1 item' && shown;
+      if (!parts['searches in a window of its own']) parts[`spotlight: ${[opened, kept, n1, left, n2, shown]}`] = true;
+    }
 
     // the highlight colour
     useStore.setState({ configuring: 'appearance' });
@@ -1405,6 +1445,36 @@ export async function runSelfTest() {
     find('Let assistants use your library')?.querySelector<HTMLElement>('[data-reset]')?.click();
     await wait(300);
     parts['assistants only when allowed'] = let1.on && !let1.change && !(await backend.assistants()).on;
+    {
+      // emptying the Bin: originals in linked folders go to the computer's Bin too, unless that's switched off
+      const x = shownItems(S())[3].id, was = S().items[x].storage;
+      useStore.setState((st) => ({ items: { ...st.items, [x]: { ...st.items[x], storage: 'linked' } } }));
+      trash([x]);
+      await frames(4);
+      emptyTrash();
+      const on = S().confirm?.body ?? '';
+      useStore.setState({ confirm: null });
+      setting({ binOriginals: false });
+      emptyTrash();
+      const off = S().confirm?.body ?? '';
+      useStore.setState({ confirm: null });
+      setting({ binOriginals: true });
+      trash([x], false);
+      useStore.setState((st) => ({ items: { ...st.items, [x]: { ...st.items[x], storage: was } } }));
+      await frames(4);
+      parts['emptying the Bin deletes originals too'] = String(on).includes('moved to your computer’s Bin') && String(off).includes('left alone') && !S().items[x].trashed;
+      if (!parts['emptying the Bin deletes originals too']) parts[`bin: ${[String(on).slice(-50), String(off).slice(-30)]}`] = true;
+    }
+    {
+      // how they tag: a preset, kept, and back to nothing
+      document.querySelector<HTMLElement>('[data-guide="Graphic design"]')?.click();
+      await wait(900);
+      const kept = (await backend.assistants()).guide;
+      const shown = document.querySelector<HTMLTextAreaElement>('[data-tag-guide]')?.value ?? '';
+      await backend.setTagGuide('');
+      parts['assistants tag the way you ask'] = kept.startsWith('Tag for a graphic designer') && shown === kept && (await backend.assistants()).guide === '';
+      if (!parts['assistants tag the way you ask']) parts[`guide: ${[kept.slice(0, 20), shown.slice(0, 20)]}`] = true;
+    }
     configure(null);
     return [Object.values(parts).every(Boolean), Object.entries(parts).map(([n, v]) => `${n}: ${v ? 'yes' : 'NO'}`).join(', ') + (strays ? `; left out ${strays} real mouse or key movements` : '')];
   });

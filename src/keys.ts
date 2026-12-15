@@ -5,6 +5,7 @@ import { isMac } from './components/bits';
 import { askNewLibrary, openBoardsMenu, openTags } from './components/menus';
 import { clamp } from './geometry';
 import { RULES } from './rules';
+import { openSpotlight } from './components/Spotlight';
 import { autoTag, boardIdOf, canAutoTag, configure, copyTags, docKey, docOf, findLibrary, importing, isWall, linkFolder, newBoard, oops, pasteTags, redo, select, setFavorite, setMode, setTool, setView, shownItems, showSidebar, startCrop, toggleAutohide, uncrop, undo, useStore } from './store';
 import type { Mode } from './types';
 
@@ -74,7 +75,8 @@ export const ACTIONS: Act[] = [
 
   { id: 'all', group: 'Images', label: 'Select all', combo: 'mod+a', can: (s) => !isWall(s), run: selectAll },
   { id: 'like', group: 'Images', label: 'Like or unlike', combo: 'l', open: true, can: some, run: () => { const l = pictures(now()); setFavorite(l, !l.every((id) => now().items[id].favorite)); } },
-  { id: 'tags', group: 'Images', label: 'Add tags', combo: 'mod+t', open: true, can: some, run: () => openTags(pictures(now())) },
+  { id: 'spotlight', group: 'Silo', label: 'Search with tags, in a window of its own', combo: 'mod+t', run: openSpotlight },
+  { id: 'tags', group: 'Images', label: 'Add tags', combo: 'shift+mod+t', open: true, can: some, run: () => openTags(pictures(now())) },
   { id: 'autoTags', group: 'Images', label: 'Tag automatically', combo: 'alt+mod+t', open: true, can: (s) => some(s) && canAutoTag(), run: () => void autoTag(pictures(now())) },
   { id: 'copyTags', group: 'Images', label: 'Copy tags', combo: 'shift+mod+c', open: true, can: some, run: () => copyTags(pictures(now())) },
   { id: 'pasteTags', group: 'Images', label: 'Paste tags', combo: 'shift+mod+v', open: true, can: some, run: () => pasteTags(pictures(now())) },

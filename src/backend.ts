@@ -23,7 +23,7 @@ const inApp = '__TAURI_INTERNALS__' in window;
 export const native = inApp && !new URLSearchParams(location.search).has('web');
 
 /** What AI assistants may do, and whether the Claude app is here and knows of Silo. */
-export interface Assistants { on: boolean; change: boolean; claude: 'none' | 'ready' | 'connected'; program: string; adrift: boolean }
+export interface Assistants { on: boolean; change: boolean; guide: string; claude: 'none' | 'ready' | 'connected'; program: string; adrift: boolean }
 
 export interface Backend {
   init(): Promise<Init>;
@@ -32,6 +32,7 @@ export interface Backend {
   onOutside(cb: () => void): void;
   assistants(): Promise<Assistants>;
   setAssistants(on: boolean, change: boolean): Promise<Assistants>;
+  setTagGuide(text: string): Promise<void>;
   connectClaude(on: boolean): Promise<Assistants>;
   openLibrary(path: string): Promise<Init>;
   createLibrary(name: string): Promise<Init>;
@@ -53,7 +54,8 @@ export interface Backend {
   linkFolder(): Promise<[Folder, Item[]] | null>;
   unlinkFolder(id: string): Promise<void>;
   updateItems(ids: string[], patch: Partial<Item>): Promise<void>;
-  deleteItems(ids: string[]): Promise<void>;
+  /** with originals, files in linked folders go to the computer's own Bin too; how many did */
+  deleteItems(ids: string[], originals?: boolean): Promise<number | void>;
   /** what's been in the Trash for longer than this many days */
   oldTrash(days: number): Promise<string[]>;
   /** what a PDF or video shows */
@@ -127,6 +129,7 @@ const desktop: Backend = {
   onOutside: (cb) => void listen('changed-outside', () => cb()),
   assistants: () => invoke('assistants'),
   setAssistants: (on, change) => invoke('set_assistants', { on, change }),
+  setTagGuide: (text) => invoke('set_tag_guide', { text }),
   connectClaude: (on) => invoke('connect_claude', { on }),
   createLibrary: (name) => invoke('create_library', { name }),
   pickLibrary: () => invoke('pick_folder', { title: 'Choose the folder of a Silo library' }),
@@ -166,7 +169,7 @@ const desktop: Backend = {
   },
   unlinkFolder: (id) => invoke('unlink_folder', { id }),
   updateItems: (ids, patch) => invoke('update_items', { ids, patch }),
-  deleteItems: (ids) => invoke('delete_items', { ids }),
+  deleteItems: (ids, originals) => invoke('delete_items', { ids, originals: !!originals }),
   oldTrash: (days) => invoke('old_trash', { days }),
   setPoster: async (id, p) => note([await invoke<Item>('set_poster', new Uint8Array(await p.blob.arrayBuffer()), { headers: { 'x-id': id, 'x-page': String(p.page), 'x-pages': String(p.pages), 'x-duration': String(p.duration) } })])[0],
   missing: () => invoke('missing'),
@@ -345,6 +348,7 @@ function browser(): Backend {
     // a web page can't be reached by an assistant
     assistants: () => Promise.reject(new Error('Assistants need the Silo app.')),
     setAssistants: () => Promise.reject(new Error('Assistants need the Silo app.')),
+    setTagGuide: () => Promise.reject(new Error('Assistants need the Silo app.')),
     connectClaude: () => Promise.reject(new Error('Assistants need the Silo app.')),
     async openLibrary(path) {
       if (!shelf.some((l) => l.path === path)) throw new Error("That library isn't here any more.");

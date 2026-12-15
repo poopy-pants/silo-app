@@ -263,6 +263,8 @@ fn claude_file(app: &App, handle: &AppHandle) -> Res<PathBuf> {
 struct Assistants {
     on: bool,
     change: bool,
+    /// how the person wants assistants to tag
+    guide: String,
     /// whether the Claude app is on this computer: "none", "ready" to be connected, or "connected"
     claude: &'static str,
     /// what an assistant has to start
@@ -278,7 +280,13 @@ fn assistants(app: State<App>, handle: AppHandle) -> Res<Assistants> {
     let program = std::env::current_exe().map_err(err)?.to_string_lossy().to_string();
     let claude = if !file.parent().is_some_and(Path::is_dir) { "none" } else if mcp::connected(&file).is_some_and(|p| p == program) { "connected" } else { "ready" };
     let adrift = program.contains("/AppTranslocation/") || program.starts_with("/Volumes/");
-    Ok(Assistants { on: a.on, change: a.change, claude, program, adrift })
+    let guide = mcp::guide(&assistants_dir(&app, &handle)?);
+    Ok(Assistants { on: a.on, change: a.change, guide, claude, program, adrift })
+}
+
+#[tauri::command(async)]
+fn set_tag_guide(app: State<App>, handle: AppHandle, text: String) -> Res<()> {
+    mcp::set_guide(&assistants_dir(&app, &handle)?, &text)
 }
 
 #[tauri::command(async)]
@@ -421,6 +429,25 @@ fn to_trash(folder: &Path) -> Res<()> {
     let aside = folder.parent().ok_or("That folder can't be moved.")?.join("Deleted Silo libraries");
     fs::create_dir_all(&aside).map_err(err)?;
     fs::rename(folder, new_home(&aside, &folder.file_name().unwrap_or_default().to_string_lossy())).map_err(err)
+}
+
+/// One file to the computer's own Bin. Where there's no sure way to reach it, the file is left where it is.
+#[cfg(target_os = "macos")]
+fn to_bin(file: &Path) -> Res<()> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(&file.to_string_lossy()), false);
+    NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None).map_err(|e| e.localizedDescription().to_string())
+}
+#[cfg(target_os = "windows")]
+fn to_bin(file: &Path) -> Res<()> {
+    let script = "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($args[0], 'OnlyErrorDialogs', 'SendToRecycleBin')";
+    let ok = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", script]).arg(file).status().map_err(err)?.success();
+    if ok && !file.exists() { Ok(()) } else { Err("It couldn't go to the Recycle Bin.".into()) }
+}
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn to_bin(file: &Path) -> Res<()> {
+    let ok = std::process::Command::new("gio").arg("trash").arg(file).status().map_err(err)?.success();
+    if ok && !file.exists() { Ok(()) } else { Err("It couldn't go to the Bin.".into()) }
 }
 
 /// Deletes a library. Says whether its folder was left alone, because there's more in it than Silo's own files.
@@ -865,12 +892,16 @@ fn crop_item(app: State<App>, id: String, crop: String) -> Res<Item> {
 
 /// Deletes for good. Only copies inside assets/ leave the disk; linked originals stay.
 #[tauri::command(async)]
-fn delete_items(app: State<App>, ids: Vec<String>) -> Res<()> {
+fn delete_items(app: State<App>, ids: Vec<String>, originals: Option<bool>) -> Res<u32> {
     let l = app.lib.lock().map_err(err)?;
+    let mut binned = 0;
     for id in &ids {
         if let Some((path, thumb, _, storage)) = db::item_files(&l.db, id).map_err(err)? {
             if storage == "copied" && Path::new(&path).starts_with(l.assets()) {
                 let _ = fs::remove_file(&path);
+            } else if originals == Some(true) && storage == "linked" && Path::new(&path).is_file() && to_bin(Path::new(&path)).is_ok() {
+                // the original in a linked folder: to the computer's own Bin, where it can still be got back
+                binned += 1;
             }
             l.drop_made(&thumb);
         }
@@ -879,7 +910,7 @@ fn delete_items(app: State<App>, ids: Vec<String>) -> Res<()> {
         }
         db::remove_item(&l.db, id).map_err(err)?;
     }
-    Ok(())
+    Ok(binned)
 }
 
 #[tauri::command(async)]
@@ -1124,7 +1155,7 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
             pick_folder, export_items, take_screenshot, finish_self_test
         ])

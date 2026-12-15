@@ -1,5 +1,5 @@
 /** Colour tags: every picture gets one for its main colour, worked out from its palette, never stored.
- *  Mostly white, grey, black or beige with a bright colour next? It gets that one too. */
+ *  The second most used colour is tagged too, for looser filtering. */
 import type { Item } from './types';
 
 /** How colour tags are written among the tags being looked for, so they never mix up with a tag of the same word. */
@@ -10,7 +10,6 @@ export const SWATCH: Record<string, string> = {
   red: '#e5484d', orange: '#f76b15', yellow: '#ffc53d', green: '#46a758', teal: '#12a594', blue: '#3e63dd',
   purple: '#8e4ec6', pink: '#d6409f', brown: '#8d5a3b', beige: '#e4d3b5', black: '#111111', grey: '#8b8d98', white: '#f5f5f5',
 };
-const QUIET = new Set(['black', 'grey', 'white', 'beige']);
 
 /** The word for a colour. */
 export function colourName(hex: string): string {
@@ -38,12 +37,13 @@ export function colourName(hex: string): string {
 }
 
 const known = new WeakMap<string[], string[]>();
-/** A picture's colour tags: its main colour, and the next one when the main one is a quiet colour. */
+/** A picture's colour tags: its main colour, and the next most used one. */
 export function colourTags(i: Item): string[] {
   const had = known.get(i.colors);
   if (had) return had;
   const names = i.colors.map(colourName), out = names.slice(0, 1);
-  if (names[1] && QUIET.has(names[0]) && !QUIET.has(names[1]) && names[1] !== names[0]) out.push(names[1]);
+  const next = names.find((n) => n !== names[0]); // the second most used, if it's another colour
+  if (next) out.push(next);
   known.set(i.colors, out);
   return out;
 }

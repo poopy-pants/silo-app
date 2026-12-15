@@ -37,6 +37,8 @@ export interface Settings {
   askTrash: boolean;
   /** deleting an image on a board only takes it off that board */
   offBoard: boolean;
+  /** deleting for good from the Bin sends originals in linked folders to the computer's Bin too */
+  binOriginals: boolean;
   /** asks GitHub for new versions by itself */
   updates: boolean;
   /** shortcuts that aren't the usual ones; '' is none at all */
@@ -47,7 +49,7 @@ export const DEFAULTS: Settings = {
   theme: 'dark',
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
   corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
-  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, updates: true, keys: {},
+  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, binOriginals: true, updates: true, keys: {},
 };
 
 export function applySettings(s: Settings) {

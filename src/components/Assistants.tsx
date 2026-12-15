@@ -8,6 +8,42 @@ import { Card, Push, Row, Toggle } from './Settings';
 
 const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => say(`Copied ${what}`), () => say('That couldn\'t be copied.'));
 
+/** Ways of tagging to start from; the words can be changed after. */
+export const GUIDES: [string, string][] = [
+  ['Graphic design', 'Tag for a graphic designer, by design qualities rather than by what objects are in it. Use 4 to 8 short lowercase tags from: layout (grid, columns, white space, hierarchy, asymmetry, alignment), typography (serif, sans serif, script, display type, monospace, lettering, type pairing, big type), colour (palette, monochrome, duotone, complementary, pastel, bold colour, muted), logos and branding (logo, wordmark, monogram, brand identity, packaging, signage, mockup), and style (minimal, brutalist, swiss, retro, editorial, illustration, photography, 3d, texture). Name the kind of piece too: poster, book cover, website, app, social post, magazine spread.'],
+  ['Photography', 'Tag for a photographer: light (natural light, golden hour, hard light, low key, high key), composition (rule of thirds, symmetry, leading lines, negative space, close-up, wide), colour and tone (black and white, warm, cool, muted, film look), subject (portrait, landscape, street, still life, architecture) and mood. 4 to 8 short lowercase tags.'],
+  ['Interiors', 'Tag for interior design and architecture: room (living room, kitchen, bedroom, bathroom, office), style (scandinavian, mid-century, industrial, japandi, maximalist), materials (wood, concrete, marble, linen, brass), colour palette and lighting. 4 to 8 short lowercase tags.'],
+  ['Illustration', 'Tag for an illustrator: medium (pencil, ink, watercolour, gouache, digital, vector, collage), style (flat, line art, painterly, risograph, retro, cartoon), subject, colour palette and mood. 4 to 8 short lowercase tags.'],
+];
+
+/** In the person's own words: how assistants should tag. Saved as it's typed, and told to every assistant. */
+function TagGuide({ start }: { start: string }) {
+  const [text, setText] = useState(start);
+  const [saved, setSaved] = useState(start);
+  useEffect(() => {
+    if (text === saved) return;
+    const t = setTimeout(() => void backend.setTagGuide(text).then(() => setSaved(text)).catch(oops), 500);
+    return () => clearTimeout(t);
+  }, [text, saved]);
+  return (
+    <Card title="How they tag" note="Told to every assistant that connects, and when it tags. The Mac’s own tagging in Silo doesn’t use it. Leave it empty for tags that say what’s in each image.">
+      <div data-setting="How they tag" className="p-4">
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
+          {GUIDES.map(([name, words]) => (
+            <button key={name} data-guide={name} aria-pressed={text === words} onClick={() => setText(words)}
+              className={`h-7 rounded-full px-3 text-[12.5px] font-medium ${text === words ? 'bg-accent text-white' : 'bg-[var(--pill-on)] hover:brightness-125'}`}>{name}</button>
+          ))}
+          {text && <button onClick={() => setText('')} className="h-7 rounded-full px-3 text-[12.5px] text-muted hover:text-fg">Clear</button>}
+        </div>
+        <textarea data-tag-guide rows={5} value={text} maxLength={4000} spellCheck onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.stopPropagation()}
+          placeholder="For example: tag for a graphic designer, by layout, typography, colour palette, logos and branding, rather than what’s in the picture."
+          className="w-full resize-none rounded-lg bg-[var(--field)] px-3 py-2 text-[13px] leading-[1.5] outline-none ring-1 ring-[var(--line)] placeholder:text-muted focus:ring-ring" />
+        <div className="mt-1 h-4 text-right text-[11px] text-muted">{text === saved ? (text ? 'Saved' : '') : 'Saving…'}</div>
+      </div>
+    </Card>
+  );
+}
+
 export function AssistantsPage() {
   const [a, setA] = useState<Assistants | null>(null);
   useEffect(() => { if (native) backend.assistants().then(setA).catch(oops); }, []);
@@ -41,6 +77,7 @@ export function AssistantsPage() {
           </div>
         </div>
       </Card>
+      <TagGuide start={a.guide} />
       {a.adrift ? <Card title="Connect an assistant"><p className="p-4 text-[13px] leading-[18px] text-muted">Move Silo to the Applications folder first, and open it from there. Then an assistant can find it.</p></Card> : (
         <Card title="Connect an assistant" note={a.on ? undefined : 'Turn on “Let assistants use your library” first. Until then an assistant is told it may not come in.'}>
           <Row r={{ label: 'Claude app', hint: a.claude === 'none' ? 'Not found on this computer.' : a.claude === 'connected' ? `Connected. ${!a.on ? 'It’s turned off above, so it can’t come in.' : a.change ? 'It may look and organise.' : 'It may only look.'} If Silo doesn’t show up there, quit Claude and open it again.` : 'Adds Silo to the Claude app’s settings for you.', control: a.claude === 'none' ? null

@@ -1,5 +1,5 @@
 //! Runs the file and database layer on real photos (the project's reference pictures).
-use crate::{db, media, update};
+use crate::{db, mcp, media, update};
 use std::path::{Path, PathBuf};
 
 #[test]
@@ -367,4 +367,17 @@ fn asks_github() {
     let u = update::check("0.0.1");
     println!("{u:?}");
     assert!(u.is_ok());
+}
+
+#[test]
+fn keeps_the_way_to_tag() {
+    let dir = std::env::temp_dir().join(format!("silo-guide-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    mcp::set_guide(&dir, "  layout, typography  ").unwrap();
+    mcp::allow(&dir, mcp::Allowed { on: true, change: true }).unwrap();
+    assert_eq!(mcp::guide(&dir), "layout, typography");
+    assert_eq!(mcp::allowed(&dir), mcp::Allowed { on: true, change: true });
+    assert!(mcp::instructions(&mcp::guide(&dir)).ends_with("layout, typography"));
+    assert!(!mcp::instructions("").contains("their way"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -4,6 +4,17 @@ import { Check, GalleryVerticalEnd, Minus, Plus } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { addToBoard, newBoard, tagCounts, tagItems, takeOffBoard, useStore } from '../store';
 
+/** Whether a tag has what's typed: its letters in the same order, with anything between (so “mdbrd” finds “moodboard”). */
+export function fuzzy(q: string, tag: string) {
+  const t = tag.toLowerCase();
+  let at = 0;
+  for (const ch of q.replace(/\s+/g, '')) {
+    at = t.indexOf(ch, at) + 1;
+    if (!at) return false;
+  }
+  return true;
+}
+
 /** A tag as it's kept: no #, no capitals. */
 export const cleanTag = (s: string) => s.trim().replace(/^#/, '').toLowerCase();
 

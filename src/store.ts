@@ -224,8 +224,8 @@ const kindOk = (i: Item, k: Kind) => {
 /** Whether a picture's name, notes and tags have all these words. */
 const says = (i: Item, words: string) => {
   const hay = `${i.name} ${i.notes} ${i.tags.join(' ')} ${colourTags(i).join(' ')} ${i.author ?? ''} ${i.location ?? ''} ${i.context ?? ''}`.toLowerCase();
-  // a word starting with - is one it mustn't have
-  return words.toLowerCase().split(/\s+/).every((w) => (w.length > 1 && w[0] === '-' ? !hay.includes(w.slice(1).replace(/^#/, '')) : hay.includes(w.replace(/^#/, ''))));
+  // a word starting with - or @ is one it mustn't have
+  return words.toLowerCase().split(/\s+/).every((w) => (w.length > 1 && (w[0] === '-' || w[0] === '@') ? !hay.includes(w.slice(1).replace(/^#/, '')) : hay.includes(w.replace(/^#/, ''))));
 };
 const queryOk = (i: Item, f: { query: string; tags: string[]; terms: string[]; anyTag: boolean; without?: string[] }) => {
   const has = (t: string) => (t.startsWith(COLOUR) ? colourTags(i).includes(t.slice(COLOUR.length)) : i.tags.includes(t));
@@ -234,6 +234,12 @@ const queryOk = (i: Item, f: { query: string; tags: string[]; terms: string[]; a
   if (fits.length && !(f.anyTag ? fits.some(Boolean) : fits.every(Boolean))) return false;
   return !f.query || says(i, f.query);
 };
+/** Everything in the library that fits a search, in an order: for the ⌘T window. */
+export function matching(s: State, f: { query: string; tags: string[]; without: string[]; terms: string[]; kind: Kind; anyTag: boolean; sort: Sort }): Item[] {
+  const list = inView(s, 'all').filter((i) => kindOk(i, f.kind) && queryOk(i, f));
+  const by: Partial<Record<Sort, (a: Item, b: Item) => number>> = { newest: (a, b) => b.addedAt - a.addedAt, added: (a, b) => a.addedAt - b.addedAt, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size };
+  return by[f.sort] ? list.sort(by[f.sort]) : list;
+}
 /** Whether anything is being searched for or filtered out. */
 export const searching = (s: State) => !!(s.query || s.tags.length || s.without.length || s.terms.length || s.kind !== 'all');
 
@@ -824,8 +830,10 @@ export function trash(ids: string[], trashed = true, sure = false) {
 }
 
 /** Out of the library for good. */
-export function wipe(list: string[]) {
+/** Gone for good from the library; from the Bin, originals in linked folders too, when that's the setting. */
+export function wipe(list: string[], originals = false) {
   const ids = new Set(list);
+  const linked = list.filter((id) => get().items[id]?.storage === 'linked').length;
   set((s) => {
     const strip = (d: Doc): Doc => ({ ...d, items: Object.fromEntries(Object.entries(d.items).filter(([k]) => !ids.has(k))) });
     return {
@@ -834,11 +842,17 @@ export function wipe(list: string[]) {
       members: Object.fromEntries(Object.entries(s.members).map(([k, m]) => [k, m.filter((x) => !ids.has(x))])),
     };
   });
-  void backend.deleteItems(list).catch(oops);
+  void backend.deleteItems(list, originals && linked > 0).then((n) => { if (n) say(`${n} ${n === 1 ? 'original' : 'originals'} moved to your computer’s Bin`); }).catch(oops);
 }
+/** What deleting for good does to originals in linked folders, in words. */
+const originalsWord = (ids: string[]) => {
+  const s = get(), linked = ids.filter((id) => s.items[id]?.storage === 'linked').length;
+  if (!linked) return 'Copies in the library are removed from disk.';
+  return s.settings.binOriginals ? `${linked === ids.length ? 'Their' : `The ${linked} from linked folders have their`} original files moved to your computer’s Bin too.` : 'Originals in linked folders are left alone.';
+};
 export function emptyTrash() {
   const ids = inView(get(), 'trash').map((i) => i.id);
-  if (ids.length) deleteForever(ids, 'Empty the Bin?', `${ids.length === 1 ? 'The image in it is' : `The ${ids.length} images in it are`} deleted for good. Originals in linked folders are left alone.`, 'Empty Bin');
+  if (ids.length) deleteForever(ids, 'Empty the Bin?', `${ids.length === 1 ? 'The image in it is' : `The ${ids.length} images in it are`} deleted for good. ${originalsWord(ids)}`, 'Empty Bin');
 }
 /** Deletes what has been in the Trash for longer than was chosen in Settings. */
 async function purge() {
@@ -846,15 +860,15 @@ async function purge() {
   if (!days) return;
   try {
     const ids = (await backend.oldTrash(days)).filter((id) => get().items[id]?.trashed);
-    if (ids.length && get().info?.libraryPath === library) wipe(ids);
+    if (ids.length && get().info?.libraryPath === library) wipe(ids, get().settings.binOriginals);
   } catch { /* next time */ }
 }
 
-export function deleteForever(ids: string[], title = ids.length === 1 ? 'Delete this image for good?' : `Delete ${ids.length} images for good?`, body = 'Copies in the library are removed from disk. Originals in linked folders are left alone.', action = 'Delete') {
+export function deleteForever(ids: string[], title = ids.length === 1 ? 'Delete this image for good?' : `Delete ${ids.length} images for good?`, body = originalsWord(ids), action = 'Delete') {
   set({
     confirm: {
       title, body, action,
-      run: () => wipe(ids),
+      run: () => wipe(ids, get().settings.binOriginals),
     },
   });
 }
