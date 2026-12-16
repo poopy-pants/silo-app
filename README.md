@@ -1,44 +1,127 @@
-# Silo
+<p align="center">
+  <img src="docs/icon.png" alt="Silo icon" width="128" height="128" />
+</p>
 
-A fast, local-first visual reference library and infinite moodboard for macOS, Windows, and Linux.
+<h1 align="center">Silo</h1>
 
-Organise design inspiration, screenshots, and visual assets directly from your local folders—with zero cloud lock-in or subscriptions.
+<p align="center">
+  <b>A fast, calm home for your visual references.</b><br/>
+  Collect images, screenshots, PDFs and videos, lay them out on infinite boards, and find anything in seconds.<br/>
+  Everything stays in folders on your own computer. No accounts, no cloud, no subscriptions.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/poopy-pants/silo-app/releases/latest"><b>⬇ Download for macOS, Windows or Linux</b></a>
+</p>
 
-- **100% Local-First:** Connects directly to folders on your machine. Your images stay on your drive, indexed locally with fast SQLite metadata and thumbnails.
-- **Infinite Canvas & Spatial Groups:** Pan and zoom smoothly across large collections, arrange visual references freely, add floating text notes, and group related items into spatial frames.
-- **Smart Inspector & Tagging:** View image dimensions, file size, and dominant color palettes, and organize references with custom tags, titles, notes, and source URLs.
-- **Cross-Platform Native Performance:** Built with Tauri v2 and Rust for a lightweight footprint and instant startup across macOS, Windows, and Linux.
+<p align="center">
+  <img src="docs/screenshots/views.gif" alt="Switching between Grid, Canvas and Infinity in Silo" width="900" />
+</p>
 
-## Download & Install
+## Why Silo?
 
-Grab the latest installer for your operating system from the [**Releases Page**](https://github.com/poopy-pants/silo-app/releases):
+- **Three ways to look.** **Grid** for tidy browsing, **Canvas** for laying references out freely, and **Infinity** for one endless wall of everything.
+- **Drop anything in.** Drag files or whole folders in, drag images straight from your browser, or paste an image or its link. Silo keeps its own copy and remembers where it came from, YouTube links included.
+- **Boards inside boards.** Organise with collections, nest them, and drag images between them in the sidebar.
+- **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`.
+- **Tags that do the work.** Your Mac can suggest tags for you, and an AI assistant can tag a whole library your way (see below).
+- **Your files, your folders.** Link folders you already have and Silo watches them for changes. Nothing is uploaded anywhere.
+- **Feels good to use.** Images gather into magnetic piles on the canvas, glide into place and give a little wiggle as they settle.
 
-- **macOS:** Download the `.dmg` file (Universal for Apple Silicon & Intel).
-- **Windows:** Download the `.msi` or `.exe` installer.
-- **Linux:** Download the `.AppImage` or `.deb` package.
+## A quick look
 
-> **First-Launch Note (Unsigned Builds):**  
-> Because early releases are not yet signed with paid Apple/Microsoft developer certificates, your OS may show a security prompt on first launch:
-> - **macOS:** Right-click (or Control-click) **Silo** in Applications and choose **Open**.
-> - **Windows:** Click **More info** → **Run anyway** on the Windows SmartScreen prompt.
+| Grid | Canvas |
+| --- | --- |
+| <img src="docs/screenshots/grid.png" alt="Grid view" /> | <img src="docs/screenshots/canvas.png" alt="Canvas view" /> |
 
-## Tech Stack
+| Infinity | Full screen |
+| --- | --- |
+| <img src="docs/screenshots/infinity.png" alt="Infinity view" /> | <img src="docs/screenshots/fullscreen.png" alt="An image full screen" /> |
 
-- **Desktop Shell:** Tauri v2 (Rust)
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
-- **Infinite Canvas:** Konva (`react-konva`)
-- **Local Storage & Watching:** SQLite (`rusqlite`) & native filesystem watchers (`notify`)
+| Details: size, colours, boards and tags | Filter by tag, type or anything you remember |
+| --- | --- |
+| <img src="docs/screenshots/details.png" alt="Details panel" /> | <img src="docs/screenshots/filter.png" alt="The filter island" /> |
 
-## Local Development
+### Find anything in seconds
+
+Press **Cmd/Ctrl+T** for the filter island: pick tags, narrow it to images, GIFs, videos or PDFs, or just start typing. Press **I** to see everything about an image.
+
+<p align="center">
+  <img src="docs/screenshots/find.gif" alt="Filtering by a tag, then opening the details panel" width="720" />
+</p>
+
+## Install
+
+1. Go to the [latest release](https://github.com/poopy-pants/silo-app/releases/latest).
+2. Download the file for your computer:
+   - **Mac:** the `.dmg` file (works on Apple Silicon and Intel)
+   - **Windows:** the `.msi` or `.exe` file
+   - **Linux:** the `.AppImage` or `.deb` file
+3. Open it and follow the usual install steps.
+
+> **The first time you open it:** early versions aren't signed with paid Apple or Microsoft certificates, so your computer may warn you once.
+> - **Mac:** right-click **Silo** in Applications and choose **Open**.
+> - **Windows:** click **More info**, then **Run anyway**.
+
+Silo checks for new versions when it opens and offers to update itself.
+
+## Getting started in a minute
+
+1. Open Silo. A short welcome tour shows you around (you can skip it, and find it again in Settings).
+2. Drag some images in, or press **Cmd/Ctrl+O** to import files.
+3. Press **Shift+Cmd/Ctrl+N** to make a board, then drag images onto it in the sidebar.
+4. Switch between **Grid**, **Canvas** and **Infinity** at the top. Click any image to see it full screen.
+5. Press **I** to open the details panel for tags, notes, colours and the source link.
+
+## Tagging with an AI assistant (optional)
+
+Silo can let an AI assistant such as Claude work with your library over **MCP**: find and look at images and, if you allow it, tag them and put them on boards. It's **off** until you switch it on, it can **never delete**, and it only ever sees the library you have open.
+
+Turn it on in **Settings → MCP**, and pick how you want things tagged: **Graphic design**, **Photography**, **Interiors** or **Illustration**, or write your own instructions. Then ask your assistant something like *"tag my new images in Silo"*.
+
+The **Tag automatically** button inside Silo is different: it uses your Mac's own image recognition, which names what's *in* a picture (like "building" or "cat") and doesn't follow your tagging style. Nothing leaves your computer.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Cmd/Ctrl+O | Import files |
+| Option+Cmd/Ctrl+O | Link a folder |
+| Shift+Cmd/Ctrl+N | New board |
+| Cmd/Ctrl+T | Filter island |
+| Cmd/Ctrl+F | Search |
+| Cmd/Ctrl+1 / 2 / 3 | Grid, Canvas, Infinity |
+| I | Show or hide the details |
+| L | Like or unlike |
+| C | Put on a board |
+| N | Write a note |
+| Shift+Cmd/Ctrl+T | Add tags |
+| Option+Cmd/Ctrl+T | Tag automatically (Mac) |
+| Option+Cmd/Ctrl+C | Crop |
+| V / T | Select tool / Text tool on the canvas |
+| Space+drag | Pan |
+| Cmd/Ctrl+scroll, Cmd/Ctrl+= / - | Zoom |
+| Cmd/Ctrl+0 | Normal size |
+| Shift+1 | Fit everything on screen |
+| Cmd/Ctrl+S | Let the sidebar hide by itself |
+| Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo / redo |
+| Cmd/Ctrl+, | Settings (all shortcuts are listed there too) |
+
+---
+
+## For developers
+
+Silo is built with [Tauri v2](https://tauri.app) and Rust, with a React 19 + TypeScript front end.
+
+- **Desktop shell:** Tauri v2 (Rust)
+- **Front end:** React 19, TypeScript, Vite, Tailwind CSS
+- **Infinite canvas:** Konva (`react-konva`)
+- **Storage and watching:** SQLite (`rusqlite`) and native file watchers (`notify`)
+
+Libraries live in `~/SiloLibrary` (more libraries go in `~/SiloLibraries`, one folder each). `MECHANICS.md` lists the numbers behind how Silo feels: zoom ranges, pile distances, animation timings and so on.
 
 ```bash
-# Install dependencies
-npm install
-
-# Run the desktop app in development mode
-npm run tauri dev
-
-# Build a production bundle for your current OS
-npm run tauri build
+npm install          # install dependencies
+npm run tauri dev    # run the desktop app in development
+npm run tauri build  # build an installer for your current OS
+```
