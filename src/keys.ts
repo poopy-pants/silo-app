@@ -75,7 +75,7 @@ export const ACTIONS: Act[] = [
 
   { id: 'all', group: 'Images', label: 'Select all', combo: 'mod+a', can: (s) => !isWall(s), run: selectAll },
   { id: 'like', group: 'Images', label: 'Like or unlike', combo: 'l', open: true, can: some, run: () => { const l = pictures(now()); setFavorite(l, !l.every((id) => now().items[id].favorite)); } },
-  { id: 'spotlight', group: 'Silo', label: 'Search with tags, in a window of its own', combo: 'mod+t', run: openSpotlight },
+  { id: 'spotlight', group: 'Silo', label: 'Search with tags, filtering as you go', combo: 'mod+t', run: openSpotlight },
   { id: 'tags', group: 'Images', label: 'Add tags', combo: 'shift+mod+t', open: true, can: some, run: () => openTags(pictures(now())) },
   { id: 'autoTags', group: 'Images', label: 'Tag automatically', combo: 'alt+mod+t', open: true, can: (s) => some(s) && canAutoTag(), run: () => void autoTag(pictures(now())) },
   { id: 'copyTags', group: 'Images', label: 'Copy tags', combo: 'shift+mod+c', open: true, can: some, run: () => copyTags(pictures(now())) },

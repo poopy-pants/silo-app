@@ -897,8 +897,9 @@ export async function runSelfTest() {
     useStore.setState({ query: '', tags: [], terms: [] });
     patchItems([t0, t1], { tags: [] });
     {
-      // ⌘T: the search window, tags kept and left out, then shown in Grid
+      // ⌘T: the search bar, tags kept and left out filter what's showing as they're chosen
       const was = S().view;
+      setView('all');
       patchItems([t0], { tags: ['meadow', 'dusk'] });
       patchItems([t1], { tags: ['meadow'] });
       await frames(4);
@@ -906,12 +907,13 @@ export async function runSelfTest() {
       await frames(6);
       const opened = !!document.querySelector('[data-spotlight]');
       await put(document.querySelector('[data-spot-input]'), 'mdw', 'Enter');
-      const kept = !!document.querySelector('[data-spot-chip="meadow"]'), n1 = document.querySelector('[data-spot-count]')?.textContent;
+      const kept = !!document.querySelector('[data-spot-chip="meadow"]') && S().tags.join() === 'meadow' && shownItems(S()).length === 2, n1 = document.querySelector('[data-spot-count]')?.textContent;
       await put(document.querySelector('[data-spot-input]'), '@dsk', 'Enter');
       const left = !!document.querySelector('[data-spot-chip="dusk"][data-out]'), n2 = document.querySelector('[data-spot-count]')?.textContent;
-      document.querySelector<HTMLElement>('[data-spot-apply]')?.click();
+      const live = S().without.join() === 'dusk' && shownItems(S()).map((i) => i.id).join() === t1 && !document.querySelector('[data-spot-results]');
+      document.querySelector<HTMLElement>('[data-spot-done]')?.click();
       await frames(6);
-      const shown = S().tags.join() === 'meadow' && S().without.join() === 'dusk' && S().view === 'all' && !document.querySelector('[data-spotlight]') && shownItems(S()).map((i) => i.id).join() === t1;
+      const shown = live && S().tags.join() === 'meadow' && S().without.join() === 'dusk' && S().view === 'all' && !document.querySelector('[data-spotlight]') && shownItems(S()).map((i) => i.id).join() === t1;
       useStore.setState({ query: '', tags: [], without: [], terms: [] });
       setView(was);
       patchItems([t0, t1], { tags: [] });

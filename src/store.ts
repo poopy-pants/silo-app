@@ -234,12 +234,6 @@ const queryOk = (i: Item, f: { query: string; tags: string[]; terms: string[]; a
   if (fits.length && !(f.anyTag ? fits.some(Boolean) : fits.every(Boolean))) return false;
   return !f.query || says(i, f.query);
 };
-/** Everything in the library that fits a search, in an order: for the ⌘T window. */
-export function matching(s: State, f: { query: string; tags: string[]; without: string[]; terms: string[]; kind: Kind; anyTag: boolean; sort: Sort }): Item[] {
-  const list = inView(s, 'all').filter((i) => kindOk(i, f.kind) && queryOk(i, f));
-  const by: Partial<Record<Sort, (a: Item, b: Item) => number>> = { newest: (a, b) => b.addedAt - a.addedAt, added: (a, b) => a.addedAt - b.addedAt, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size - a.size };
-  return by[f.sort] ? list.sort(by[f.sort]) : list;
-}
 /** Whether anything is being searched for or filtered out. */
 export const searching = (s: State) => !!(s.query || s.tags.length || s.without.length || s.terms.length || s.kind !== 'all');
 

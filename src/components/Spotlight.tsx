@@ -84,7 +84,7 @@ function Bar() {
 
   return (
     // over the images, centred under them, and only as tall as it needs
-    <div className="pointer-events-none fixed bottom-5 z-[70] flex justify-center px-20" style={{ left: 'var(--left)', right: 'var(--right)' }}>
+    <div className="pointer-events-none fixed bottom-[60px] z-[70] flex justify-center px-20" style={{ left: 'var(--left)', right: 'var(--right)' }}>
       <div data-spotlight className="glass pop pointer-events-auto flex max-h-[min(440px,60vh)] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl !bg-[var(--side-solid)] shadow-[0_18px_60px_rgb(0_0_0/0.5)]">
         {typed ? (
           // tags that loosely match, then the words as they are; nearest the box first
