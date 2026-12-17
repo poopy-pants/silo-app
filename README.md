@@ -125,3 +125,11 @@ npm install          # install dependencies
 npm run tauri dev    # run the desktop app in development
 npm run tauri build  # build an installer for your current OS
 ```
+
+## Send to Silo from your browser
+
+Right-click any image on the web and choose **Send to Silo**. It lands in your library with the page it came from, and Silo asks which boards it goes on. Works in Chrome, Arc, Brave, Edge, Firefox and Zen. See [browser-extension](browser-extension/README.md) to install it.
+
+## License
+
+MIT. Free to use, change and share. See [LICENSE](LICENSE).

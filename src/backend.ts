@@ -46,6 +46,9 @@ export interface Backend {
   importFile(name: string, data: Blob): Promise<Item[]>;
   /** one picture from the web, from the first of these addresses that works */
   importWeb(urls: string[], page: string): Promise<Item[]>;
+  /** silo:// links from the browser extension, waiting to be read (desktop only) */
+  takeBrowserSends?(): Promise<string[]>;
+  onBrowserSend?(cb: () => void): void;
   /** what a browser put on the drag that was just dropped */
   dragged(): Promise<{ html: string; url: string; text: string; page: string } | null>;
   pickImages(): Promise<Item[]>;
@@ -195,6 +198,8 @@ const desktop: Backend = {
   url: (id, size) => convertFileSrc(size === 'file' ? `o-${id}` : `${size === 'thumb' ? 't' : 'f'}-${id}${crops.has(id) ? `~${crops.get(id)}` : ''}${renewed.has(id) ? `~n${renewed.get(id)}` : ''}`, 'media'),
   onProgress: (cb) => void listen<[number, number]>('import-progress', (e) => cb(...e.payload)),
   onChanged: (cb) => void listen('library-changed', () => cb()),
+  takeBrowserSends: () => invoke('take_browser_sends'),
+  onBrowserSend: (cb) => void listen('browser-send', () => cb()),
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
   setTheme: (theme) => void getCurrentWindow().setTheme(theme).catch(() => {}),

@@ -104,6 +104,8 @@ interface State {
   prints: Record<string, string>;
   undoStack: Step[];
   redoStack: Step[];
+  /** images just sent from the browser, waiting for boards to be picked */
+  fromBrowser: { ids: string[]; site: string } | null;
 }
 
 const blank: Doc = { items: {}, texts: {} };
@@ -180,6 +182,7 @@ export const useStore = create<State>()(() => ({
   tour: null,
   settings: { ...DEFAULTS, ...closer(pref<Partial<Settings>>('settings', {})) },
   toast: null,
+  fromBrowser: null,
   renaming: null,
   closed: pref<string[]>('closed', []),
   ownOnly: false,
@@ -1372,3 +1375,50 @@ useStore.subscribe((s, was) => {
     if (ids.some((id) => on.has(id) && !shows.has(id) && Date.now() - now.items[id].addedAt < 10_000)) say("That image is already on this board, so it's shown once.");
   }).catch(() => {});
 });
+
+
+// ---------------------------------------------------------------- from the browser extension
+
+/** Boards picked from the browser card most recently, newest first. */
+export const recentBrowserBoards = (): string[] => pref<string[]>('browserBoards', []);
+export function rememberBrowserBoards(ids: string[]) {
+  const next = [...ids, ...recentBrowserBoards().filter((x) => !ids.includes(x))].slice(0, 12);
+  try { localStorage.setItem('silo.browserBoards', JSON.stringify(next)); } catch { /* private window */ }
+}
+
+/** Reads the silo:// links waiting and brings each image in, one after another. */
+let taking = false;
+export async function takeBrowserSends() {
+  if (!backend.takeBrowserSends || taking) return;
+  taking = true;
+  try {
+    for (;;) {
+      const urls = await backend.takeBrowserSends().catch(() => [] as string[]);
+      if (!urls.length) break;
+      for (const raw of urls) await fromBrowser(raw);
+    }
+  } finally { taking = false; }
+}
+
+/** silo://add?url=<image>&page=<where it was>: fetched, added to the library, then to boards. */
+async function fromBrowser(raw: string) {
+  let u: URL;
+  try { u = new URL(raw); } catch { return; }
+  const what = (u.host || u.pathname.replace(/^\/+/, '')).replace(/\/+$/, '');
+  if (u.protocol !== 'silo:' || what !== 'add') return;
+  const src = u.searchParams.get('url') ?? '', page = u.searchParams.get('page') ?? '';
+  if (!/^https?:\/\//i.test(src)) return say('That image can’t be brought in from the browser.');
+  let site = '';
+  try { site = new URL(page || src).hostname.replace(/^www\./, ''); } catch { /* none */ }
+  clearTimeout(toastTimer);
+  set({ toast: 'Fetching the image…' });
+  let got: Item[];
+  try { got = await during(backend.importWeb([src], page)); } catch (e) { return oops(e); }
+  if (!got.length) return say('Nothing came through from that page.');
+  arrive(got);
+  const ids = got.map((i) => i.id);
+  const to = get().settings.browserBoard;
+  if (to !== 'ask' && to !== 'none' && get().boards.some((b) => b.id === to)) return addToBoard(ids, to);
+  if (to === 'none') return say(`Saved from ${site || 'the browser'}`);
+  set((s) => ({ toast: null, fromBrowser: s.fromBrowser ? { ids: [...s.fromBrowser.ids, ...ids], site } : { ids, site } }));
+}

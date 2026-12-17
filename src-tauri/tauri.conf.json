@@ -12,6 +12,9 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["silo"] } }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

@@ -41,6 +41,8 @@ export interface Settings {
   binOriginals: boolean;
   /** asks GitHub for new versions by itself */
   updates: boolean;
+  /** images sent from the browser extension: 'ask' shows a card to pick boards, 'none' only adds them, or a board's id */
+  browserBoard: string;
   /** shortcuts that aren't the usual ones; '' is none at all */
   keys: Record<string, string>;
 }
@@ -49,7 +51,7 @@ export const DEFAULTS: Settings = {
   theme: 'dark',
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
   corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
-  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, binOriginals: true, updates: true, keys: {},
+  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, binOriginals: true, updates: true, browserBoard: 'ask', keys: {},
 };
 
 export function applySettings(s: Settings) {

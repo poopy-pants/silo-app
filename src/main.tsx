@@ -7,7 +7,7 @@ import { applyAccent } from './look';
 import { RULES } from './rules';
 import { addSamples, tidySamples } from './samples';
 import { applySettings, DEFAULTS } from './settings';
-import { absorb, checkMissing, configure, flushSaves, loadLibrary, isNew, refreshItems, startSomewhere, startTour, startWhereLeft, useStore } from './store';
+import { absorb, checkMissing, configure, flushSaves, loadLibrary, isNew, refreshItems, startSomewhere, takeBrowserSends, startTour, startWhereLeft, useStore } from './store';
 import './index.css';
 
 async function start() {
@@ -29,6 +29,11 @@ async function start() {
   createRoot(document.getElementById('root')!).render(<App />);
   backend.onProgress((done, total) => useStore.setState({ toast: done < total ? `Importing ${done} of ${total}…` : null }));
   backend.onChanged(() => void refreshItems());
+  // images from the browser extension: the one that opened Silo, and any after
+  if (info.mode === 'normal' && backend.onBrowserSend) {
+    backend.onBrowserSend(() => void takeBrowserSends());
+    void takeBrowserSends();
+  }
   backend.onOutside(() => void absorb());
   if (info.mode === 'normal') {
     let soon = 0;

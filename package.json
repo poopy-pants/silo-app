@@ -2,6 +2,7 @@
   "name": "silo",
   "private": true,
   "version": "0.21.6",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",

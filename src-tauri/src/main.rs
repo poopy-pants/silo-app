@@ -23,6 +23,7 @@ use std::time::Duration;
 use tauri::http::{header, Response};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 
 type Res<T> = Result<T, String>;
@@ -1133,6 +1134,32 @@ fn media_response(handle: &AppHandle, uri_path: &str, range: Option<&str>) -> Op
         .ok()
 }
 
+/// silo:// links from the browser extension that the window hasn't picked up yet.
+#[derive(Default)]
+struct Sends(Mutex<Vec<String>>);
+
+/// A silo:// link arrived: keep it for the window, tell the window, and bring Silo forward.
+fn browser_send(handle: &AppHandle, url: &str) {
+    if !url.starts_with("silo://") {
+        return;
+    }
+    if let Ok(mut list) = handle.state::<Sends>().0.lock() {
+        list.push(url.to_string());
+    }
+    let _ = handle.emit("browser-send", ());
+    if let Some(win) = handle.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+/// The silo:// links waiting, oldest first; the window reads them once it's ready and on each nudge.
+#[tauri::command]
+fn take_browser_sends(sends: State<Sends>) -> Vec<String> {
+    sends.0.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default()
+}
+
 fn main() {
     // started by an AI assistant rather than by the person
     if std::env::args().any(|a| a == "--mcp") {
@@ -1142,7 +1169,21 @@ fn main() {
     let scratch = launch.checking().then(|| std::env::temp_dir().join(format!("silo-check-{}", std::process::id())));
     let scratch_at_exit = scratch.clone();
 
-    let built = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Windows and Linux: a link opens a second copy, which passes it to this one and quits.
+    // Not for checks, which run beside the person's own Silo on purpose.
+    #[cfg(not(target_os = "macos"))]
+    if !launch.checking() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+            }
+        }));
+    }
+    let built = builder
+        .manage(Sends::default())
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol("media", |ctx, req, reply| {
@@ -1157,10 +1198,28 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, take_screenshot, finish_self_test
+            pick_folder, export_items, take_screenshot, finish_self_test, take_browser_sends
         ])
         .setup(move |app| {
             let checking = launch.checking();
+            // links from the browser extension: while open, and the one that started Silo
+            if !checking {
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        browser_send(&handle, url.as_str());
+                    }
+                });
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    let first: Vec<String> = urls.iter().map(|u| u.to_string()).filter(|u| u.starts_with("silo://")).collect();
+                    if let Ok(mut list) = app.state::<Sends>().0.lock() {
+                        list.extend(first);
+                    };
+                }
+                // a copy run from the build folder on Windows or Linux still answers silo:// links
+                #[cfg(any(windows, target_os = "linux"))]
+                let _ = app.deep_link().register_all();
+            }
             // Which library: the one asked for, a throw-away one for checks, the last one opened, or ~/SiloLibrary.
             let home = app.path().home_dir()?;
             let default = if checking || launch.library.is_some() { home.join("SiloLibrary") } else { move_in(&home, &app.path().app_config_dir()?) };

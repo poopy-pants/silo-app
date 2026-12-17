@@ -289,12 +289,12 @@ export function Sidebar({ hints }: { hints: boolean }) {
         ))}
         {shows('trash') && <Row id="trash" icon={Trash2} label="Bin" count={counts('trash')} hint={hints} drop="trash" onMenu={(e) => openTrashMenu(e.clientX, e.clientY)} />}
 
-        {shows('collections') && <Section title="Collections" out addTitle="New Board" onAdd={() => start(null)}>
+        {shows('collections') && <Section title="Collections" fold="section:collections" out addTitle="New Board" onAdd={() => start(null)}>
           {tree(null, 0)}
           {lifted?.parentId && <div data-out className={`mx-2.5 mt-1 grid h-[33px] place-items-center rounded-[10px] border border-dashed text-[12px] ${held?.spot?.id === null ? 'border-accent bg-[var(--row)]' : 'border-[var(--line)] text-muted'}`}>Drop here to move it out</div>}
           {!s.boards.length && <button onClick={() => start(null)} className="ml-5 text-[13px] text-muted hover:text-fg">+ New Board</button>}
         </Section>}
-        {shows('smart') && <Section title="Smart Folders" addTitle={s.filtering ? 'Save this search' : 'Search or filter first, then save it here'}
+        {shows('smart') && <Section title="Smart Folders" fold="section:smart" addTitle={s.filtering ? 'Save this search' : 'Search or filter first, then save it here'}
           onAdd={() => (s.filtering ? saveSmart('New Smart Folder') : useStore.setState({ toast: 'Search or filter first, then press + to keep it here.' }))}>
           {s.smart.map((f) => (
             <Row key={f.id} id={`smart:${f.id}`} icon={Sparkles} label={f.name} count={counts(`smart:${f.id}`)}

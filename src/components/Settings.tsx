@@ -267,6 +267,9 @@ function usePages(): Page[] {
     { id: 'tags', label: 'Tags', icon: Tag, group: 'Library', body: <TagsPage /> },
     { id: 'importing', label: 'Importing', icon: ArrowDownToLine, group: 'Library', cards: [
       { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.')] },
+      { title: 'From the browser', note: 'With the Silo browser extension, right-click any image and choose Send to Silo.', rows: [
+        pick('Images sent from the browser', 'browserBoard', [['ask', 'Ask which boards'], ['none', 'Only the library'], ...useStore.getState().boards.filter((b) => !st.archived.includes(b.id)).map((b) => [b.id, b.name] as [string, string])], 'Ask shows a small card to pick boards and add tags.'),
+      ] },
       { title: 'Deleting', rows: [
         flip('Ask before moving to the Bin', 'askTrash'),
         { label: 'Deleting an image on a board', reset: back('offBoard'), control: <Choice label="Deleting an image on a board" value={st.offBoard ? 'off' : 'trash'} options={[['off', 'Takes it off the board'], ['trash', 'Moves it to the Bin']]} set={(v) => setting({ offBoard: v === 'off' })} /> },

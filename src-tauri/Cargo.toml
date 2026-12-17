@@ -2,6 +2,7 @@
 name = "silo"
 version = "0.21.5"
 edition = "2021"
+license = "MIT"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -11,6 +12,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["custom-protocol"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+# silo:// links from the browser extension
+tauri-plugin-deep-link = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -30,4 +33,6 @@ objc2-vision = { version = "0.3", default-features = false, features = ["std", "
 objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
+# on Windows and Linux a silo:// link starts a second copy; this hands the link to the one already open
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 xcap = "0.7"
