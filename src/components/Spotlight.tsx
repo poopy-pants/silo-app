@@ -1,7 +1,7 @@
-/** ⌘T: a search bar at the bottom of the window, like Spotlight, for narrowing what's showing down with tags. Every
+/** ⌘F, or the search top right: a search bar at the bottom of the window, like Spotlight, for narrowing what's showing down with tags. Every
  *  change filters the view behind it at once, so the images stay in sight. Typing suggests tags (yours, colours and
- *  boards) that loosely match; Enter or Tab keeps one as a chip, @ or - first leaves it out. The type, how many tags
- *  must fit and the order are a click away. Escape, ⌘T or Done puts it away and the filter stays. */
+ *  boards) that loosely match; Tab keeps one as a chip and goes on, Enter keeps it and is done, @ or - first leaves it out. The type, how many tags
+ *  must fit and the order are a click away. Escape, ⌘F or Done puts it away and the filter stays, as chips in the search top right. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
@@ -59,8 +59,9 @@ function Bar() {
   }, []);
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 't') { e.preventDefault(); return close(); }
-    if ((e.key === 'Enter' || e.key === 'Tab') && typed) { e.preventDefault(); return take(pick); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return close(); }
+    if (e.key === 'Tab' && typed) { e.preventDefault(); return take(pick); }
+    if (e.key === 'Enter' && typed) { e.preventDefault(); take(pick); return close(); }
     if (e.key === 'Enter' && !typed) { e.preventDefault(); return close(); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (typed) setAt((pick + (e.key === 'ArrowUp' ? 1 : last)) % (last + 1)); }
     if (e.key === 'Backspace' && !s.query) {
@@ -148,7 +149,7 @@ function Bar() {
             onChange={(e) => { set({ query: e.target.value }); setAt(0); }} onKeyDown={keys}
             className="h-8 min-w-[160px] flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted" />
           <span data-spot-count className="shrink-0 text-[12px] tabular-nums text-muted">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
-          <button data-spot-done onClick={close} title={`Done (esc or ${mod}T). The filter stays.`} className="ml-1 h-7 shrink-0 rounded-full bg-accent px-3 text-[12.5px] font-medium text-white hover:brightness-110">Done</button>
+          <button data-spot-done onClick={close} title={`Done (esc or ${mod}F). The filter stays.`} className="ml-1 h-7 shrink-0 rounded-full bg-accent px-3 text-[12.5px] font-medium text-white hover:brightness-110">Done</button>
         </div>
       </div>
     </div>

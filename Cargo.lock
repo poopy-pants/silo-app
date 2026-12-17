@@ -4136,7 +4136,7 @@ dependencies = [
 
 [[package]]
 name = "silo"
-version = "0.21.3"
+version = "0.21.5"
 dependencies = [
  "arboard",
  "base64 0.22.1",

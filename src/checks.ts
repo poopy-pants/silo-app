@@ -96,7 +96,7 @@ export async function runScreenshot(info: Init) {
     useStore.setState({ tags: ['Blue'], inspector: false });
     dispatchEvent(new Event('mb-search'));
     await wait(300);
-    const box = document.querySelector<HTMLInputElement>('[data-search]');
+    const box = document.querySelector<HTMLInputElement>('[data-spot-input]');
     if (box) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'p');
       box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -176,7 +176,8 @@ export async function runScreenshot(info: Init) {
   if (extra.includes('mixtags')) { const l = shownItems(useStore.getState()).map((i) => i.id); patchItems(l.slice(0, 5), { tags: ['warm'] }); patchItems(l.slice(5, 9), { tags: ['pattern'] }); const b = newBoard(null, 'Lighting'); addToBoard(l.slice(2, 6), b.id); tagBoard(b.id); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('manytags')) { const l = Object.keys(useStore.getState().items); ['moodboard','editorial','packaging','typography','poster','minimal','retro','warm tones','print','branding','illustration','texture','geometric','vintage','modern','pattern','nature','interior'].forEach((t, n) => patchItems([l[n % l.length]], { tags: [t] })); useStore.setState({ sidebar: true, autohide: false }); }
   if (extra.includes('update')) { await wait(800); useUpdate.setState({ found: { version: '0.19.1', name: 'Silo_0.19.1_universal.app.tar.gz', size: 18.9e6, page: '' }, progress: null, error: null }); }
-  if (extra.includes('spot')) { await wait(800); const l = Object.keys(useStore.getState().items); ['poster','warm tones','editorial','typography','retro','minimal','pattern','print'].forEach((t, n) => patchItems(l.slice(n, n + 5), { tags: [t, 'moodboard'] })); useSpot.setState({ open: true }); await wait(200); const b = document.querySelector<HTMLInputElement>('[data-spot-input]'); if (b) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(b, 'mood'); b.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } await wait(400); }
+  if (extra.includes('spotdone')) { await wait(800); useStore.setState({ tags: ['poster'], without: ['retro'] }); }
+  if (extra.includes('spot')) { await wait(800); const l = Object.keys(useStore.getState().items); ['poster','warm tones','editorial','typography','retro','minimal','pattern','print'].forEach((t, n) => patchItems(l.slice(n, n + 5), { tags: [t, 'moodboard'] })); useSpot.setState({ open: true }); await wait(200); const b = document.querySelector<HTMLInputElement>('[data-spot-input]'); if (b) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(b, 'mood'); b.dispatchEvent(new Event('input', { bubbles: true })); await wait(100); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); } await wait(400); }
   if (extra.includes('sketch')) {
     await wait(800);
     openImage(shownItems(useStore.getState())[1].id);
@@ -890,36 +891,43 @@ export async function runSelfTest() {
     dispatchEvent(new Event('mb-search'));
     await frames(6);
     const word = S().items[t0].name.split('.')[0].toLowerCase();
-    await put(document.querySelector('[data-search]'), 'mead', 'Tab');
+    await put(document.querySelector('[data-spot-input]'), 'mead', 'Tab');
     const tagged = S().tags.join() === 'meadow' && !S().query && list() === [t0, t1].sort().join();
-    await put(document.querySelector('[data-search]'), word, 'Tab');
+    await put(document.querySelector('[data-spot-input]'), word, 'Tab');
     parts['search suggests tags, Tab adds more'] = tagged && S().terms.join() === word && !S().query && list() === t0;
     useStore.setState({ query: '', tags: [], terms: [] });
+    useSpot.setState({ open: false });
     patchItems([t0, t1], { tags: [] });
     {
-      // ⌘T: the search bar, tags kept and left out filter what's showing as they're chosen
+      // ⌘F: the search bar, tags kept and left out filter what's showing as they're chosen; Enter puts it away, the search top right brings it back
       const was = S().view;
       setView('all');
       patchItems([t0], { tags: ['meadow', 'dusk'] });
       patchItems([t1], { tags: ['meadow'] });
       await frames(4);
-      key('t', { metaKey: isMac, ctrlKey: !isMac });
+      key('f', { metaKey: isMac, ctrlKey: !isMac });
       await frames(6);
       const opened = !!document.querySelector('[data-spotlight]');
-      await put(document.querySelector('[data-spot-input]'), 'mdw', 'Enter');
+      await put(document.querySelector('[data-spot-input]'), 'mdw', 'Tab');
       const kept = !!document.querySelector('[data-spot-chip="meadow"]') && S().tags.join() === 'meadow' && shownItems(S()).length === 2, n1 = document.querySelector('[data-spot-count]')?.textContent;
-      await put(document.querySelector('[data-spot-input]'), '@dsk', 'Enter');
+      await put(document.querySelector('[data-spot-input]'), '@dsk', 'Tab');
       const left = !!document.querySelector('[data-spot-chip="dusk"][data-out]'), n2 = document.querySelector('[data-spot-count]')?.textContent;
       const live = S().without.join() === 'dusk' && shownItems(S()).map((i) => i.id).join() === t1 && !document.querySelector('[data-spot-results]');
-      document.querySelector<HTMLElement>('[data-spot-done]')?.click();
+      document.querySelector('[data-spot-input]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       await frames(6);
-      const shown = live && S().tags.join() === 'meadow' && S().without.join() === 'dusk' && S().view === 'all' && !document.querySelector('[data-spotlight]') && shownItems(S()).map((i) => i.id).join() === t1;
+      const shown = live && S().tags.join() === 'meadow' && S().without.join() === 'dusk' && S().view === 'all' && !document.querySelector('[data-spotlight]') && shownItems(S()).map((i) => i.id).join() === t1
+        && !!document.querySelector('[data-search] [data-chip="meadow"]') && !!document.querySelector('[data-search] [data-chip="dusk"][data-out]');
+      document.querySelector<HTMLElement>('[data-search]')?.click();
+      await frames(6);
+      const back = !!document.querySelector('[data-spot-chip="meadow"]');
+      document.querySelector<HTMLElement>('[data-spot-done]')?.click();
+      await frames(4);
       useStore.setState({ query: '', tags: [], without: [], terms: [] });
       setView(was);
       patchItems([t0, t1], { tags: [] });
       await frames(6);
-      parts['searches in a window of its own'] = opened && kept && n1 === '2 items' && left && n2 === '1 item' && shown;
-      if (!parts['searches in a window of its own']) parts[`spotlight: ${[opened, kept, n1, left, n2, shown]}`] = true;
+      parts['searches in a window of its own'] = opened && kept && n1 === '2 items' && left && n2 === '1 item' && shown && back;
+      if (!parts['searches in a window of its own']) parts[`spotlight: ${[opened, kept, n1, left, n2, shown, back]}`] = true;
     }
 
     // the highlight colour

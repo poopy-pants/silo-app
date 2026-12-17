@@ -64,7 +64,7 @@ export const ACTIONS: Act[] = [
   { id: 'settings', group: 'Silo', label: 'Settings', combo: 'mod+,', open: true, run: () => configure('general') },
   { id: 'undo', group: 'Silo', label: 'Undo', combo: 'mod+z', repeats: true, run: undo },
   { id: 'redo', group: 'Silo', label: 'Redo', combo: 'shift+mod+z', repeats: true, run: redo },
-  { id: 'find', group: 'Silo', label: 'Search', combo: 'mod+f', run: () => dispatchEvent(new Event('mb-search')) },
+  { id: 'find', group: 'Silo', label: 'Search', combo: 'mod+f', run: openSpotlight },
 
   { id: 'import', group: 'Library', label: 'Import files', combo: 'mod+o', run: () => void importing(backend.pickImages()) },
   ...(native ? [{ id: 'link', group: 'Library', label: 'Link a folder', combo: 'alt+mod+o', run: () => void linkFolder() }] : []),
@@ -75,7 +75,6 @@ export const ACTIONS: Act[] = [
 
   { id: 'all', group: 'Images', label: 'Select all', combo: 'mod+a', can: (s) => !isWall(s), run: selectAll },
   { id: 'like', group: 'Images', label: 'Like or unlike', combo: 'l', open: true, can: some, run: () => { const l = pictures(now()); setFavorite(l, !l.every((id) => now().items[id].favorite)); } },
-  { id: 'spotlight', group: 'Silo', label: 'Search with tags, filtering as you go', combo: 'mod+t', run: openSpotlight },
   { id: 'tags', group: 'Images', label: 'Add tags', combo: 'shift+mod+t', open: true, can: some, run: () => openTags(pictures(now())) },
   { id: 'autoTags', group: 'Images', label: 'Tag automatically', combo: 'alt+mod+t', open: true, can: (s) => some(s) && canAutoTag(), run: () => void autoTag(pictures(now())) },
   { id: 'copyTags', group: 'Images', label: 'Copy tags', combo: 'shift+mod+c', open: true, can: some, run: () => copyTags(pictures(now())) },
