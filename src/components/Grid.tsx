@@ -18,7 +18,7 @@ import { Ghost, useSize, type Carried } from './bits';
 import { Badge, Film, Paging } from './Media';
 import { openItemMenu, openTrashMenu } from './menus';
 
-const TOP = 80, BOTTOM = 76;
+const TOP = 64, BOTTOM = 76;
 /** How far down each place was scrolled. */
 const scrolls = new Map<string, number>();
 

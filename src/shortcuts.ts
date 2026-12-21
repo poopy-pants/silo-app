@@ -4,6 +4,7 @@ import { stage } from './camera';
 import { isMac } from './components/bits';
 import { actionFor, comboOf } from './keys';
 import { bringIn, unload } from './incoming';
+import { useStudio } from './studio/state';
 import { applyCrop, arrive, closeImage, commitDoc, configure, docKey, docOf, during, isWall, oops, openImage, redo, removeSelected, say, select, setTool, shownItems, useStore } from './store';
 
 const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -25,6 +26,11 @@ export function useShortcuts() {
       if (e.key === (isMac ? 'Meta' : 'Control')) { clearTimeout(wait); wait = window.setTimeout(() => setHints(true), 350); }
       const s = useStore.getState();
       const combo = comboOf(e), act = actionFor(combo);
+      // on the canvas, only the library's own windows answer to keys (and the switch back); the canvas has its own
+      if (useStudio.getState().open && !s.preview && !s.configuring && !s.managing) {
+        if (act?.id === 'place:library' && !typing(e)) { e.preventDefault(); act.run(); }
+        if (act?.id !== 'settings') return;
+      }
       const spatial = s.mode !== 'grid';
       const k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); f(); };
@@ -103,6 +109,7 @@ export function useShortcuts() {
     const paste = async (e: ClipboardEvent) => {
       clearTimeout(pasting);
       const s = useStore.getState();
+      if (useStudio.getState().open) return;
       if (typing(e) || s.preview || s.confirm || s.managing || s.configuring || s.tour !== null) return;
       e.preventDefault();
       if (!e.clipboardData || !(await bringIn(unload(e.clipboardData, false), cursor()))) await board();

@@ -11,32 +11,26 @@ import type { GridLayout, Kind, Mode, Sort } from '../types';
 import { below, IconButton, isMac, mod } from './bits';
 import { importEntries } from './menus';
 import { SearchBox } from './SearchBox';
+import { LookSwitch, PlaceSwitch } from './PlaceSwitch';
 
-const pill = 'glass flex h-9 items-center rounded-full';
+const pill = 'glass flex h-9 items-center rounded-[12px]';
 
 export function TopBar() {
   const s = useStore(useShallow((s) => ({ mode: s.mode, sidebar: s.sidebar, title: viewTitle(s), count: shownItems(s).length, mac: s.info?.platform === 'macos' })));
-  const modes: Mode[] = ['grid', 'canvas', 'infinity'];
-  const gap = s.mac ? 92 : 18; // room for the window's own buttons
+  const gap = s.mac ? 84 : 14; // room for the window's own buttons
 
   return (
-    <>
-      <div data-tauri-drag-region data-flat={s.mode !== 'grid' || undefined} className="topstrip absolute inset-x-0 top-0 z-20 h-16" style={{ left: 'var(--left)', right: 'var(--right)' }} />
-      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="absolute top-[21px] z-40 grid h-[18px] w-5 place-items-center text-muted hover:text-fg" style={{ left: gap - 2 }}>
+    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 border-b border-(--s-shade)/[0.06] bg-(--s-panel)/90 pr-3 backdrop-blur" style={{ paddingLeft: gap }}>
+      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-[10px] text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)">
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
-      <header className="pointer-events-none absolute right-0 top-0 z-20 h-[58px]" style={{ left: 'var(--left)' }}>
-        <div className="overpic absolute top-[14px] transition-[left] duration-300 ease-out" style={{ left: s.sidebar ? 20 : gap + 34 }}>
-          <div className="max-w-60 truncate text-[13px] font-semibold leading-4">{s.title}</div>
-          <div data-hud="count" className={`text-[13px] leading-4 ${s.mode === 'infinity' ? 'text-fg/80' : 'text-muted'}`}>{s.count} {s.count === 1 ? 'item' : 'items'}</div>
-        </div>
-        <div data-hud="switcher" className="pointer-events-auto absolute left-1/2 top-3 flex h-9 -translate-x-1/2 items-center rounded-full bg-[var(--switch)] p-1 backdrop-blur-xl">
-          {modes.map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={`h-7 min-w-[58px] rounded-full px-3 text-[14px] font-medium capitalize ${s.mode === m ? 'bg-[var(--switch-on)]' : 'hover:opacity-80'}`}>{m}</button>
-          ))}
-        </div>
-      </header>
-    </>
+      <div data-tauri-drag-region className="flex min-w-0 max-w-[calc(50%-260px)] items-baseline gap-2">
+        <span className="truncate text-[14px] font-medium text-(--s-ink)">{s.title}</span>
+        <span data-hud="count" className="shrink-0 text-[12px] text-(--s-muted)">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
+      </div>
+      <div className="absolute left-1/2 top-[6px] -translate-x-1/2"><PlaceSwitch on="library" /></div>
+      <div className="absolute top-[6px]" style={{ left: 'calc(50% + 86px)' }}><LookSwitch /></div>
+    </header>
   );
 }
 
@@ -68,7 +62,7 @@ export function TopRight() {
 
   const word = 'h-7 rounded-full px-3 text-[13px] font-medium';
   return (
-    <div data-hud="actions" className={`absolute right-3 top-3 flex gap-2 ${open ? 'z-[47]' : 'z-20'}`}>
+    <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex gap-1 ${open ? 'right-3 top-3 z-[47]' : 'right-3 top-[6px] z-[31]'}`}>
       {open && s.cropping ? (
         <div className={`${pill} gap-1 px-1`}>
           {open.crop && <button title="Bring the whole image back" onClick={() => void restoreCrop()} className={`${word} hover:bg-[var(--pill-on)]`}>Original</button>}

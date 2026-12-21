@@ -1,0 +1,278 @@
+/**
+ * The canvas's spaces: endless canvases of notes, text, folders, pictures and grids.
+ * A folder opens a space of its own; a grid holds other elements in tidy rows.
+ * Pictures are never copied in: an image element only points at a picture in the Silo library.
+ */
+export type Head = 'none' | 'arrow' | 'triangle' | 'dot' | 'bar';
+export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow';
+export type Font = 'sans' | 'serif' | 'hand';
+
+export interface Task { id: string; text: string; done: boolean; /** yyyy-mm-dd */ due?: string; /** how far it's indented, 0 to 3 */ depth?: number }
+/** One end of an arrow: stuck to a thing (at a side, as a share along it), or loose at a point. */
+export interface End { el?: string; side?: 'n' | 'e' | 's' | 'w'; at?: number; x: number; y: number }
+
+export interface El {
+  id: string;
+  kind: Kind;
+  /** the space it lies in */
+  space: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  /** the grid it sits in, if any; then x and y don't count */
+  in?: string;
+  /** in a grid: its column and row, and how many cells wide and tall it is */
+  gc?: number;
+  gr?: number;
+  gw?: number;
+  gh?: number;
+  /** a note's words, a text's words, a folder's name */
+  text?: string;
+  /** a note's heading */
+  title?: string;
+  /** a note's paper, a folder's colour, a text's ink */
+  color?: string;
+  /** a text's size */
+  size?: number;
+  font?: Font;
+  /** an image: the picture in the library */
+  item?: string;
+  /** a folder: the space it opens */
+  open?: string;
+  /** a folder: drawn as a folder, or as a plain card in its colour */
+  look?: 'folder' | 'card';
+  /** a folder: a small picture over it, by name */
+  icon?: string;
+  /** a folder: a picture from the library in place of the folder */
+  cover?: string;
+  /** a swatch: a paint chip, all colour, a circle, or a wide strip */
+  chip?: 'chip' | 'fill' | 'circle' | 'wide';
+  /** a grid: the size of its square cells, and what's in it */
+  cell?: number;
+  order?: string[];
+  /** a to-do list's tasks */
+  tasks?: Task[];
+  /** a document's writing, as HTML; and whether it shows as an icon or a page */
+  html?: string;
+  page?: boolean;
+  /** an arrow: its ends, how far its middle is pulled to one side, and how it's drawn */
+  from?: End;
+  to?: End;
+  bend?: number;
+  dash?: boolean;
+  heads?: 'none' | 'end' | 'both';
+  headStart?: Head;
+  headEnd?: Head;
+  /** a picture: words under it; which part shows, and how close, when it's cropped; a coloured frame */
+  caption?: string;
+  crop?: { x: number; y: number; s: number };
+  frame?: string;
+  /** a grid: the space between its cells, how round their corners are, its heading's colour */
+  gap?: number;
+  radius?: number;
+  headColor?: string;
+  /** a text: how it's written */
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  align?: 'left' | 'center' | 'right';
+  /** words to find it by, like Silo's tags */
+  tags?: string[];
+  locked?: boolean;
+}
+
+export interface Cam { x: number; y: number; k: number }
+export interface Space { id: string; name: string; parent: string | null; cam?: Cam }
+
+export interface Doc {
+  v: 1;
+  spaces: Record<string, Space>;
+  els: Record<string, El>;
+}
+
+export const HOME = 'home';
+export const GAP = 10;
+export const HEAD = 52; // a grid's heading // between things that lie together, and between a grid's cells
+export const blank = (): Doc => ({ v: 1, spaces: { [HOME]: { id: HOME, name: 'Home', parent: null } }, els: {} });
+
+export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+export interface Rect { x: number; y: number; w: number; h: number }
+export const overlap = (a: Rect, b: Rect) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+export function union(rs: Rect[]): Rect | null {
+  if (!rs.length) return null;
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+}
+
+export const NOTE_COLORS = ['#ffffff', '#ffe36e', '#ffb59e', '#b5e3a1', '#a8d2ff', '#d6b8ff'];
+export const FOLDER_COLORS = ['#2b2a29', '#d9cfc1', '#b9b39f', '#a47e64', '#7d8c96', '#c9a227', '#e0533d', '#3f7d5a', '#3d5fa8', '#ffffff'];
+export const INK = ['#1d1d1f', '#6b6b6b', '#b3412e', '#2f6b4f', '#2c5aa0'];
+export const FONTS: Record<Font, string> = {
+  sans: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif',
+  serif: '"New York", "Iowan Old Style", Georgia, serif',
+  hand: '"Bradley Hand", "Segoe Print", "Comic Neue", cursive',
+};
+
+/** What a new element of each kind looks like. */
+export function fresh(kind: Kind, space: string, x: number, y: number, z: number): El {
+  const base = { id: uid(), kind, space, z, x, y };
+  switch (kind) {
+    case 'note': return { ...base, w: 220, h: 60, text: '', color: NOTE_COLORS[1] };
+    case 'todo': return { ...base, w: 300, h: 120, title: '', tasks: [{ id: uid(), text: '', done: false }] };
+    case 'doc': return { ...base, w: 150, h: 150, text: 'Untitled', html: '' };
+    case 'arrow': return { ...base, w: 0, h: 0, from: { x, y }, to: { x, y }, bend: 0, headStart: 'none', headEnd: 'arrow', color: INK[0] };
+    case 'text': return { ...base, w: 240, h: 40, text: '', size: 28, font: 'sans', color: INK[0] };
+    case 'folder': return { ...base, w: 150, h: 150, text: 'New folder', color: FOLDER_COLORS[1] };
+    case 'grid': return { ...base, w: 228, h: 120, cell: 112, order: [], title: 'Untitled' };
+    case 'image': return { ...base, w: 300, h: 300 };
+    case 'swatch': return { ...base, w: 150, h: 150, color: '#a47e64', chip: 'fill' };
+  }
+}
+
+
+/** Inside a grid: square cells, close together. */
+export const GG = 4;
+export const cellOf = (g: El) => g.cell ?? 112;
+export const gapOf = (g: El) => g.gap ?? GG;
+/** Where a thing sits in a grid, in cells: column, row, and how many of each it covers. */
+export interface Cells { c: number; r: number; w: number; h: number }
+
+/** The cells a thing covers when it first goes into a grid. */
+export function startCells(e: El, cell: number): { w: number; h: number } {
+  if (e.in && e.gw) return { w: e.gw, h: e.gh ?? 1 };
+  switch (e.kind) {
+    case 'swatch': case 'folder': case 'doc': return { w: 1, h: 1 };
+    case 'image': { const w = 2; return { w, h: Math.max(1, Math.min(6, Math.round((w * cell * (e.h / Math.max(1, e.w))) / cell))) }; }
+    default: return { w: 2, h: Math.max(1, Math.min(4, Math.round(e.h / cell))) };
+  }
+}
+
+/** Every thing in a grid and its cells. (Things from before cells were kept get a place once, reading order.) */
+export function cellsOf(g: El, els: Record<string, El>): Record<string, Cells> {
+  const out: Record<string, Cells> = {}, cell = cellOf(g), taken = new Set<string>();
+  const ids = (g.order ?? []).filter((id) => els[id]);
+  const mark = (q: Cells) => { for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) taken.add(`${c},${r}`); };
+  const free = (q: Cells) => { for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) if (taken.has(`${c},${r}`)) return false; return true; };
+  for (const id of ids) { const e = els[id]; if (e.gc != null && e.gr != null) { out[id] = { c: e.gc, r: e.gr, w: e.gw ?? 1, h: e.gh ?? 1 }; mark(out[id]); } }
+  for (const id of ids) {
+    if (out[id]) continue;
+    const { w, h } = startCells({ ...els[id], in: undefined }, cell);
+    const width = Math.max(3, w);
+    for (let n = 0; ; n++) { const q = { c: n % width, r: Math.floor(n / width), w, h }; if (q.c + w <= width && free(q)) { out[id] = q; mark(q); break; } }
+  }
+  return out;
+}
+
+/** Where everything in a grid goes, in its space's coordinates, and how big the grid is. */
+export function gridLayout(g: El, els: Record<string, El>) {
+  const cell = cellOf(g), gap = gapOf(g), cells = cellsOf(g, els), at: Record<string, Rect> = {};
+  const top = g.y + (g.title != null ? HEAD + gap : 0);
+  let cols = 0, rows = 0;
+  for (const [id, q] of Object.entries(cells)) {
+    at[id] = { x: g.x + q.c * (cell + gap), y: top + q.r * (cell + gap), w: q.w * cell + (q.w - 1) * gap, h: q.h * cell + (q.h - 1) * gap };
+    cols = Math.max(cols, q.c + q.w); rows = Math.max(rows, q.r + q.h);
+  }
+  const w = Math.max(2, cols) * (cell + gap) - gap;
+  const h = (top - g.y) + (rows ? rows * (cell + gap) - gap : cell);
+  // a row of things that all start and end on the same rows, with nothing else reaching in, shares the whole width
+  const ids = Object.keys(cells), bands = new Map<string, string[]>();
+  for (const id of ids) { const q = cells[id]; const key = `${q.r}:${q.h}`; bands.set(key, [...(bands.get(key) ?? []), id]); }
+  for (const [key, band] of bands) {
+    const [r, hh] = key.split(':').map(Number);
+    const inside = ids.some((o) => !band.includes(o) && cells[o].r < r + hh && r < cells[o].r + cells[o].h);
+    // only a row of two or more shares out the width; one thing on its own keeps its size, with a gap beside it
+    if (inside || band.length < 2) continue;
+    band.sort((a, b) => cells[a].c - cells[b].c);
+    const units = band.reduce((n, id) => n + cells[id].w, 0), room = w - (band.length - 1) * gap;
+    let x = g.x;
+    for (const id of band) { const bw = (room * cells[id].w) / units; at[id] = { ...at[id], x, w: bw }; x += bw + gap; }
+  }
+  return { at, w, h, cell, gap, top, cols, rows, cells };
+}
+
+/**
+ * Tidies a grid after something moved or changed size: whatever's in the way of `first` moves down out of it,
+ * and rows or columns with nothing left in them close up. Nothing else moves.
+ */
+export function settleGrid(els: Record<string, El>, grid: string, first: string[] = [], close: 'all' | 'rows' = 'all') {
+  const g = els[grid];
+  if (!g) return;
+  const cells = cellsOf(g, els), ids = Object.keys(cells);
+  const order = [...ids.filter((id) => first.includes(id)), ...ids.filter((id) => !first.includes(id)).sort((a, b) => cells[a].r - cells[b].r || cells[a].c - cells[b].c)];
+  const done: Cells[] = [];
+  const hit = (a: Cells, b: Cells) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
+  // what's moved or grown pushes whole rows down, not just the things it lands on: a row stays a row
+  for (const f of first) {
+    const q = cells[f];
+    if (!q) continue;
+    const struck = ids.filter((o) => !first.includes(o) && hit(q, cells[o]));
+    if (!struck.length) continue;
+    const from = Math.min(...struck.map((o) => cells[o].r)), by = q.r + q.h - from;
+    for (const o of ids) if (!first.includes(o) && cells[o].r >= from) cells[o] = { ...cells[o], r: cells[o].r + by };
+  }
+  for (const id of order) {
+    const q = { ...cells[id], c: Math.max(0, cells[id].c), r: Math.max(0, cells[id].r) };
+    while (done.some((d) => hit(q, d))) q.r++;
+    cells[id] = q; done.push(q);
+  }
+  // close up empty rows and columns
+  const squeeze = (key: 'r' | 'c', span: 'h' | 'w') => {
+    const used = new Set<number>();
+    for (const q of Object.values(cells)) for (let i = q[key]; i < q[key] + q[span]; i++) used.add(i);
+    const most = Math.max(0, ...[...used].map((i) => i + 1)), shift: number[] = [];
+    for (let i = 0, gone = 0; i < most; i++) { if (!used.has(i)) gone++; shift[i] = gone; }
+    for (const q of Object.values(cells)) q[key] -= shift[q[key]] ?? 0;
+  };
+  // empty rows always close up, so what's below follows; after a resize, gaps beside things stay
+  squeeze('r', 'h');
+  if (close === 'all') squeeze('c', 'w');
+  for (const id of ids) els[id] = { ...els[id], gc: cells[id].c, gr: cells[id].r, gw: cells[id].w, gh: cells[id].h };
+  els[grid] = { ...g, order: [...ids].sort((a, b) => cells[a].r - cells[b].r || cells[a].c - cells[b].c) };
+}
+
+/** Each element's rectangle as drawn: in a grid, where the grid puts it. */
+export function placed(els: Record<string, El>, space: string) {
+  const out: Record<string, Rect> = {};
+  for (const e of Object.values(els)) {
+    if (e.space !== space || e.in || e.kind === 'arrow') continue;
+    if (e.kind === 'grid') {
+      const l = gridLayout(e, els);
+      out[e.id] = { x: e.x, y: e.y, w: l.w, h: l.h };
+      Object.assign(out, l.at);
+    } else out[e.id] = { x: e.x, y: e.y, w: e.w, h: e.h };
+  }
+  return out;
+}
+
+/** Everything inside a folder's space, and inside the folders in it, all the way down. */
+export function within(doc: Doc, space: string): { spaces: string[]; els: string[] } {
+  const spaces = [space], els: string[] = [];
+  for (let i = 0; i < spaces.length; i++) {
+    for (const e of Object.values(doc.els)) {
+      if (e.space !== spaces[i]) continue;
+      els.push(e.id);
+      if (e.kind === 'folder' && e.open) spaces.push(e.open);
+    }
+  }
+  return { spaces, els };
+}
+
+export const countIn = (doc: Doc, space: string) => Object.values(doc.els).filter((e) => e.space === space && e.kind !== 'grid' && e.kind !== 'arrow').length;
+
+/** Words in a document's writing. */
+export const wordsIn = (html?: string) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').split(/\s+/).filter(Boolean).length;
+
+/** A colour written as #rrggbb, or nothing if it isn't one. */
+export function asHex(text: string): string | null {
+  const m = text.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+  return `#${h.toLowerCase()}`;
+}
+
+/** An arrow's two ends, as they're drawn: arrows from before kept a single setting for both. */
+export const headsOf = (a: El): [Head, Head] => [a.headStart ?? (a.heads === 'both' ? 'arrow' : 'none'), a.headEnd ?? (a.heads === 'none' ? 'none' : 'arrow')];

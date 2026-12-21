@@ -272,9 +272,10 @@ export function Sidebar({ hints }: { hints: boolean }) {
     });
 
   return (
-    <aside data-hud="sidebar" aria-hidden={!open} data-auto={s.auto || undefined} data-peek={peek || undefined} className="sidebar absolute inset-y-0 left-0 z-30 flex flex-col transition-transform duration-300 ease-out" style={{ width: SIDEBAR, transform: open ? 'none' : `translateX(-${SIDEBAR + 2}px)` }}>
-      <div data-tauri-drag-region className="relative h-[60px] shrink-0">
-        <button title="Add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openAddMenu({ x: r.left - 4, y: r.bottom + 4 }); }} className="absolute right-[18px] top-[21px] grid size-[18px] place-items-center text-fg/80 hover:text-fg">
+    <aside data-hud="sidebar" aria-hidden={!open} data-auto={s.auto || undefined} data-peek={peek || undefined} className="sidebar absolute bottom-3 left-3 top-[60px] z-30 flex flex-col overflow-hidden transition-transform duration-300 ease-out" style={{ width: SIDEBAR - 12, transform: open ? 'none' : `translateX(-${SIDEBAR + 8}px)` }}>
+      <div className="relative h-11 shrink-0">
+        <span className="absolute left-[18px] top-[14px] text-[11px] font-semibold uppercase tracking-wide text-(--s-muted)">Library</span>
+        <button title="Add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openAddMenu({ x: r.left - 4, y: r.bottom + 4 }); }} className="absolute right-[12px] top-[10px] grid size-6 place-items-center rounded-md text-(--s-soft) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)">
           <Plus size={17} />
         </button>
       </div>

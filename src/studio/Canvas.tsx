@@ -1,0 +1,585 @@
+/** The endless canvas of one space: moving around it, choosing, dragging, resizing and dropping things on it. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { backend } from '../backend';
+import { useStore } from '../store';
+import type { Item } from '../types';
+import { Card, placeIn, skin } from './cards';
+import { useFits } from './Search';
+import { arrowBox, curveOf, endAt, endShape, thingAt } from './arrows';
+import { cellOf, fresh, gapOf, gridLayout, headsOf, INK, overlap, placed, settleGrid, startCells, union, uid, type Doc, type El, type Rect } from './model';
+import { settle, snapMove, type Guide } from './snap';
+import { SelectionBar } from './Bars';
+import { add, onAdd, commit, enter, intoGrid, live, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const ZOOM = { min: 0.1, max: 4 };
+/** The pointer while a tool is ready to put something down: an arrow with a plus. */
+const PLACE = `url("data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M4 3l12 9.5-5.6.9 3.2 6.4-2.3 1.1-3.1-6.4L4 18.5z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><circle cx="20.5" cy="20.5" r="6" fill="#3b82f6" stroke="#fff" stroke-width="1.4"/><path d="M20.5 17.6v5.8M17.6 20.5h5.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>')}") 4 3, copy`;
+
+/** Zooms so this point on screen stays where it is. */
+export function zoomAt(k: number, sx: number, sy: number) {
+  const c = useStudio.getState().cam, nk = clamp(k, ZOOM.min, ZOOM.max);
+  setCam({ k: nk, x: sx - ((sx - c.x) / c.k) * nk, y: sy - ((sy - c.y) / c.k) * nk });
+}
+/** Shows everything in the space, or what's chosen. */
+export function fit(stage: DOMRect | null, only?: string[]) {
+  const s = useStudio.getState(), rs = placed(s.doc.els, s.space);
+  const box = union(Object.entries(rs).filter(([id]) => !only?.length || only.includes(id)).map(([, r]) => r));
+  if (!stage) return;
+  if (!box) return setCam({ x: 120, y: 110, k: 1 });
+  const k = clamp(Math.min((stage.width - 160) / box.w, (stage.height - 160) / box.h, 1), ZOOM.min, ZOOM.max);
+  setCam({ k, x: stage.width / 2 - (box.x + box.w / 2) * k, y: stage.height / 2 - (box.y + box.h / 2) * k });
+}
+
+/**
+ * Where a thing goes when it's let go over a grid. Near the top or bottom of a row: a new row there, shown by a line
+ * across. Inside a row: between the things already on it, at the nearest edge, shown by a line down; the rest of
+ * that row moves along to make room.
+ */
+function slotIn(g: El, doc: Doc, p: { x: number; y: number }, size: { w: number; h: number }, moving: string[] = []): Slot & { mark: Rect } {
+  const l = gridLayout(g, doc.els), step = l.cell + l.gap;
+  const cells = Object.entries(l.cells).filter(([id]) => !moving.includes(id));
+  const rows = Math.max(0, ...cells.map(([, q]) => q.r + q.h));
+  const fy = (p.y - l.top) / step, ri = Math.floor(fy), within = fy - ri;
+  const line = (rb: number): Slot & { mark: Rect } => ({ c: 0, r: rb, mode: 'row', mark: { x: g.x, y: l.top + rb * step - l.gap / 2 - 1, w: l.w, h: 2 } });
+  if (!cells.length || ri < 0) return line(0);
+  if (ri >= rows) return line(rows);
+  const onRow = cells.filter(([, q]) => q.r <= ri && ri < q.r + q.h);
+  if (!onRow.length || within < 0.22 || within > 0.78) return line(within > 0.5 ? ri + 1 : ri);
+  // the edges of what's on this row, where they're drawn
+  const edges: { c: number; x: number }[] = [];
+  for (const [id, q] of onRow) { const r = l.at[id]; edges.push({ c: q.c, x: r.x }, { c: q.c + q.w, x: r.x + r.w }); }
+  const best = edges.reduce((a, b) => (Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a));
+  const atEnd = !edges.some((e) => e.x > best.x + 1);
+  const x = best.x + (atEnd ? l.gap / 2 : best.c === 0 ? -l.gap / 2 : edges.some((e) => Math.abs(e.x - best.x) < 1 && e.c !== best.c) ? 0 : -l.gap / 2);
+  return { c: best.c, r: ri, mode: 'col', mark: { x, y: l.top + ri * step, w: 2, h: size.h * l.cell + (size.h - 1) * l.gap } };
+}
+/** A grid's area for dropping into: itself and one cell around its right and bottom. */
+const dropArea = (g: El, doc: Doc): Rect => { const l = gridLayout(g, doc.els); return { x: g.x - l.cell / 2, y: g.y, w: l.w + l.cell * 1.5, h: l.h + l.cell }; };
+
+/** A picture from the library, put down at this point; into a grid if it's over one. */
+export function placeImage(item: Item, at: { x: number; y: number }, doc = useStudio.getState().doc) {
+  const s = useStudio.getState();
+  const w = Math.min(320, Math.max(120, item.w || 320)), h = Math.round(w * ((item.h || 1) / (item.w || 1)));
+  const e: El = { id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id };
+  let next: Doc = { ...doc, els: { ...doc.els, [e.id]: e } };
+  const grid = Object.values(next.els).find((g) => g.kind === 'grid' && g.space === s.space && inRect(at, dropArea(g, next)));
+  if (grid) { const size = startCells(e, cellOf(grid)); next = intoGrid(next, [e.id], grid.id, slotIn(grid, next, at, size)); }
+  else next = beside(next, e.id);
+  return { next, id: e.id };
+}
+/** With the magnet on, something new that lands on something else slides off to lie beside it. */
+export function beside(doc: Doc, id: string): Doc {
+  const s = useStudio.getState(), e = doc.els[id];
+  if (!s.magnet || !e) return doc;
+  const rs = placed(doc.els, e.space), mine = new Set([id, ...(e.order ?? [])]);
+  const st = settle(rs[id], Object.entries(rs).filter(([x]) => !mine.has(x)).map(([, r]) => r));
+  return st.dx || st.dy ? { ...doc, els: { ...doc.els, [id]: { ...e, x: e.x + st.dx, y: e.y + st.dy } } } : doc;
+}
+onAdd(beside);
+const inRect = (p: { x: number; y: number }, r: Rect) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+type Drag =
+  | { kind: 'move'; ids: string[]; dx: number; dy: number; guides: Guide[]; grid: string | null; mark: Rect | null; slot: Slot | null }
+  | { kind: 'size'; id: string; w: number; h: number; x: number; y: number }
+  | { kind: 'marquee'; r: Rect }
+  | { kind: 'cells'; id: string; mark: Rect };
+
+export function Canvas() {
+  const stage = useRef<HTMLDivElement>(null);
+  const { doc, space, cam, selection, editing, tool, magnet } = useStudio();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [panning, setPanning] = useState(false);
+  const spaceKey = useRef(false);
+  const rects = useMemo(() => placed(doc.els, space), [doc.els, space]);
+  const fitting = useFits(space); // while searching: what fits stays, the rest fades
+  const here = useMemo(() => Object.values(doc.els).filter((e) => e.space === space).sort((a, b) => (a.in ? 1 : 0) - (b.in ? 1 : 0) || a.z - b.z), [doc.els, space]);
+
+  const toWorld = (cx: number, cy: number) => {
+    const b = stage.current!.getBoundingClientRect(), c = useStudio.getState().cam;
+    return { x: (cx - b.left - c.x) / c.k, y: (cy - b.top - c.y) / c.k };
+  };
+
+  // moving around: two fingers or the wheel pan, pinching or ⌘ zooms
+  useEffect(() => {
+    const el = stage.current!;
+    const wheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest('textarea, input, [data-scroll]')) return;
+      e.preventDefault();
+      const cr = useStudio.getState().cropping;
+      if (cr && (e.target as HTMLElement).closest(`[data-el="${cr}"]`)) {
+        const st = useStudio.getState(), it = st.doc.els[cr], c0 = it?.crop ?? { x: 0.5, y: 0.5, s: 1 };
+        if (it) quiet(cr, { crop: { ...c0, s: clamp(c0.s * Math.exp(-e.deltaY * 0.004), 1, 6) } });
+        return;
+      }
+      const b = el.getBoundingClientRect(), c = useStudio.getState().cam;
+      if (e.ctrlKey || e.metaKey) zoomAt(c.k * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - b.left, e.clientY - b.top);
+      else setCam({ ...c, x: c.x - e.deltaX, y: c.y - e.deltaY });
+    };
+    const down = (e: KeyboardEvent) => { if (e.key === ' ' && !(e.target as HTMLElement).closest('textarea, input')) spaceKey.current = true; };
+    const up = (e: KeyboardEvent) => { if (e.key === ' ') spaceKey.current = false; };
+    el.addEventListener('wheel', wheel, { passive: false });
+    addEventListener('keydown', down); addEventListener('keyup', up);
+    return () => { el.removeEventListener('wheel', wheel); removeEventListener('keydown', down); removeEventListener('keyup', up); };
+  }, []);
+
+  const pan = (e: React.PointerEvent) => {
+    const c0 = useStudio.getState().cam, sx = e.clientX, sy = e.clientY;
+    setPanning(true);
+    const move = (m: PointerEvent) => setCam({ ...c0, x: c0.x + m.clientX - sx, y: c0.y + m.clientY - sy });
+    const upp = () => { setPanning(false); removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** Cropping: dragging moves the picture inside its frame. */
+  const cropDrag = (e: React.PointerEvent, id: string) => {
+    e.stopPropagation();
+    const d0 = useStudio.getState().doc, el = d0.els[id], r = rects[id], item = useStore.getState().items[el.item ?? ''];
+    if (!item || !r) return;
+    const p0 = toWorld(e.clientX, e.clientY), c0 = el.crop ?? { x: 0.5, y: 0.5, s: 1 }, at = placeIn(r.w, r.h, (item.h || 1) / (item.w || 1), c0);
+    let first = true;
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY);
+      const x = at.w - r.w > 1 ? clamp(c0.x - (q.x - p0.x) / (at.w - r.w), 0, 1) : 0.5, y = at.h - r.h > 1 ? clamp(c0.y - (q.y - p0.y) / (at.h - r.h), 0, 1) : 0.5;
+      live({ ...d0, els: { ...d0.els, [id]: { ...el, crop: { ...c0, x, y } } } }, first);
+      first = false;
+    };
+    const upp = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** The arrow tool: press on something (or anywhere) and drag to something else; the ends stick to what they're let go on. */
+  const drawArrow = (e: React.PointerEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    const s = useStudio.getState(), d0 = s.doc, rs = placed(d0.els, s.space), p = toWorld(e.clientX, e.clientY);
+    const a: El = { ...fresh('arrow', s.space, 0, 0, topZ(d0, s.space)), from: endAt(p, rs), to: { x: p.x, y: p.y } };
+    let first = true;
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY), over = thingAt(q, rs, a.from?.el ? [a.from.el] : []);
+      live({ ...d0, els: { ...d0.els, [a.id]: { ...a, to: over ? { el: over, x: q.x, y: q.y } : { x: q.x, y: q.y } } } }, first);
+      first = false;
+    };
+    const upp = (u: PointerEvent) => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', upp);
+      const q = toWorld(u.clientX, u.clientY);
+      if (Math.hypot(q.x - p.x, q.y - p.y) * useStudio.getState().cam.k < 8) { if (!first) undo(); return; }
+      if (!first) undo();
+      commit({ ...d0, els: { ...d0.els, [a.id]: { ...a, to: endAt(q, rs, a.from?.el ? [a.from.el] : []) } } }, { selection: [a.id], tool: 'select' });
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** On an arrow: choose it; dragging moves its loose ends. Its handles move one end, or bend it. */
+  const onArrow = (e: React.PointerEvent, id: string, part: 'body' | 'from' | 'to' | 'bend') => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const s = useStudio.getState();
+    if (s.tool === 'arrow') return drawArrow(e);
+    if (part === 'body' && e.shiftKey) return select(s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id]);
+    if (!s.selection.includes(id) || part === 'body') select([id]);
+    const d0 = s.doc, a = d0.els[id], rs = placed(d0.els, s.space), p0 = toWorld(e.clientX, e.clientY), c0 = curveOf(a, rs);
+    if (a.locked) return;
+    let first = true, moved = false;
+    const at = (m: PointerEvent): El => {
+      const q = toWorld(m.clientX, m.clientY), dx = q.x - p0.x, dy = q.y - p0.y;
+      if (part === 'from' || part === 'to') { const over = thingAt(q, rs, [part === 'from' ? a.to?.el : a.from?.el].filter(Boolean) as string[]); return { ...a, [part]: over ? { el: over, x: q.x, y: q.y } : { x: Math.round(q.x), y: Math.round(q.y) } }; }
+      if (part === 'bend') {
+        const mx = (c0.s.x + c0.e.x) / 2, my = (c0.s.y + c0.e.y) / 2;
+        return { ...a, bend: Math.round((q.x - mx) * c0.nx + (q.y - my) * c0.ny) };
+      }
+      const shift = (end?: El['from']) => (end && !end.el ? { x: Math.round(end.x + dx), y: Math.round(end.y + dy) } : end);
+      return { ...a, from: shift(a.from), to: shift(a.to) };
+    };
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY);
+      if (!moved && Math.hypot(q.x - p0.x, q.y - p0.y) * useStudio.getState().cam.k < 3) return;
+      moved = true;
+      live({ ...d0, els: { ...d0.els, [id]: at(m) } }, first);
+      first = false;
+    };
+    const upp = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** On the empty canvas: put down the tool's thing, or draw a box to choose with. */
+  const onStage = (e: React.PointerEvent) => {
+    if (e.button === 1 || spaceKey.current) return pan(e);
+    if (e.button !== 0) return;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const s = useStudio.getState(), p = toWorld(e.clientX, e.clientY);
+    if (s.cropping) useStudio.setState({ cropping: null });
+    if (s.tool === 'arrow') return drawArrow(e);
+    if (s.tool !== 'select' && s.tool !== 'image') {
+      e.preventDefault(); // or the click takes the typing away from the new thing
+      const off = s.tool === 'text' ? { x: 0, y: -20 } : { x: 0, y: 0 };
+      add(s.tool, Math.round(p.x + off.x), Math.round(p.y + off.y));
+      return;
+    }
+    const keep = e.shiftKey ? s.selection : [];
+    select(keep);
+    let moved = false;
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY);
+      if (!moved && Math.hypot(q.x - p.x, q.y - p.y) * useStudio.getState().cam.k < 3) return;
+      moved = true;
+      const r = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) };
+      setDrag({ kind: 'marquee', r });
+      const all = useStudio.getState().doc.els, rs = placed(all, useStudio.getState().space);
+      select([...new Set([...keep, ...Object.keys(rs).filter((id) => !all[id]?.in && overlap(r, rs[id]))])]);
+    };
+    const upp = () => { setDrag(null); removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** On an element: choose it, and move what's chosen. */
+  const onEl = (e: React.PointerEvent, id: string) => {
+    if (e.button === 1 || spaceKey.current) { e.stopPropagation(); return pan(e); }
+    if (e.button !== 0) return;
+    const s = useStudio.getState();
+    if (s.editing === id) return;
+    if (s.cropping === id) return cropDrag(e, id);
+    if (s.cropping) useStudio.setState({ cropping: null });
+    if (s.tool === 'arrow') return drawArrow(e);
+    if (s.tool !== 'select' && s.tool !== 'image') return; // the canvas puts the tool's thing down
+    e.stopPropagation();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const was = s.selection;
+    let chosen = was;
+    if (e.shiftKey) chosen = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+    else if (!was.includes(id)) chosen = [id];
+    select(chosen);
+    if (e.shiftKey && !chosen.includes(id)) return;
+    const doc0 = useStudio.getState().doc, rs0 = placed(doc0.els, s.space);
+    // a grid brings what's in it along by itself
+    const ids = chosen.filter((x) => doc0.els[x] && !doc0.els[x].locked && !(doc0.els[x].in && chosen.includes(doc0.els[x].in!)));
+    if (!ids.length) return;
+    const p0 = toWorld(e.clientX, e.clientY), p0x = () => p0.x;
+    const carried = new Set(ids.flatMap((x) => [x, ...(doc0.els[x].kind === 'grid' ? doc0.els[x].order ?? [] : [])]));
+    const others = Object.entries(rs0).filter(([x]) => !carried.has(x)).map(([, r]) => r);
+    const box0 = union(ids.map((x) => rs0[x]).filter(Boolean)) ?? { x: p0x(), y: 0, w: 0, h: 0 };
+    const hasGrid = ids.some((x) => doc0.els[x].kind === 'grid');
+    let state: Drag | null = null;
+    const move = (m: PointerEvent) => {
+      const k = useStudio.getState().cam.k, q = toWorld(m.clientX, m.clientY);
+      let dx = q.x - p0.x, dy = q.y - p0.y;
+      if (!state && Math.hypot(dx, dy) * k < 3) return;
+      let guides: Guide[] = [];
+      const free = useStudio.getState().magnet && !m.altKey;
+      // over a grid: it'll go in there, in the cell its corner is nearest
+      const grid = hasGrid ? null : Object.values(doc0.els).find((g) => g.kind === 'grid' && g.space === s.space && !carried.has(g.id) && inRect(q, dropArea(g, doc0)));
+      let mark: Rect | null = null, slot: Slot | null = null;
+      if (grid) {
+        const lead = doc0.els[ids[0]], size = startCells(lead.in === grid.id ? lead : { ...lead, in: undefined }, cellOf(grid));
+        const sl = slotIn(grid, doc0, q, size, ids); mark = sl.mark; slot = sl;
+      }
+      else if (free) {
+        const sn = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, 10 / k);
+        dx += sn.dx; dy += sn.dy; guides = sn.guides;
+      }
+      state = { kind: 'move', ids, dx, dy, guides, grid: grid?.id ?? null, mark, slot };
+      setDrag(state);
+    };
+    const upp = (u: PointerEvent) => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', upp);
+      setDrag(null);
+      if (!state || state.kind !== 'move') {
+        // a click on one of several chosen: just that one
+        if (!u.shiftKey && was.includes(id) && was.length > 1) select([id]);
+        return;
+      }
+      const { dx, dy, grid, slot } = state;
+      let next = doc0;
+      if (grid && slot) {
+        // into the grid, keeping the order they were in
+        const order = [...ids].sort((a, b) => (rs0[a].y - rs0[b].y) || (rs0[a].x - rs0[b].x));
+        next = intoGrid(doc0, order, grid, slot);
+      } else {
+        const els = { ...doc0.els };
+        let z = topZ(doc0, s.space);
+        // out of their grids: each keeps its size and goes where it was let go
+        const leaving = ids.filter((x) => els[x].in);
+        outOfGrids(els, leaving);
+        for (const x of ids) {
+          const el = els[x], r = rs0[x];
+          if (el.kind === 'arrow') { const sh = (end?: El['from']) => (end && !end.el ? { x: Math.round(end.x + dx), y: Math.round(end.y + dy) } : end); els[x] = { ...el, from: sh(el.from), to: sh(el.to) }; }
+          else if (leaving.includes(x)) els[x] = { ...el, x: Math.round(r.x + dx), y: Math.round(r.y + dy), w: Math.round(r.w), h: Math.round(r.h), z: z++ };
+          else els[x] = { ...el, x: Math.round(el.x + dx), y: Math.round(el.y + dy) };
+        }
+        next = { ...doc0, els };
+        if (useStudio.getState().magnet && !u.altKey) {
+          // let go on top of something: it slides off to lie beside it
+          const rs = placed(next.els, s.space), box = union(ids.map((x) => rs[x]).filter(Boolean))!;
+          const st = settle(box, others);
+          if (st.dx || st.dy) for (const x of ids) next.els[x] = { ...next.els[x], x: next.els[x].x + st.dx, y: next.els[x].y + st.dy };
+        }
+      }
+      commit(next);
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /**
+   * Resizing from any edge or corner: the side that's held moves, the other stays put.
+   * A picture keeps its shape (⇧ for any shape, cropping to fit), a folder stays square, words find their own height.
+   */
+  const onSize = (e: React.PointerEvent, id: string, dir: string) => {
+    e.stopPropagation();
+    const d0 = useStudio.getState().doc, el = d0.els[id], r = rects[id], p0 = toWorld(e.clientX, e.clientY);
+    if (!el || !r) return;
+    select([id]);
+    const L = dir.includes('w'), R = dir.includes('e'), T = dir.includes('n'), B = dir.includes('s');
+    let first = true, cells: { gw: number; gh: number } | null = null;
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY), dx = q.x - p0.x, dy = q.y - p0.y;
+      const minW = el.kind === 'text' ? 40 : 60, minH = 40;
+      let w = Math.max(minW, r.w + (R ? dx : L ? -dx : 0)), h = Math.max(minH, r.h + (B ? dy : T ? -dy : 0));
+      const ratio = el.in ? 0 : el.kind === 'image' && !m.shiftKey ? el.h / el.w : el.kind === 'folder' && el.look !== 'card' ? 1 : 0; // in a grid, cells: pictures crop to fit
+      if (ratio) { if (L || R) h = w * ratio; else w = h / ratio; }
+      if (el.kind === 'grid' || el.kind === 'text') h = r.h;
+      const x = L ? r.x + r.w - w : r.x, y = T ? r.y + r.h - h : r.y;
+      setDrag({ kind: 'size', id, w, h, x, y });
+      const els = { ...d0.els };
+      if (el.kind === 'grid') {
+        // a grid's sides make its cells bigger or smaller
+        const l = gridLayout(el, d0.els), cols = Math.max(2, l.cols);
+        const cell = clamp((w + gapOf(el)) / cols - gapOf(el), 48, 480);
+        els[id] = { ...el, x: Math.round(L ? r.x + r.w - (cols * (cell + gapOf(el)) - gapOf(el)) : r.x), cell: Math.round(cell), w: Math.round(cols * (cell + gapOf(el)) - gapOf(el)) };
+      } else if (el.in && els[el.in]) {
+        // in a grid: only a dashed outline of the cells it will cover; nothing moves until it's let go
+        const g = els[el.in], l = gridLayout(g, d0.els), step = l.cell + l.gap, q = l.cells[id];
+        const gw = Math.max(1, Math.round((w + l.gap) / step)), gh = Math.max(1, Math.round((h + l.gap) / step));
+        cells = { gw, gh };
+        setDrag({ kind: 'cells', id, mark: { x: g.x + q.c * step, y: l.top + q.r * step, w: gw * l.cell + (gw - 1) * l.gap, h: gh * l.cell + (gh - 1) * l.gap } });
+        return;
+      } else els[id] = { ...el, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+      live({ ...d0, els }, first);
+      first = false;
+    };
+    const upp = () => {
+      setDrag(null); removeEventListener('pointermove', move); removeEventListener('pointerup', upp);
+      // let go in a grid: now it takes its new size, and whatever's in its way moves down; gaps it leaves stay
+      if (cells && el.in && (cells.gw !== el.gw || cells.gh !== el.gh)) {
+        const els = { ...d0.els, [id]: { ...el, ...cells } };
+        settleGrid(els, el.in, [id], 'rows');
+        commit({ ...d0, els });
+      }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** Several things chosen: dragging a corner of the box round them scales them all together, from the opposite corner. */
+  const onGroupSize = (e: React.PointerEvent, dir: string) => {
+    e.stopPropagation();
+    const d0 = useStudio.getState().doc, ids = useStudio.getState().selection.filter((x) => d0.els[x] && !d0.els[x].in && !d0.els[x].locked);
+    const rs = placed(d0.els, useStudio.getState().space), box = union(ids.map((x) => rs[x]).filter(Boolean));
+    if (!box || ids.length < 2) return;
+    const L = dir.includes('w'), T = dir.includes('n');
+    const ax = L ? box.x + box.w : box.x, ay = T ? box.y + box.h : box.y, p0 = toWorld(e.clientX, e.clientY);
+    let first = true;
+    const move = (m: PointerEvent) => {
+      const q = toWorld(m.clientX, m.clientY);
+      const sx = (box.w + (L ? p0.x - q.x : q.x - p0.x)) / box.w, sy = (box.h + (T ? p0.y - q.y : q.y - p0.y)) / box.h;
+      const s = Math.max(0.1, Math.max(sx, sy));
+      const els = { ...d0.els };
+      for (const id of ids) {
+        const el = d0.els[id], at = (v: number, a: number) => Math.round(a + (v - a) * s);
+        const next: El = { ...el, x: at(el.x, ax), y: at(el.y, ay), w: Math.round(el.w * s), h: Math.round(el.h * s) };
+        if (el.kind === 'text') next.size = Math.max(6, Math.round((el.size ?? 28) * s * 10) / 10);
+        if (el.kind === 'grid') next.cell = Math.max(24, Math.round(cellOf(el) * s));
+        els[id] = next;
+      }
+      live({ ...d0, els }, first);
+      first = false;
+    };
+    const upp = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
+    addEventListener('pointermove', move); addEventListener('pointerup', upp);
+  };
+
+  /** The invisible edges and corners each thing can be resized by, with the pointer showing which way. */
+  const edges = (el: El) => {
+    if (el.locked || tool !== 'select' || editing === el.id || drag) return null;
+    const sideways = el.kind === 'text' || el.kind === 'grid';
+    const t = 7 / cam.k, c = 12 / cam.k;
+    if (el.in) {
+      // in a grid: a corner to pull by, which makes it bigger or smaller by whole cells
+      const k = cam.k;
+      return (
+        <div data-edge="se" title="Drag to change how many cells it covers"
+          className={`pointer-events-auto absolute z-10 ${selection.includes(el.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}
+          style={{ right: -3 / k, bottom: -3 / k, width: 16 / k, height: 16 / k, cursor: 'nwse-resize' }}
+          onPointerDown={(ev) => { if (ev.button === 0) onSize(ev, el.id, 'se'); }}>
+          <div className="absolute rounded-br-[3px] border-white" style={{ right: 3 / k, bottom: 3 / k, width: 10 / k, height: 10 / k, borderRightWidth: 2.5 / k, borderBottomWidth: 2.5 / k, filter: 'drop-shadow(0 0 1.5px rgb(0 0 0 / 0.6))' }} />
+        </div>
+      );
+    }
+    const zones: [string, React.CSSProperties, string][] = [
+      ['e', { right: -t / 2, top: c, bottom: c, width: t }, 'ew-resize'],
+      ['w', { left: -t / 2, top: c, bottom: c, width: t }, 'ew-resize'],
+      ...(sideways ? [] : [
+        ['s', { bottom: -t / 2, left: c, right: c, height: t }, 'ns-resize'],
+        ['n', { top: -t / 2, left: c, right: c, height: t }, 'ns-resize'],
+        ['se', { right: -t / 2, bottom: -t / 2, width: c, height: c }, 'nwse-resize'],
+        ['nw', { left: -t / 2, top: -t / 2, width: c, height: c }, 'nwse-resize'],
+        ['ne', { right: -t / 2, top: -t / 2, width: c, height: c }, 'nesw-resize'],
+        ['sw', { left: -t / 2, bottom: -t / 2, width: c, height: c }, 'nesw-resize'],
+      ] as [string, React.CSSProperties, string][]),
+    ];
+    return zones.map(([d, style, cursor]) => (
+      <div key={d} data-edge={d} className="pointer-events-auto absolute z-10" style={{ ...style, cursor }} onPointerDown={(ev) => { if (ev.button === 0) onSize(ev, el.id, d); }} />
+    ));
+  };
+
+  // pictures dragged in from the library drawer, or files from the computer
+  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const at = toWorld(e.clientX, e.clientY);
+    const id = e.dataTransfer.getData('application/x-silo-item');
+    const items = useStore.getState().items;
+    if (id && items[id]) {
+      const { next, id: made } = placeImage(items[id], at);
+      return commit(next, { selection: [made] });
+    }
+    const files = [...e.dataTransfer.files];
+    const uri = e.dataTransfer.getData('text/uri-list').split('\n').map((x) => x.trim()).filter((x) => /^https?:/.test(x));
+    useStore.setState({ toast: 'Adding to your library…' });
+    let got: Item[] = [];
+    try {
+      for (const f of files) got.push(...(await backend.importFile(f.name, f)));
+      if (!files.length && uri.length) got = await backend.importWeb(uri, '');
+    } catch { /* told below */ }
+    if (!got.length) return useStore.setState({ toast: "There's no picture in that." });
+    useStore.setState((s) => ({ toast: null, items: { ...s.items, ...Object.fromEntries(got.map((i) => [i.id, i])) } }));
+    let doc = useStudio.getState().doc;
+    const made: string[] = [];
+    got.forEach((item, i) => { const r = placeImage(item, { x: at.x + i * 30, y: at.y + i * 30 }, doc); doc = r.next; made.push(r.id); });
+    commit(doc, { selection: made });
+  };
+
+  // what's drawn where, while something's being moved or resized
+  const moving = drag?.kind === 'move' ? new Set(drag.ids) : null;
+  const shown = (el: El): Rect | null => {
+    const r = rects[el.id];
+    if (!r) return null;
+    if (drag?.kind === 'size' && drag.id === el.id && !el.in && el.kind !== 'grid') return { x: drag.x, y: drag.y, w: drag.w, h: drag.h };
+    if (moving && drag?.kind === 'move') {
+      const by = moving.has(el.id) || (el.in && moving.has(el.in));
+      if (by) return { ...r, x: r.x + drag.dx, y: r.y + drag.dy };
+    }
+    return r;
+  };
+  const chosenBox = union(selection.map((id) => (doc.els[id]?.kind === 'arrow' ? arrowBox(doc.els[id], rects) : doc.els[id] ? shown(doc.els[id]) : null)).filter(Boolean) as Rect[]);
+
+  return (
+    <div
+      ref={stage}
+      data-studio-stage
+      className="absolute inset-0 overflow-hidden"
+      style={{ cursor: panning ? 'grabbing' : tool !== 'select' && tool !== 'image' ? PLACE : 'default', background: 'var(--s-paper)' }}
+      onPointerDown={onStage}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})` }}>
+        {here.map((el) => {
+          if (el.kind === 'arrow') return null;
+          const r = shown(el);
+          if (!r) return null;
+          const lifted = moving?.has(el.id) || (el.in && moving?.has(el.in));
+          const isChosen = selection.includes(el.id);
+          return (
+            <div
+              key={el.id}
+              data-el={el.id}
+              data-kind={el.kind}
+              className={`group absolute ${el.kind !== 'grid' && !isChosen ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-select)/50' : ''}`}
+              style={{
+                left: r.x, top: r.y, width: r.w, height: el.kind === 'text' ? undefined : r.h, minHeight: el.kind === 'text' ? r.h : undefined,
+                zIndex: lifted ? 100000 + el.z : el.in ? (doc.els[el.in]?.z ?? 0) * 1 + 0.5 : el.z,
+                transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease',
+                opacity: lifted && drag?.kind === 'move' && drag.grid ? 0.6 : fitting && !fitting.has(el.id) ? 0.12 : 1,
+                ...skin(el),
+                ...(el.in ? { ['--r' as string]: `${doc.els[el.in]?.radius ?? 3}px`, borderRadius: `${doc.els[el.in]?.radius ?? 3}px` } : {}),
+                // a grid is taken by its heading; what's in it, each on its own
+                ...(el.kind === 'grid' ? { pointerEvents: 'none' as const } : {}),
+              }}
+              onPointerDown={(e) => onEl(e, el.id)}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if (el.kind === 'folder' && el.open) return enter(el.open);
+                if (el.kind === 'image' && el.item && useStore.getState().items[el.item]) return useStudio.setState({ viewing: el.item });
+                if (el.kind === 'doc') return useStudio.setState({ writing: el.id, selection: [el.id] });
+                if (['note', 'text', 'grid', 'todo'].includes(el.kind)) useStudio.setState({ editing: el.id, selection: [el.id] });
+              }}
+            >
+              <Card e={el} r={r} editing={editing === el.id} />
+              {edges(el)}
+              {isChosen ? <div className="pointer-events-none absolute rounded-[5px]" style={{ inset: -3 / cam.k, boxShadow: `0 0 0 ${1.5 / cam.k}px var(--s-select)` }} /> : null}
+              {el.locked && isChosen ? <div className="pointer-events-none absolute right-1 top-1 rounded bg-(--s-shade)/55 px-1 text-[10px] text-white">locked</div> : null}
+            </div>
+          );
+        })}
+        {drag?.kind === 'move' ? drag.guides.map((g, i) => (
+          <div key={i} className="pointer-events-none absolute z-[300000] bg-(--s-guide)" style={{ left: g.x1, top: g.y1, width: Math.max(g.x2 - g.x1, 1 / cam.k), height: Math.max(g.y2 - g.y1, 1 / cam.k) }} />
+        )) : null}
+        {/* arrows, over everything; only their lines take clicks */}
+        <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" style={{ zIndex: 150000, opacity: fitting ? 0.15 : 1 }} width="1" height="1">
+          {here.filter((a) => a.kind === 'arrow').map((a) => {
+            const c = curveOf(a, rects), chosen = selection.includes(a.id), w = 2 / Math.max(0.5, Math.min(cam.k, 1.5)), col = !a.color || a.color === INK[0] ? 'var(--s-ink)' : a.color;
+            return (
+              <g key={a.id}>
+                <path d={c.d} fill="none" stroke="transparent" strokeWidth={16 / cam.k} style={{ pointerEvents: 'stroke', cursor: 'pointer' }} onPointerDown={(ev) => onArrow(ev, a.id, 'body')} />
+                {(() => {
+                  // chosen: the same thin line, in the choosing colour
+                  const ink = chosen ? 'var(--s-select)' : col, [hs, he] = headsOf(a);
+                  const ends = [endShape(he, c.e, c.c, 11 * w), endShape(hs, c.s, c.c, 11 * w)];
+                  return (
+                    <>
+                      <path d={c.d} fill="none" stroke={ink} strokeWidth={w} strokeLinecap="round" strokeDasharray={a.dash ? `${6 * w} ${4 * w}` : undefined} />
+                      {ends.map((sh, i) => (sh ? <path key={i} d={sh.d} fill={sh.fill ? ink : 'none'} stroke={ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
+                    </>
+                  );
+                })()}
+                {chosen && !a.locked && !drag ? (
+                  <>
+                    {(['from', 'to'] as const).map((k) => { const pt = k === 'from' ? c.s : c.e; return (
+                      <circle key={k} cx={pt.x} cy={pt.y} r={5 / cam.k} fill="white" stroke="var(--s-select)" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'all', cursor: 'move' }} onPointerDown={(ev) => onArrow(ev, a.id, k)} />
+                    ); })}
+                    <circle cx={c.mid.x} cy={c.mid.y} r={4.5 / cam.k} fill="var(--s-select)" stroke="white" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'all', cursor: 'grab' }} onPointerDown={(ev) => onArrow(ev, a.id, 'bend')}><title>Drag to bend</title></circle>
+                  </>
+                ) : null}
+              </g>
+            );
+          })}
+        </svg>
+        {/* several chosen: one box round them all, with corners to scale them together */}
+        {selection.length > 1 && chosenBox && !drag && !editing && selection.every((id) => doc.els[id] && !doc.els[id].in && doc.els[id].kind !== 'arrow') ? (
+          <div className="pointer-events-none absolute z-[200000] rounded-[3px] border border-dashed border-(--s-select)/70" style={{ left: chosenBox.x - 6 / cam.k, top: chosenBox.y - 6 / cam.k, width: chosenBox.w + 12 / cam.k, height: chosenBox.h + 12 / cam.k, borderWidth: 1 / cam.k }}>
+            {(['nw', 'ne', 'sw', 'se'] as const).map((d) => (
+              <div key={d} data-group-corner={d} className="pointer-events-auto absolute rounded-[2px] border border-(--s-select) bg-white"
+                style={{ width: 9 / cam.k, height: 9 / cam.k, borderWidth: 1.5 / cam.k, [d.includes('n') ? 'top' : 'bottom']: -5 / cam.k, [d.includes('w') ? 'left' : 'right']: -5 / cam.k, cursor: d === 'nw' || d === 'se' ? 'nwse-resize' : 'nesw-resize' }}
+                onPointerDown={(ev) => { if (ev.button === 0) onGroupSize(ev, d); }} />
+            ))}
+          </div>
+        ) : null}
+        {drag?.kind === 'cells' ? <div className="pointer-events-none absolute z-[300000] rounded-[3px] border-dashed border-(--s-ink)/80 bg-(--s-ink)/[0.06]" style={{ left: drag.mark.x, top: drag.mark.y, width: drag.mark.w, height: drag.mark.h, borderWidth: 1.5 / cam.k }} /> : null}
+        {drag?.kind === 'move' && drag.mark ? <div className="pointer-events-none absolute z-[300000] rounded-full bg-(--s-select)" style={drag.mark.w > drag.mark.h
+          ? { left: drag.mark.x, top: drag.mark.y - 0.5 / cam.k, width: drag.mark.w, height: 3 / cam.k }
+          : { left: drag.mark.x - 1.5 / cam.k, top: drag.mark.y, width: 3 / cam.k, height: drag.mark.h }} /> : null}
+        {drag?.kind === 'marquee' ? <div className="pointer-events-none absolute z-[300000] border border-(--s-ink)/40 bg-(--s-shade)/[0.04]" style={{ left: drag.r.x, top: drag.r.y, width: drag.r.w, height: drag.r.h, borderWidth: 1 / cam.k }} /> : null}
+      </div>
+      {chosenBox && !drag && !editing ? (
+        <SelectionBar at={{ x: cam.x + (chosenBox.x + chosenBox.w / 2) * cam.k, y: cam.y + chosenBox.y * cam.k, bottom: cam.y + (chosenBox.y + chosenBox.h) * cam.k }} />
+      ) : null}
+      {here.length === 0 ? (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+          <div>
+            <p className="text-[17px] font-medium text-(--s-ink)/70">An empty space</p>
+            <p className="mt-1.5 max-w-80 text-[13px] text-(--s-muted)">Pick a tool on the left and click to put it down. Or drag pictures in from your library or your computer.</p>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

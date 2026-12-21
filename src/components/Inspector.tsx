@@ -248,7 +248,7 @@ export function Inspector() {
   // nothing chosen: the picture that was last opened full screen
   const picked = !chosen.length && last && items[last] ? [last] : chosen;
   return (
-    <aside data-hud="inspector" className={`slide scroll absolute inset-y-0 right-0 bg-[var(--side-solid)] ${preview ? 'z-[46]' : 'z-[19]'} overflow-y-auto border-l border-[var(--line)] px-5 pb-8 pt-[64px]`} style={{ width: INSPECTOR }}>
+    <aside data-hud="inspector" className={`slide scroll absolute bottom-0 right-0 bg-[var(--side-solid)] ${preview ? 'top-0 z-[46] pt-[64px]' : 'top-12 z-[19] pt-4'} overflow-y-auto border-l border-[var(--line)] px-5 pb-8`} style={{ width: INSPECTOR }}>
       {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} />
         : picked.length ? <Several key={picked.join()} ids={picked} />
         : <p className="mt-24 text-center text-[13px] text-muted">Open an image to see its details here.</p>}

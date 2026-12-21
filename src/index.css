@@ -4,15 +4,15 @@
 :root {
   --accent: #3b82f6; /* see look.ts */
   --ring: #5b9bff;
-  --bg: #1e1e1e;
-  --side-solid: #2e3137;
+  --bg: #21252c;
+  --side-solid: #292e36;
   --row: rgb(255 255 255 / 0.05);
   --row-line: rgb(255 255 255 / 0.12);
-  --fg: #e9e9eb;
-  --muted: #8d8f95;
+  --fg: #e9ebef;
+  --muted: #868c96;
   --faint: rgb(255 255 255 / 0.42);
   --line: rgb(255 255 255 / 0.13);
-  --glass: rgb(48 48 49 / 0.86);
+  --glass: rgb(41 46 54 / 0.94);
   --switch: rgb(70 70 71 / 0.44);
   --switch-on: rgb(255 255 255 / 0.13);
   --pill: rgb(255 255 255 / 0.055);
@@ -39,7 +39,7 @@
 /* Settings › Appearance › Theme: pure black, which an OLED screen leaves dark */
 :root[data-theme='oled'] {
   --bg: #000;
-  --side-solid: #0a0a0b;
+  --side-solid: #141414;
   --row: rgb(255 255 255 / 0.06);
   --glass: rgb(20 20 21 / 0.88);
   --switch: rgb(36 36 38 / 0.5);
@@ -50,12 +50,12 @@
 }
 /* Settings › Appearance › Theme */
 :root[data-theme='light'] {
-  --bg: #f4f4f5;
-  --side-solid: #e8e9ec;
+  --bg: #f4f3f1;
+  --side-solid: #fff;
   --row: rgb(0 0 0 / 0.055);
   --row-line: rgb(0 0 0 / 0.1);
-  --fg: #1d1d1f;
-  --muted: #66686f;
+  --fg: #2b2a29;
+  --muted: #8a867f;
   --faint: rgb(0 0 0 / 0.46);
   --line: rgb(0 0 0 / 0.13);
   --glass: rgb(255 255 255 / 0.92);
@@ -111,12 +111,15 @@ img { -webkit-user-drag: none; }
 
 .glass {
   background: var(--glass);
+  box-shadow: var(--s-float) !important;
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
   backdrop-filter: blur(22px) saturate(1.5);
   box-shadow: var(--edge), var(--drop);
 }
-.sidebar { background: var(--side-solid); }
-.sidebar[data-peek] { box-shadow: 8px 0 32px rgb(0 0 0 / 0.3); }
+.sidebar { background: var(--s-panel); box-shadow: var(--s-float); border-radius: 14px; }
+/* the solid bar along the top: its buttons sit flat in it, like the canvas's */
+[data-hud='actions'][data-flat] .glass { background: transparent; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-hud='actions'][data-flat] .glass.cursor-text { background: color-mix(in srgb, var(--s-shade) 6%, transparent); }
 /* Settings › General › Reduce motion */
 [data-calm='true'] *, [data-calm='true'] *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 [data-bar='none'] .topstrip { display: none; }
@@ -149,3 +152,60 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 13px; heigh
 .welcome { animation: welcome 0.7s cubic-bezier(0.22, 0.8, 0.2, 1); }
 @keyframes slide { from { transform: translateX(100%); } }
 .slide { animation: slide 0.3s cubic-bezier(0.22, 0.8, 0.2, 1); }
+
+/* Silo: paper in the light, charcoal in the dark. The library takes its colours from these too. */
+:root {
+  --s-select: var(--accent);
+  --s-paper: #21252c; --s-panel: #292e36; --s-card: #2f343d; --s-hole: #363c46;
+  --s-ink: #e9ebef; --s-body: #c5c9d0; --s-soft: #adb2bb; --s-muted: #868c96; --s-shade: #fff; --s-guide: #f0705c;
+  --s-edge: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 3px rgb(0 0 0 / 0.3);
+  --s-float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 28px rgb(0 0 0 / 0.35);
+  --s-note-0: #2f343d; --s-note-1: #e8c94a; --s-note-2: #e8937a; --s-note-3: #8fc47a; --s-note-4: #7fb2ea; --s-note-5: #b896ea;
+}
+:root[data-theme='oled'] { --s-paper: #000; --s-panel: #141414; --s-card: #1a1a1a; --s-hole: #222; --s-note-0: #1a1a1a; }
+:root[data-theme='light'] {
+  --s-paper: #f4f3f1; --s-panel: #fff; --s-card: #fff; --s-hole: #e9e6e1;
+  --s-ink: #2b2a29; --s-body: #4a4845; --s-soft: #5d5a55; --s-muted: #8a867f; --s-shade: #000; --s-guide: #e0533d;
+  --s-edge: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
+  --s-float: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 24px rgb(0 0 0 / 0.07);
+  --s-note-0: #fff; --s-note-1: #ffe36e; --s-note-2: #ffb59e; --s-note-3: #b5e3a1; --s-note-4: #a8d2ff; --s-note-5: #d6b8ff;
+}
+
+/* a document's start, small, on its page card */
+.doc-mini { font-size: 7px; line-height: 1.45; }
+.doc-mini h1 { font-size: 1.55em; font-weight: 600; margin: 0 0 4px; }
+.doc-mini h2 { font-size: 1.25em; font-weight: 600; margin: 6px 0 3px; }
+.doc-mini p, .doc-mini li { margin: 0 0 3px; }
+.doc-mini ul { list-style: disc; padding-left: 10px; } .doc-mini ol { list-style: decimal; padding-left: 10px; }
+.doc-mini blockquote { border-left: 1.5px solid currentColor; padding-left: 5px; opacity: .8; }
+/* shown as a page: big enough to read on the canvas */
+.doc-page { font-size: 11.5px; line-height: 1.5; }
+.doc-page h1 { margin-bottom: 6px; } .doc-page h2 { margin: 9px 0 4px; } .doc-page p, .doc-page li { margin-bottom: 5px; }
+.doc-page ul, .doc-page ol { padding-left: 15px; } .doc-page blockquote { border-left-width: 2px; padding-left: 8px; }
+/* writing a document */
+.doc-write { font-size: 16px; line-height: 1.65; outline: none; }
+.doc-write h1 { font-size: 26px; font-weight: 600; line-height: 1.25; margin: 0.4em 0 0.35em; }
+.doc-write h2 { font-size: 20px; font-weight: 600; line-height: 1.3; margin: 1em 0 0.3em; }
+.doc-write p { margin: 0 0 0.75em; }
+.doc-write ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.75em; } .doc-write ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.75em; }
+.doc-write blockquote { border-left: 3px solid var(--s-shade); border-left-color: color-mix(in srgb, var(--s-shade) 25%, transparent); padding-left: 1em; margin: 0 0 0.75em; color: var(--s-body); }
+.doc-write a { color: var(--accent); text-decoration: underline; }
+.doc-write:empty::before { content: 'Start writing…'; opacity: .3; }
+
+/* Markdown in notes */
+.md h1 { font-size: 1.35em; font-weight: 700; line-height: 1.25; margin: 0 0 .35em; }
+.md h2 { font-size: 1.15em; font-weight: 650; margin: .5em 0 .25em; }
+.md h3 { font-weight: 650; margin: .4em 0 .2em; }
+.md p { margin: 0 0 .5em; } .md > :last-child { margin-bottom: 0; }
+.md ul { list-style: disc; padding-left: 1.2em; margin: 0 0 .5em; } .md ol { list-style: decimal; padding-left: 1.3em; margin: 0 0 .5em; }
+.md ul.ticks, .doc-write ul.ticks { list-style: none; padding-left: 0; }
+.md li[data-done], .doc-write li[data-done] { display: flex; gap: .5em; align-items: baseline; }
+.md li[data-done='true'], .doc-write li[data-done='true'] { opacity: .55; text-decoration: line-through; }
+.tick { flex: none; width: .95em; height: .95em; border: 1.5px solid currentColor; border-radius: 3px; opacity: .6; transform: translateY(.12em); cursor: pointer; }
+li[data-done='true'] > .tick { background: currentColor; opacity: .9; }
+.md blockquote { border-left: 2px solid currentColor; padding-left: .7em; opacity: .8; margin: 0 0 .5em; }
+.md code, .doc-write code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: rgb(0 0 0 / .07); padding: .05em .3em; border-radius: 4px; }
+.md pre, .doc-write pre { background: rgb(0 0 0 / .07); padding: .6em .8em; border-radius: 6px; overflow: auto; margin: 0 0 .6em; }
+.md pre code, .doc-write pre code { background: none; padding: 0; }
+.md a { text-decoration: underline; }
+.md hr, .doc-write hr { border: 0; border-top: 1px solid currentColor; opacity: .2; margin: .6em 0; }

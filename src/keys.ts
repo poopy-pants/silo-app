@@ -6,6 +6,7 @@ import { askNewLibrary, openBoardsMenu, openTags } from './components/menus';
 import { clamp } from './geometry';
 import { RULES } from './rules';
 import { openSpotlight } from './components/Spotlight';
+import { showStudio } from './studio/state';
 import { autoTag, boardIdOf, canAutoTag, configure, copyTags, docKey, docOf, findLibrary, importing, isWall, linkFolder, newBoard, oops, pasteTags, redo, select, setFavorite, setMode, setTool, setView, shownItems, showSidebar, startCrop, toggleAutohide, uncrop, undo, useStore } from './store';
 import type { Mode } from './types';
 
@@ -34,8 +35,8 @@ function zoom(f: number) {
   else if (f) stage.cam?.zoomBy(innerWidth / 2, innerHeight / 2, f);
   else stage.reset();
 }
-const MODES: Mode[] = ['grid', 'canvas', 'infinity'];
-const turn = (n: number) => setMode(MODES[(MODES.indexOf(now().mode) + n + 3) % 3]);
+const MODES: Mode[] = ['grid', 'infinity'];
+const turn = (n: number) => setMode(MODES[(MODES.indexOf(now().mode) + n + 2) % 2]);
 /** Opens the details and goes to one of its boxes. */
 function write(field: string) {
   useStore.setState({ inspector: true, lastOpened: one(now()) ?? now().lastOpened });
@@ -89,7 +90,9 @@ export const ACTIONS: Act[] = [
 
   ...PLACES.map(([id, label], n) => ({ id: `go:${id}`, group: 'Go to', label, combo: `alt+mod+${n + 1}`, open: true, run: () => setView(id) })),
 
-  ...MODES.map((m, n) => ({ id: `mode:${m}`, group: 'View', label: ['Grid', 'Canvas', 'Infinity'][n], combo: `mod+${n + 1}`, run: () => setMode(m) })),
+  { id: 'place:canvas', group: 'View', label: 'Canvas', combo: 'mod+1', open: true, run: () => { useStore.setState({ preview: null }); showStudio(true); } },
+  { id: 'place:library', group: 'View', label: 'Library', combo: 'mod+2', run: () => showStudio(false) },
+  ...MODES.map((m, n) => ({ id: `mode:${m}`, group: 'View', label: ['Library as a grid', 'Library as infinity'][n], combo: `mod+${n + 3}`, run: () => setMode(m) })),
   { id: 'modeNext', group: 'View', label: 'Next view', combo: 'alt+mod+arrowright', run: () => turn(1) },
   { id: 'modeBack', group: 'View', label: 'Previous view', combo: 'alt+mod+arrowleft', run: () => turn(-1) },
   { id: 'details', group: 'View', label: 'Show or hide the details', combo: 'i', open: true, run: details },
@@ -99,8 +102,8 @@ export const ACTIONS: Act[] = [
   { id: 'zoomOut', group: 'View', label: 'Zoom out', combo: 'mod+-', open: true, repeats: true, run: () => zoom(0.8) },
   { id: 'zoomNormal', group: 'View', label: 'Normal size', combo: 'mod+0', open: true, run: () => zoom(0) },
   { id: 'fit', group: 'View', label: 'Fit everything on screen', combo: 'shift+1', can: spatial, run: () => stage.fit() },
-  { id: 'text', group: 'View', label: 'Text tool in Canvas', combo: 't', can: (s) => s.mode === 'canvas', run: () => setTool('text') },
-  { id: 'select', group: 'View', label: 'Selection tool in Canvas', combo: 'v', can: spatial, run: () => setTool('select') },
+  { id: 'text', group: 'View', label: 'Text tool', combo: 't', can: (s) => s.mode === 'canvas', run: () => setTool('text') },
+  { id: 'select', group: 'View', label: 'Selection tool', combo: 'v', can: spatial, run: () => setTool('select') },
 ];
 
 // ---------------------------------------------------------------- keys

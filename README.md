@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>A fast, calm home for your visual references.</b><br/>
-  Collect images, screenshots, PDFs and videos, lay them out on infinite boards, and find anything in seconds.<br/>
+  Collect images, screenshots, PDFs and videos in your library, lay out your work on an endless canvas, and find anything in seconds.<br/>
   Everything stays in folders on your own computer. No accounts, no cloud, no subscriptions.
 </p>
 
@@ -20,7 +20,8 @@
 
 ## Why Silo?
 
-- **Three ways to look.** **Grid** for tidy browsing, **Canvas** for laying references out freely, and **Infinity** for one endless wall of everything.
+- **Canvas and Library, one switch apart.** The **Library** keeps everything you collect, as a tidy **Grid** or one endless **Infinity** wall. The **Canvas** is where you lay the work out: notes, text, pictures, grids, to-do lists, documents, swatches, arrows and folders, in as many **workspaces** as you like. Flip between them with Cmd/Ctrl+1 and 2.
+- **Write on the canvas.** Notes and documents understand Markdown, to-do lists take due dates, and pictures can be cropped, captioned and turned into colour swatches.
 - **Drop anything in.** Drag files or whole folders in, drag images straight from your browser, or paste an image or its link. Silo keeps its own copy and remembers where it came from, YouTube links included.
 - **Boards inside boards.** Organise with collections, nest them, and drag images between them in the sidebar.
 - **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`.
@@ -90,7 +91,8 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Shift+Cmd/Ctrl+N | New board |
 | Cmd/Ctrl+T | Filter island |
 | Cmd/Ctrl+F | Search |
-| Cmd/Ctrl+1 / 2 / 3 | Grid, Canvas, Infinity |
+| Cmd/Ctrl+1 / 2 | Canvas, Library |
+| Cmd/Ctrl+3 / 4 | Library as a Grid, as Infinity |
 | I | Show or hide the details |
 | L | Like or unlike |
 | C | Put on a board |
@@ -98,7 +100,8 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Shift+Cmd/Ctrl+T | Add tags |
 | Option+Cmd/Ctrl+T | Tag automatically (Mac) |
 | Option+Cmd/Ctrl+C | Crop |
-| V / T | Select tool / Text tool on the canvas |
+| V, N, T, F, D, G, L, C | On the canvas: select, note, text, folder, document, grid, to-do list, arrow |
+| I | On the canvas: the library at the side |
 | Space+drag | Pan |
 | Cmd/Ctrl+scroll, Cmd/Ctrl+= / - | Zoom |
 | Cmd/Ctrl+0 | Normal size |

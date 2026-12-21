@@ -1,0 +1,101 @@
+/** The canvas where the work is laid out, with the library at hand. */
+import { useEffect } from 'react';
+import { backend } from '../backend';
+import { useStore } from '../store';
+import { Viewer } from './Viewer';
+import { DocEditor } from './DocEditor';
+import { Search } from './Search';
+import { Rail, TopBar, ZoomBox } from './Bars';
+import { Canvas, fit, placeImage, zoomAt } from './Canvas';
+import { Drawer, importPictures } from './Drawer';
+import { asHex, placed } from './model';
+import { add, commit, duplicate, enter, flushStudio, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, useStudio } from './state';
+
+const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"]');
+const stageBox = () => document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null;
+
+function useKeys() {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const s = useStudio.getState(), silo = useStore.getState();
+      if (!s.open || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+      const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
+      if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
+      if (mod && k === 'y') return did(redo);
+      if (mod && k === 'd') return did(() => duplicate(s.selection));
+      if (mod && k === 'a') return did(() => select(Object.keys(placed(s.doc.els, s.space)).filter((id) => !s.doc.els[id]?.in)));
+      if (mod && k === '0') return did(() => fit(stageBox()));
+      if (mod && (k === '=' || k === '+')) return did(() => { const b = stageBox()!; zoomAt(s.cam.k * 1.25, b.width / 2, b.height / 2); });
+      if (mod && k === '-') return did(() => { const b = stageBox()!; zoomAt(s.cam.k / 1.25, b.width / 2, b.height / 2); });
+      if (mod || e.altKey) return; // the rest of ⌘ belongs to the library
+      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select([]) : s.drawer ? toggleDrawer(false) : null));
+      if (k === 'backspace' || k === 'delete') return did(() => remove(s.selection));
+      if (k === 'enter' && s.selection.length === 1) {
+        const e1 = s.doc.els[s.selection[0]];
+        if (e1?.kind === 'folder' && e1.open) return did(() => enter(e1.open!));
+        if (e1?.kind === 'doc') return did(() => useStudio.setState({ writing: e1.id }));
+        if (e1 && ['note', 'text', 'grid', 'todo'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
+      }
+      if (k.startsWith('arrow') && s.selection.length) {
+        const n = e.shiftKey ? 10 : 1, d = { arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n] }[k] ?? [0, 0];
+        return did(() => patch(s.selection.filter((id) => !s.doc.els[id]?.in && !s.doc.els[id]?.locked), (x) => ({ x: x.x + d[0], y: x.y + d[1] })));
+      }
+      const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow' }[k] as Parameters<typeof setTool>[0] | undefined;
+      if (tool) return did(() => setTool(tool));
+      if (k === 'i') return did(() => toggleDrawer());
+      if (k === 'p') return did(() => void importPictures());
+      if (k === 'm') return did(toggleMagnet);
+      // up a level, like the path at the top
+      if (k === 'u' && s.doc.spaces[s.space]?.parent) return did(() => enter(s.doc.spaces[s.space].parent!));
+    };
+    // pasting: a colour becomes a swatch, pictures go in the library and onto the canvas, words become a note
+    const paste = async (e: ClipboardEvent) => {
+      const s = useStudio.getState(), silo = useStore.getState();
+      if (!s.open || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
+      e.preventDefault();
+      const b = stageBox(), c = s.cam;
+      if (!b) return;
+      const mid = { x: (b.width / 2 - c.x) / c.k, y: (b.height / 2 - c.y) / c.k };
+      const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+      const text = e.clipboardData.getData('text/plain');
+      const hex = asHex(text);
+      if (hex) return void add('swatch', Math.round(mid.x - 75), Math.round(mid.y - 75), { color: hex });
+      if (files.length) {
+        const got = (await Promise.all(files.map((f) => backend.importFile(f.name || 'Pasted image.png', f).catch(() => [])))).flat();
+        if (!got.length) return;
+        useStore.setState((x) => ({ items: { ...x.items, ...Object.fromEntries(got.map((i) => [i.id, i])) } }));
+        let doc = useStudio.getState().doc;
+        const made: string[] = [];
+        got.forEach((item, i) => { const r = placeImage(item, { x: mid.x + i * 30, y: mid.y + i * 30 }, doc); doc = r.next; made.push(r.id); });
+        return commit(doc, { selection: made });
+      }
+      if (text.trim()) { add('note', Math.round(mid.x - 110), Math.round(mid.y - 30), { text: text.trim() }); useStudio.setState({ editing: null }); }
+    };
+    addEventListener('keydown', down, true); // before the library's own keys
+    addEventListener('paste', paste, true);
+    return () => { removeEventListener('keydown', down, true); removeEventListener('paste', paste, true); };
+  }, []);
+}
+
+export function Studio() {
+  const library = useStore((s) => s.info?.libraryPath || 'here');
+  const loaded = useStudio((s) => s.loaded);
+  useKeys();
+  useEffect(() => {
+    if (loaded !== library) void flushStudio().then(() => loadStudio(library));
+  }, [library, loaded]);
+  if (loaded !== library) return null;
+  return (
+    <div data-studio className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
+      <div className="absolute inset-x-0 bottom-0 top-12"><Canvas /></div>
+      <TopBar />
+      <Rail />
+      <ZoomBox />
+      <Drawer />
+      <Viewer />
+      <DocEditor />
+      <Search />
+    </div>
+  );
+}

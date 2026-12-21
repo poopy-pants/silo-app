@@ -379,12 +379,13 @@ const modes = pref<Record<string, Mode>>('modes', {});
 const placeOf = (view: View) => `${get().info?.libraryPath}|${view}`;
 
 export function setView(view: View) {
-  const b = boardIdOf(view), mode = modes[placeOf(view)];
+  const b = boardIdOf(view), mode = modes[placeOf(view)] === 'canvas' ? 'grid' : modes[placeOf(view)];
   if (!get().settings.keepMode && mode && mode !== get().mode) setMode(mode);
   set({ view, selection: [], editing: null, preview: null, crop: null, lastOpened: null, tool: 'select', ownOnly: false });
   if (b && !get().docs[b]) set({ docs: { ...get().docs, [b]: blank } });
 }
 export const setMode = (mode: Mode) => {
+  if (mode === 'canvas') mode = 'grid'; // the canvas is its own place now, beside the library
   modes[placeOf(get().view)] = mode;
   keep('modes', modes);
   set({ mode, editing: null, ...(mode === 'infinity' ? { selection: [] } : {}), tool: 'select' });
@@ -1232,7 +1233,7 @@ export function startWhereLeft() {
   const [kind, id] = was.view.split(':');
   const there = id === undefined ? ['all', 'inbox', 'favorites', 'linked', 'trash'].includes(kind)
     : (kind === 'board' ? s.boards : kind === 'folder' ? s.folders : kind === 'smart' ? s.smart : []).some((x) => x.id === id);
-  if (there) set({ view: was.view, mode: was.mode });
+  if (there) set({ view: was.view, mode: was.mode === 'canvas' ? 'grid' : was.mode });
 }
 let keeping = 0;
 function keepPlace() {

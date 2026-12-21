@@ -49,6 +49,9 @@ export interface Backend {
   /** silo:// links from the browser extension, waiting to be read (desktop only) */
   takeBrowserSends?(): Promise<string[]>;
   onBrowserSend?(cb: () => void): void;
+  /** The canvas's workspaces, as text: kept with the library */
+  studioRead(): Promise<string>;
+  studioWrite(text: string): Promise<void>;
   /** what a browser put on the drag that was just dropped */
   dragged(): Promise<{ html: string; url: string; text: string; page: string } | null>;
   pickImages(): Promise<Item[]>;
@@ -199,6 +202,8 @@ const desktop: Backend = {
   onProgress: (cb) => void listen<[number, number]>('import-progress', (e) => cb(...e.payload)),
   onChanged: (cb) => void listen('library-changed', () => cb()),
   takeBrowserSends: () => invoke('take_browser_sends'),
+  studioRead: () => invoke('studio_read'),
+  studioWrite: (text) => invoke('studio_write', { text }),
   onBrowserSend: (cb) => void listen('browser-send', () => cb()),
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
@@ -485,6 +490,8 @@ function browser(): Backend {
     upsertSmart: async (s) => upsert(data.smart, s),
     async deleteSmart(id) { data.smart = data.smart.filter((s) => s.id !== id); save(); },
     reveal: async () => {},
+    studioRead: async () => localStorage.getItem('silo-studio.spaces') ?? '',
+    studioWrite: async (text) => { try { localStorage.setItem('silo-studio.spaces', text); } catch { /* full */ } },
     async openWeb(url) { window.open(url, '_blank', 'noopener,noreferrer'); },
     async exportItems(ids) {
       for (const id of ids) {

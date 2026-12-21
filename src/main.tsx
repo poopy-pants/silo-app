@@ -7,8 +7,9 @@ import { applyAccent } from './look';
 import { RULES } from './rules';
 import { addSamples, tidySamples } from './samples';
 import { applySettings, DEFAULTS } from './settings';
-import { absorb, checkMissing, configure, flushSaves, loadLibrary, isNew, refreshItems, startSomewhere, takeBrowserSends, startTour, startWhereLeft, useStore } from './store';
+import { absorb, checkMissing, configure, flushSaves, loadLibrary, refreshItems, startSomewhere, takeBrowserSends, startWhereLeft, useStore } from './store';
 import './index.css';
+import { flushStudio } from './studio/state';
 
 async function start() {
   applySettings(useStore.getState().settings); // light or dark, before anything shows
@@ -25,7 +26,7 @@ async function start() {
   startSomewhere();
   if (info.mode === 'normal') startWhereLeft();
   useStore.subscribe((s, was) => { if (s.info?.libraryPath !== was.info?.libraryPath) void tidySamples(); });
-  if (info.mode === 'normal' && isNew()) startTour(-1);
+  // Studio opens on its own canvas: Silo's welcome tour isn't shown by itself
   createRoot(document.getElementById('root')!).render(<App />);
   backend.onProgress((done, total) => useStore.setState({ toast: done < total ? `Importing ${done} of ${total}…` : null }));
   backend.onChanged(() => void refreshItems());
@@ -41,8 +42,8 @@ async function start() {
     addEventListener('focus', () => void checkMissing());
   }
   backend.onSettings(() => configure('general'));
-  addEventListener('visibilitychange', () => { if (document.hidden) { keepCameras(); void flushSaves(); } });
-  addEventListener('pagehide', () => { keepCameras(); void flushSaves(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) { keepCameras(); void flushSaves(); void flushStudio(); } });
+  addEventListener('pagehide', () => { keepCameras(); void flushSaves(); void flushStudio(); });
   if (info.mode === 'screenshot') await runScreenshot(info);
   if (info.mode === 'selftest') await (native ? runSelfTest() : runWebCheck());
   if (info.mode === 'normal' && info.view && ['grid', 'canvas', 'infinity'].includes(info.view)) useStore.setState({ mode: info.view as 'grid' });

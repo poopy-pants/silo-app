@@ -1,0 +1,276 @@
+/** The canvas's own state: the spaces, what's chosen, the tool in hand. Saved with the library. */
+import { create } from 'zustand';
+import { backend } from '../backend';
+import { blank, cellOf, fresh, gridLayout, HOME, settleGrid, startCells, uid, within, type Cam, type Doc, type El, type Kind } from './model';
+
+export type Tool = 'select' | Kind;
+type Saving = 'saved' | 'saving' | 'failed';
+
+interface S {
+  loaded: string | null;
+  /** Studio is showing; otherwise the library is */
+  open: boolean;
+  doc: Doc;
+  space: string;
+  cam: Cam;
+  selection: string[];
+  editing: string | null;
+  tool: Tool;
+  /** things lying near each other pull together; off, they can stack freely */
+  magnet: boolean;
+  drawer: boolean;
+  /** the picture open large, with its colours */
+  viewing: string | null;
+  /** the document open for writing in, and whether it's at the side */
+  writing: string | null;
+  docked: boolean;
+  /** the picture being cropped */
+  cropping: string | null;
+  saving: Saving;
+  past: Doc[];
+  future: Doc[];
+}
+
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('silo-studio.prefs') ?? '{}'); } catch { return {}; } })();
+const keepPrefs = () => { const s = useStudio.getState(); try { localStorage.setItem('silo-studio.prefs', JSON.stringify({ magnet: s.magnet, open: s.open, drawer: s.drawer, docked: s.docked })); } catch { /* */ } };
+
+export const useStudio = create<S>(() => ({
+  loaded: null, open: prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
+  saving: 'saved', past: [], future: [],
+}));
+const get = useStudio.getState, set = useStudio.setState;
+
+// ---------------------------------------------------------------- loading and saving
+
+export async function loadStudio(library: string) {
+  let doc = blank();
+  try {
+    const text = await backend.studioRead();
+    if (text) { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; }
+  } catch { /* a new one */ }
+  set({ loaded: library, doc, space: HOME, cam: doc.spaces[HOME].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, past: [], future: [], saving: 'saved' });
+}
+
+let timer = 0;
+function save() {
+  clearTimeout(timer);
+  set({ saving: 'saving' });
+  timer = window.setTimeout(flushStudio, 500);
+}
+export async function flushStudio() {
+  clearTimeout(timer);
+  if (!get().loaded) return;
+  try { await backend.studioWrite(JSON.stringify(get().doc)); set({ saving: 'saved' }); } catch { set({ saving: 'failed' }); }
+}
+
+/** A change to the spaces, which Undo can take back. */
+export function commit(next: Doc, also: Partial<S> = {}) {
+  const s = get();
+  set({ doc: next, past: [...s.past.slice(-99), s.doc], future: [], ...also });
+  save();
+}
+/** For a change in the middle of a drag: the first one is what Undo goes back to. */
+export function live(next: Doc, first: boolean) {
+  const s = get();
+  set(first ? { doc: next, past: [...s.past.slice(-99), s.doc], future: [] } : { doc: next });
+  save();
+}
+export function undo() {
+  const s = get();
+  if (!s.past.length) return;
+  set({ doc: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.doc, ...s.future], selection: [], editing: null });
+  fixSpace(); save();
+}
+export function redo() {
+  const s = get();
+  if (!s.future.length) return;
+  set({ doc: s.future[0], future: s.future.slice(1), past: [...s.past, s.doc], selection: [], editing: null });
+  fixSpace(); save();
+}
+const fixSpace = () => { if (!get().doc.spaces[get().space]) set({ space: HOME }); };
+
+// ---------------------------------------------------------------- helpers
+
+export const topZ = (doc: Doc, space: string) => Math.max(0, ...Object.values(doc.els).filter((e) => e.space === space).map((e) => e.z)) + 1;
+export const setTool = (tool: Tool) => set({ tool, editing: null });
+export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
+export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on }); keepPrefs(); };
+export const toggleDocked = (on = !get().docked) => { set({ docked: on }); keepPrefs(); };
+export const showStudio = (open: boolean) => { set({ open, editing: null }); keepPrefs(); };
+export const select = (ids: string[]) => set({ selection: ids, editing: ids.includes(get().editing ?? '') ? get().editing : null });
+export const setCam = (cam: Cam) => set({ cam });
+
+export function patch(ids: string[], p: Partial<El> | ((e: El) => Partial<El>)) {
+  const d = get().doc, els = { ...d.els };
+  for (const id of ids) if (els[id]) els[id] = { ...els[id], ...(typeof p === 'function' ? p(els[id]) : p) };
+  commit({ ...d, els });
+}
+
+/** Puts a new element down; things to write in open for writing straight away. */
+/** Set by the canvas: how something new makes room for itself. */
+let besideHook: ((d: Doc, id: string) => Doc) | null = null;
+export const onAdd = (f: (d: Doc, id: string) => Doc) => { besideHook = f; };
+
+export function add(kind: Kind, x: number, y: number, extra: Partial<El> = {}) {
+  const s = get(), e = { ...fresh(kind, s.space, x, y, topZ(s.doc, s.space)), ...extra };
+  const doc = { ...s.doc, els: { ...s.doc.els, [e.id]: e }, spaces: { ...s.doc.spaces } };
+  if (kind === 'folder') { const sp = uid(); e.open = sp; doc.spaces[sp] = { id: sp, name: e.text ?? 'Folder', parent: s.space }; }
+  commit(besideHook ? besideHook(doc, e.id) : doc, { selection: [e.id], tool: 'select', editing: ['note', 'text', 'folder', 'grid', 'todo'].includes(kind) ? e.id : null, ...(kind === 'doc' ? { writing: e.id } : {}) });
+  return e;
+}
+
+/** Takes these away; a folder takes its space and all that's in it too. */
+export function remove(ids: string[]) {
+  const d = get().doc, els = { ...d.els }, spaces = { ...d.spaces };
+  for (const id of ids) {
+    const e = els[id];
+    if (!e || e.locked) continue;
+    if (e.kind === 'folder' && e.open) {
+      const w = within(d, e.open);
+      w.els.forEach((x) => delete els[x]);
+      w.spaces.forEach((x) => delete spaces[x]);
+    }
+    if (e.kind === 'grid') for (const c of e.order ?? []) delete els[c];
+    if (e.in && els[e.in]) outOfGrids(els, [id]);
+    delete els[id];
+  }
+  // arrows to or from what's gone go too
+  for (const a of Object.values(els)) {
+    if (a.kind === 'arrow' && ((a.from?.el && !els[a.from.el]) || (a.to?.el && !els[a.to.el]))) delete els[a.id];
+  }
+  commit({ ...d, els, spaces }, { selection: [], editing: null });
+}
+
+export function duplicate(ids: string[]) {
+  const d = get().doc, els = { ...d.els }, made: string[] = [];
+  let z = topZ(d, get().space);
+  for (const id of ids) {
+    const e = els[id];
+    if (!e || e.kind === 'folder') continue; // a folder's space would need copying too
+    const copy: El = { ...e, id: uid(), z: z++, x: e.x + 24, y: e.y + 24 };
+    if (e.kind === 'grid') {
+      copy.order = (e.order ?? []).map((c) => { const n = { ...els[c], id: uid(), in: copy.id }; els[n.id] = n; return n.id; });
+    }
+    els[copy.id] = copy;
+    if (e.in && els[e.in]) {
+      // in a grid: right beside the original
+      els[copy.id] = { ...copy, gc: (e.gc ?? 0) + (e.gw ?? 1) };
+      els[e.in] = { ...els[e.in], order: [...(els[e.in].order ?? []), copy.id] };
+      settleGrid(els, e.in, [copy.id]);
+    }
+    made.push(copy.id);
+  }
+  commit({ ...d, els }, { selection: made });
+}
+
+export function toFront(ids: string[]) {
+  const z = topZ(get().doc, get().space);
+  patch(ids, (e) => ({ z: z + ids.indexOf(e.id) }));
+}
+
+/** Opens a folder's space, or goes back up to one. */
+export function enter(space: string) {
+  const s = get();
+  if (!s.doc.spaces[space]) return;
+  const spaces = { ...s.doc.spaces, [s.space]: { ...s.doc.spaces[s.space], cam: s.cam } };
+  set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select' });
+  save();
+}
+
+/** Workspaces: the canvases at the top, each with its own folders inside. */
+export const workspaces = (d: Doc) => Object.values(d.spaces).filter((x) => !x.parent);
+export function rootOf(d: Doc, space: string) {
+  let sp = d.spaces[space];
+  while (sp?.parent && d.spaces[sp.parent]) sp = d.spaces[sp.parent];
+  return sp?.id ?? HOME;
+}
+export function newWorkspace(name: string) {
+  const s = get(), id = uid();
+  const here = { ...s.doc.spaces[s.space], cam: s.cam };
+  commit({ ...s.doc, spaces: { ...s.doc.spaces, [s.space]: here, [id]: { id, name: name.trim() || 'Workspace', parent: null } } });
+  enter(id);
+}
+export function renameWorkspace(id: string, name: string) {
+  const d = get().doc;
+  if (!d.spaces[id]) return;
+  commit({ ...d, spaces: { ...d.spaces, [id]: { ...d.spaces[id], name: name.trim() || d.spaces[id].name } } });
+}
+/** Everything in it goes too: its folders, and what's in them. There's always one left. */
+export function removeWorkspace(id: string) {
+  const s = get(), d = s.doc, roots = workspaces(d);
+  if (roots.length < 2 || !d.spaces[id]) return;
+  const w = within(d, id), els = { ...d.els }, spaces = { ...d.spaces };
+  w.els.forEach((x) => delete els[x]);
+  w.spaces.forEach((x) => delete spaces[x]);
+  for (const a of Object.values(els)) {
+    if (a.kind === 'arrow' && ((a.from?.el && !els[a.from.el]) || (a.to?.el && !els[a.to.el]))) delete els[a.id];
+  }
+  const away = rootOf(d, s.space) === id;
+  const next = roots.find((r) => r.id !== id)!.id;
+  commit({ ...d, els, spaces }, away ? { space: next, cam: spaces[next].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null } : {});
+}
+
+export function rename(id: string, text: string) {
+  const d = get().doc, e = d.els[id];
+  if (!e) return;
+  const els = { ...d.els, [id]: { ...e, text } };
+  const spaces = e.kind === 'folder' && e.open && d.spaces[e.open] ? { ...d.spaces, [e.open]: { ...d.spaces[e.open], name: text || 'Folder' } } : d.spaces;
+  commit({ ...d, els, spaces });
+}
+
+/** A place in a grid: a new row at row `r`, or on row `r` at column `c`, moving the rest of that row along. */
+export interface Slot { c: number; r: number; mode?: 'row' | 'col' }
+
+/** Takes these out of whatever grid they're in, closing up what's left. */
+export function outOfGrids(els: Record<string, El>, ids: string[]) {
+  const grids = new Set<string>();
+  for (const id of ids) {
+    const e = els[id];
+    if (!e?.in || !els[e.in]) continue;
+    grids.add(e.in);
+    els[e.in] = { ...els[e.in], order: (els[e.in].order ?? []).filter((x) => x !== id) };
+    els[id] = { ...e, in: undefined, gc: undefined, gr: undefined, gw: undefined, gh: undefined };
+  }
+  for (const g of grids) settleGrid(els, g);
+}
+
+/** Puts these into a grid with the first at this cell and the rest beside it; what's in the way moves down. */
+export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
+  const els = { ...doc.els };
+  const g = els[grid];
+  if (!g) return doc;
+  const cell = cellOf(g), sizes: Record<string, { w: number; h: number }> = {};
+  for (const id of ids) sizes[id] = startCells({ ...els[id], in: els[id]?.in === grid ? grid : undefined }, cell);
+  outOfGrids(els, ids.filter((id) => els[id]?.in && els[id].in !== grid));
+  const order = (els[grid].order ?? []).filter((x) => !ids.includes(x));
+  const total = { w: ids.reduce((n, id) => n + (sizes[id]?.w ?? 0), 0), h: Math.max(1, ...ids.map((id) => sizes[id]?.h ?? 1)) };
+  // make room: a whole new row pushes everything from there down; a place on a row pushes the rest of that row along
+  for (const o of order) {
+    const q = els[o];
+    if (!q || q.gr == null || q.gc == null) continue;
+    if (at.mode === 'row' && q.gr >= at.r) els[o] = { ...q, gr: q.gr + total.h };
+    if (at.mode === 'col' && q.gc >= at.c && q.gr < at.r + total.h && at.r < q.gr + (q.gh ?? 1)) els[o] = { ...q, gc: q.gc + total.w };
+  }
+  let c = at.mode === 'row' ? 0 : at.c;
+  for (const id of ids) {
+    if (!els[id]) continue;
+    els[id] = { ...els[id], in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
+    c += sizes[id].w;
+    order.push(id);
+  }
+  els[grid] = { ...els[grid], order };
+  settleGrid(els, grid, ids);
+  return { ...doc, els };
+}
+
+/** For a grid: its height as laid out. */
+export const gridHeight = (g: El, doc: Doc) => gridLayout(g, doc.els).h;
+
+/** A change Undo needn't know about: a note or text growing to fit its words. */
+export function quiet(id: string, p: Partial<El>) {
+  const d = get().doc;
+  if (!d.els[id]) return;
+  set({ doc: { ...d, els: { ...d.els, [id]: { ...d.els[id], ...p } } } });
+  save();
+}

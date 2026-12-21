@@ -8,7 +8,7 @@ import { mod } from './bits';
 import { COLOUR } from '../colours';
 import { useSpot } from './Spotlight';
 
-const pill = 'glass flex h-9 items-center rounded-full';
+const pill = 'glass flex h-9 items-center rounded-[12px]';
 const open = () => useSpot.setState({ open: true });
 
 export function SearchBox() {

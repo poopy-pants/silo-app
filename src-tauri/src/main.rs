@@ -413,7 +413,7 @@ fn forget_library(app: State<App>, handle: AppHandle, path: String) -> Res<Vec<S
 
 /// Whether a library's folder holds only what Silo put there.
 fn only_silos(root: &Path) -> bool {
-    const OURS: &[&str] = &["assets", ".thumbnails", ".crops", "library.db", "library.db-wal", "library.db-shm", ".DS_Store", "Thumbs.db", "desktop.ini"];
+    const OURS: &[&str] = &["assets", "studio", ".thumbnails", ".crops", "library.db", "library.db-wal", "library.db-shm", ".DS_Store", "Thumbs.db", "desktop.ini"];
     fs::read_dir(root).is_ok_and(|mut l| l.all(|e| e.is_ok_and(|e| OURS.contains(&e.file_name().to_string_lossy().as_ref()))))
 }
 
@@ -705,6 +705,23 @@ fn recognise(app: State<App>, id: String) -> Res<Vec<String>> {
 #[tauri::command(async)]
 fn save_order(app: State<App>, place: String, ids: Vec<String>) -> Res<()> {
     db::save_order(&app.lib.lock().map_err(err)?.db, &place, &ids).map_err(err)
+}
+
+/// The canvas's workspaces, kept with the library they draw from.
+fn studio_file(app: &App) -> Res<PathBuf> {
+    Ok(app.lib.lock().map_err(err)?.root.join("studio").join("spaces.json"))
+}
+#[tauri::command(async)]
+fn studio_read(app: State<App>) -> Res<String> {
+    Ok(fs::read_to_string(studio_file(&app)?).unwrap_or_default())
+}
+#[tauri::command(async)]
+fn studio_write(app: State<App>, text: String) -> Res<()> {
+    let file = studio_file(&app)?;
+    fs::create_dir_all(file.parent().ok_or("No folder for the canvas.")?).map_err(err)?;
+    // a crash can't leave half a file
+    let draft = file.with_extension("new.json");
+    fs::write(&draft, text).and_then(|_| fs::rename(&draft, &file)).map_err(err)
 }
 
 /// Raw bytes in the body, the file name in the `x-name` header.
@@ -1198,7 +1215,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, take_screenshot, finish_self_test, take_browser_sends
+            pick_folder, export_items, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write
         ])
         .setup(move |app| {
             let checking = launch.checking();

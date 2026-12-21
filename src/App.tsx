@@ -20,6 +20,9 @@ import { useShortcuts } from './shortcuts';
 import { checkSoon, UpdateBar } from './components/Update';
 import { Spotlight } from './components/Spotlight';
 import { Sampler } from './eyedropper';
+import { Studio } from './studio/Studio';
+import { BackToStudio } from './studio/Bars';
+import { useStudio } from './studio/state';
 
 /** Silo's cards, faint: what's above the words in an empty place. */
 function Mark() {
@@ -57,7 +60,7 @@ function useDrops() {
   const [over, setOver] = useState(false);
   useEffect(() => {
     let depth = 0;
-    const foreign = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].some((t) => ['Files', 'text/uri-list', 'text/html', 'text/plain'].includes(t)) && !(e.target as Element | null)?.closest?.('input, textarea');
+    const foreign = (e: DragEvent) => !useStudio.getState().open && !!e.dataTransfer && [...e.dataTransfer.types].some((t) => ['Files', 'text/uri-list', 'text/html', 'text/plain'].includes(t)) && !(e.target as Element | null)?.closest?.('input, textarea');
     const enter = (e: DragEvent) => { if (foreign(e)) { depth++; setOver(true); } };
     const leave = (e: DragEvent) => { if (foreign(e) && --depth <= 0) { depth = 0; setOver(false); } };
     const hover = (e: DragEvent) => { if (foreign(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } };
@@ -92,7 +95,23 @@ export function App() {
   const view = useStore((x) => `${x.info?.libraryPath}|${x.view}`);
   const over = useDrops();
   const hints = useShortcuts();
+  const studio = useStudio((x) => x.open);
   if (!s.ready) return null;
+  if (studio) {
+    return (
+      <div className="fixed inset-0 overflow-hidden bg-bg">
+        <Studio />
+        <Preview />
+        <Libraries />
+        <SettingsWindow />
+        <Confirm />
+        <Toast />
+        <UpdateBar />
+        <Sampler />
+        <MenuHost />
+      </div>
+    );
+  }
   const vars = { '--left': `${s.sidebar ? SIDEBAR : 0}px`, '--right': `${s.inspector ? INSPECTOR : 0}px` } as React.CSSProperties;
   return (
     <div className="fixed inset-0 overflow-hidden bg-bg" data-wall={s.wall} style={vars}>
@@ -104,6 +123,7 @@ export function App() {
       <Sidebar hints={hints} />
       {over && <div className="pointer-events-none fixed inset-2 z-50 rounded-2xl border-2 border-accent bg-accent/5" />}
       <Preview />
+      <BackToStudio />
       <TopRight />
       <Tour />
       <Libraries />
