@@ -5,9 +5,9 @@
 <h1 align="center">Silo</h1>
 
 <p align="center">
-  <b>A fast, calm home for your visual references.</b><br/>
-  Collect images, screenshots, PDFs and videos in your library, lay out your work on an endless canvas, and find anything in seconds.<br/>
-  Everything stays in folders on your own computer. No accounts, no cloud, no subscriptions.
+  <b>A calm home for your visual references, and a canvas to think on.</b><br/>
+  Collect images, screenshots, PDFs and videos in your library, then lay out your ideas on an endless canvas with notes, grids, lists, documents and colours.<br/>
+  Everything stays in folders you choose. No accounts, no subscriptions.
 </p>
 
 <p align="center">
@@ -15,41 +15,42 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/views.gif" alt="Switching between Grid, Canvas and Infinity in Silo" width="900" />
+  <img src="docs/screenshots/views.gif" alt="Switching between the Canvas, the Library as a grid, and the Library as an endless wall" width="900" />
 </p>
 
 ## Why Silo?
 
-- **Canvas and Library, one switch apart.** The **Library** keeps everything you collect, as a tidy **Grid** or one endless **Infinity** wall. The **Canvas** is where you lay the work out: notes, text, pictures, grids, to-do lists, documents, swatches, arrows and folders, in as many **workspaces** as you like. Flip between them with Cmd/Ctrl+1 and 2.
-- **Write on the canvas.** Notes and documents understand Markdown, to-do lists take due dates, and pictures can be cropped, captioned and turned into colour swatches.
-- **Drop anything in.** Drag files or whole folders in, drag images straight from your browser, or paste an image or its link. Silo keeps its own copy and remembers where it came from, YouTube links included.
-- **Boards inside boards.** Organise with collections, nest them, and drag images between them in the sidebar.
-- **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`.
-- **Tags that do the work.** Your Mac can suggest tags for you, and an AI assistant can tag a whole library your way (see below).
-- **Your files, your folders.** Link folders you already have and Silo watches them for changes. Nothing is uploaded anywhere.
-- **Feels good to use.** Images gather into magnetic piles on the canvas, glide into place and give a little wiggle as they settle.
+- **Canvas and Library, one switch apart.** The **Library** keeps everything you collect. The **Canvas** is where you lay the work out. Flip between them with Cmd/Ctrl+1 and 2.
+- **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
+- **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
+- **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
+- **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
+- **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
+- **Drop anything in.** Drag files, folders or images from your browser, or paste an image, a hex code, a web address or a YouTube link.
+- **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`, on the canvas and in the library.
+- **More than one library.** Keep a personal library on your computer and a work one in iCloud Drive or Dropbox, and switch between them.
 
 ## A quick look
 
-| Grid | Canvas |
+| The Canvas | The Library |
 | --- | --- |
-| <img src="docs/screenshots/grid.png" alt="Grid view" /> | <img src="docs/screenshots/canvas.png" alt="Canvas view" /> |
+| <img src="docs/screenshots/canvas.png" alt="The canvas with notes, a picture, swatches, a grid and a to-do list" /> | <img src="docs/screenshots/grid.png" alt="The library as a grid" /> |
 
-| Infinity | Full screen |
+| Grids with columns, spacing and corners | A picture's colours, ready to copy |
 | --- | --- |
-| <img src="docs/screenshots/infinity.png" alt="Infinity view" /> | <img src="docs/screenshots/fullscreen.png" alt="An image full screen" /> |
+| <img src="docs/screenshots/grid-tools.png" alt="A grid's layout settings" /> | <img src="docs/screenshots/colours.png" alt="A picture full screen with its palette and details" /> |
 
-| Details: size, colours, boards and tags | Filter by tag, type or anything you remember |
+| The library beside the canvas | Start blank, or with examples |
 | --- | --- |
-| <img src="docs/screenshots/details.png" alt="Details panel" /> | <img src="docs/screenshots/filter.png" alt="The filter island" /> |
+| <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" /> | <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" /> |
 
-### Find anything in seconds
+| Infinity: one endless wall | Find by tag, type or anything you remember |
+| --- | --- |
+| <img src="docs/screenshots/infinity.png" alt="The library as an endless wall" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" /> |
 
-Press **Cmd/Ctrl+T** for the filter island: pick tags, narrow it to images, GIFs, videos or PDFs, or just start typing. Press **I** to see everything about an image.
-
-<p align="center">
-  <img src="docs/screenshots/find.gif" alt="Filtering by a tag, then opening the details panel" width="720" />
-</p>
+| Everything about a picture | Light or dark |
+| --- | --- |
+| <img src="docs/screenshots/fullscreen.png" alt="A picture full screen with its details" /> | <img src="docs/screenshots/canvas-light.png" alt="The canvas in light mode" /> |
 
 ## Install
 
@@ -58,21 +59,18 @@ Press **Cmd/Ctrl+T** for the filter island: pick tags, narrow it to images, GIFs
    - **Mac:** the `.dmg` file (works on Apple Silicon and Intel)
    - **Windows:** the `.msi` or `.exe` file
    - **Linux:** the `.AppImage` or `.deb` file
-3. Open it and follow the usual install steps.
-
-> **The first time you open it:** early versions aren't signed with paid Apple or Microsoft certificates, so your computer may warn you once.
-> - **Mac:** right-click **Silo** in Applications and choose **Open**.
-> - **Windows:** click **More info**, then **Run anyway**.
-
-Silo checks for new versions when it opens and offers to update itself.
 
 ## Getting started in a minute
 
-1. Open Silo. A short welcome tour shows you around (you can skip it, and find it again in Settings).
-2. Drag some images in, or press **Cmd/Ctrl+O** to import files.
-3. Press **Shift+Cmd/Ctrl+N** to make a board, then drag images onto it in the sidebar.
-4. Switch between **Grid**, **Canvas** and **Infinity** at the top. Click any image to see it full screen.
-5. Press **I** to open the details panel for tags, notes, colours and the source link.
+1. Open Silo. The canvas starts with a **Welcome** workspace: one of everything, each explaining itself. Move it, change it, or delete it.
+2. Press **I** to open the library at the side, and drag a picture onto the canvas.
+3. Switch to the **Library** with **Cmd/Ctrl+2** to collect: drag images in, or press **Cmd/Ctrl+O** to import files. A short tour shows you around there.
+4. Click the workspace name at the top left to make new workspaces, or switch library.
+5. Everything you can change is in **Settings** (Cmd/Ctrl+,).
+
+## More than one library
+
+Each library has its own pictures, boards, tags and canvas workspaces. Make a new one from the library menu (bottom of the library's sidebar, or the workspace menu on the canvas). Choose **Choose a folder…** to keep it somewhere of your own, such as iCloud Drive or Dropbox, so the same library is on every computer you use. Open a library on one computer at a time, so the cloud service never has two copies to merge.
 
 ## Tagging with an AI assistant (optional)
 
@@ -84,31 +82,48 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 
 ## Keyboard shortcuts
 
+**Anywhere**
+
+| Keys | Action |
+| --- | --- |
+| Cmd/Ctrl+1 / 2 | Canvas, Library |
+| Cmd/Ctrl+3 / 4 | Library as a Grid, as Infinity |
+| Cmd/Ctrl+F | Find |
+| Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo / redo |
+| Cmd/Ctrl+, | Settings (every shortcut is listed there too) |
+
+**On the canvas**
+
+| Keys | Action |
+| --- | --- |
+| V | Select |
+| N, T, F, D, G, L | Note, text, folder, document, grid, to-do list |
+| C | Arrow: drag from one thing to another |
+| Q, K, S | Quote, link, colour swatch |
+| P | Add pictures from your computer |
+| I | The library at the side |
+| M or Cmd/Ctrl+U | Magnet on or off |
+| Enter | Open or edit what's chosen |
+| U | Up out of a folder |
+| Cmd/Ctrl+D | Duplicate |
+| Cmd/Ctrl+0 | Show everything |
+
+**In the library**
+
 | Keys | Action |
 | --- | --- |
 | Cmd/Ctrl+O | Import files |
 | Option+Cmd/Ctrl+O | Link a folder |
 | Shift+Cmd/Ctrl+N | New board |
-| Cmd/Ctrl+T | Filter island |
-| Cmd/Ctrl+F | Search |
-| Cmd/Ctrl+1 / 2 | Canvas, Library |
-| Cmd/Ctrl+3 / 4 | Library as a Grid, as Infinity |
+| Cmd/Ctrl+T | Filter |
 | I | Show or hide the details |
 | L | Like or unlike |
 | C | Put on a board |
-| N | Write a note |
 | Shift+Cmd/Ctrl+T | Add tags |
 | Option+Cmd/Ctrl+T | Tag automatically (Mac) |
 | Option+Cmd/Ctrl+C | Crop |
-| V, N, T, F, D, G, L, C | On the canvas: select, note, text, folder, document, grid, to-do list, arrow |
-| I | On the canvas: the library at the side |
-| Space+drag | Pan |
-| Cmd/Ctrl+scroll, Cmd/Ctrl+= / - | Zoom |
-| Cmd/Ctrl+0 | Normal size |
-| Shift+1 | Fit everything on screen |
 | Cmd/Ctrl+S | Let the sidebar hide by itself |
-| Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo / redo |
-| Cmd/Ctrl+, | Settings (all shortcuts are listed there too) |
+
 
 ---
 
@@ -117,11 +132,12 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 Silo is built with [Tauri v2](https://tauri.app) and Rust, with a React 19 + TypeScript front end.
 
 - **Desktop shell:** Tauri v2 (Rust)
-- **Front end:** React 19, TypeScript, Vite, Tailwind CSS
-- **Infinite canvas:** Konva (`react-konva`)
+- **Front end:** React 19, TypeScript, Vite, Tailwind CSS, Zustand
+- **The canvas:** plain HTML elements under a moving camera, saved as `studio/spaces.json` inside each library
+- **The Infinity wall:** Konva (`react-konva`)
 - **Storage and watching:** SQLite (`rusqlite`) and native file watchers (`notify`)
 
-Libraries live in `~/SiloLibrary` (more libraries go in `~/SiloLibraries`, one folder each). `MECHANICS.md` lists the numbers behind how Silo feels: zoom ranges, pile distances, animation timings and so on.
+Libraries live in `~/SiloLibrary` (more libraries go in `~/SiloLibraries`, one folder each, or wherever you choose). `MECHANICS.md` lists the numbers behind how Silo feels: zoom ranges, pile distances, animation timings and so on.
 
 ```bash
 npm install          # install dependencies
