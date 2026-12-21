@@ -390,6 +390,20 @@ fn create_library(app: State<App>, handle: AppHandle, name: String) -> Res<Init>
     change_to(&app, &handle, Library::open(&new_home(&app.new_in, name))?, Some(name))
 }
 
+/// A new library in a folder of the person's choosing: iCloud Drive, Dropbox, a shared drive.
+#[tauri::command(async)]
+fn create_library_at(app: State<App>, handle: AppHandle, name: String, dir: String) -> Res<Init> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Give the library a name first.".into());
+    }
+    let base = Path::new(&dir);
+    if !base.is_dir() {
+        return Err("That folder can't be found.".into());
+    }
+    change_to(&app, &handle, Library::open(&new_home(base, name))?, Some(name))
+}
+
 /// Only what it's called in Silo; its folder keeps its name.
 #[tauri::command(async)]
 fn rename_library(app: State<App>, handle: AppHandle, path: String, name: String) -> Res<Vec<Shelved>> {
@@ -1213,7 +1227,7 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
             pick_folder, export_items, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write
         ])
@@ -1353,7 +1367,7 @@ fn main() {
             let win = win
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true)
-                .traffic_light_position(tauri::LogicalPosition::new(24.0, 30.0));
+                .traffic_light_position(tauri::LogicalPosition::new(24.0, 26.5));
             #[cfg(target_os = "windows")]
             let win = win.always_on_bottom(checking);
             let win = win.build()?;

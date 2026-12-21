@@ -6,16 +6,20 @@ import { useStore, type MenuEntry } from '../store';
 export const isMac = /Mac/.test(navigator.userAgent);
 export const mod = isMac ? '⌘' : 'Ctrl+';
 
-const sizeNow = { w: innerWidth, h: innerHeight };
-let sizeSnap = { ...sizeNow };
+/** The window's size, kept up to date even while nothing on screen asks for it (say, while the canvas is open). */
+let sizeSnap = { w: innerWidth, h: innerHeight };
+const fresh = () => { if (sizeSnap.w !== innerWidth || sizeSnap.h !== innerHeight) sizeSnap = { w: innerWidth, h: innerHeight }; };
+addEventListener('resize', fresh);
 export function useSize() {
   return useSyncExternalStore(
     (cb) => {
-      const f = () => { sizeSnap = { w: innerWidth, h: innerHeight }; cb(); };
+      const f = () => { fresh(); cb(); };
       addEventListener('resize', f);
+      // coming back after the window changed while this was away
+      if (sizeSnap.w !== innerWidth || sizeSnap.h !== innerHeight) queueMicrotask(f);
       return () => removeEventListener('resize', f);
     },
-    () => sizeSnap,
+    () => { fresh(); return sizeSnap; },
   );
 }
 
@@ -122,7 +126,7 @@ export function Confirm() {
   const asks = c.input !== undefined;
   const go = () => { const v = field.current?.value; if (asks && !v?.trim()) return field.current?.focus(); close(); c.run(v); };
   const close = () => useStore.setState({ confirm: null });
-  const no = () => { close(); c.no?.(); };
+  const no = () => { const v = field.current?.value; close(); c.no?.(v); };
   const away = c.close ? close : no;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40" onPointerDown={(e) => e.target === e.currentTarget && away()} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); away(); } }}>
@@ -130,7 +134,7 @@ export function Confirm() {
         <p className="text-[15px] font-semibold">{c.title}</p>
         {c.body && <p className="mt-2 break-words text-[13px] text-muted">{c.body}</p>}
         {asks && <input ref={field} autoFocus defaultValue={c.input} placeholder={c.hint} maxLength={c.hint === 'https://' ? 4000 : 60} onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') go(); if (e.key === 'Escape') no(); }}
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') go(); if (e.key === 'Escape') away(); }}
           className="mt-4 h-9 w-full rounded-lg bg-[var(--field)] px-3 text-left outline-none ring-1 ring-ring" />}
         <div className="mt-5 flex gap-2">
           <button className="h-9 flex-1 rounded-lg bg-[var(--pill-on)] font-medium" onClick={no}>{c.cancel ?? 'Cancel'}</button>

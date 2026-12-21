@@ -4,7 +4,7 @@
  * Pictures are never copied in: an image element only points at a picture in the Silo library.
  */
 export type Head = 'none' | 'arrow' | 'triangle' | 'dot' | 'bar';
-export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow';
+export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow' | 'link' | 'quote';
 export type Font = 'sans' | 'serif' | 'hand';
 
 export interface Task { id: string; text: string; done: boolean; /** yyyy-mm-dd */ due?: string; /** how far it's indented, 0 to 3 */ depth?: number }
@@ -69,6 +69,8 @@ export interface El {
   caption?: string;
   crop?: { x: number; y: number; s: number };
   frame?: string;
+  /** a link card's web address */
+  url?: string;
   /** a grid: the space between its cells, how round their corners are, its heading's colour */
   gap?: number;
   radius?: number;
@@ -85,7 +87,9 @@ export interface El {
 }
 
 export interface Cam { x: number; y: number; k: number }
-export interface Space { id: string; name: string; parent: string | null; cam?: Cam }
+export interface Space { id: string; name: string; parent: string | null; cam?: Cam; color?: string }
+/** A workspace's dot, unless it has been given its own. */
+export const WORKSPACE_COLORS = ['#e0b23c', '#5b9bff', '#4cc38a', '#f0705c', '#b896ea', '#5fc4c9', '#e8937a'];
 
 export interface Doc {
   v: 1;
@@ -130,9 +134,26 @@ export function fresh(kind: Kind, space: string, x: number, y: number, z: number
     case 'grid': return { ...base, w: 228, h: 120, cell: 112, order: [], title: 'Untitled' };
     case 'image': return { ...base, w: 300, h: 300 };
     case 'swatch': return { ...base, w: 150, h: 150, color: '#a47e64', chip: 'fill' };
+    case 'link': return { ...base, w: 320, h: 74, url: '', text: '', color: LINK_COLORS[0] };
+    case 'quote': return { ...base, w: 360, h: 120, text: '', title: '', font: 'serif' };
   }
 }
 
+
+/** The edge of a link card. */
+export const LINK_COLORS = ['#7c8796', '#e0533d', '#e0b23c', '#4cc38a', '#5b9bff', '#b896ea'];
+/** A web address written loosely, made whole; '' when it isn't one. */
+export function asUrl(text: string) {
+  const t = text.trim();
+  if (!t || /\s/.test(t)) return '';
+  if (/^https?:\/\/[^\s.]+\.[^\s]+/i.test(t)) return t;
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return `https://${t}`;
+  return '';
+}
+/** What a link card shows when it hasn't been given a title: the site, then where on it. */
+export function linkTitle(url: string) {
+  try { const u = new URL(url); const path = u.pathname.replace(/\/$/, '').split('/').filter(Boolean).pop(); return `${u.hostname.replace(/^www\./, '')}${path ? ` · ${decodeURIComponent(path).replace(/[-_]+/g, ' ')}` : ''}`; } catch { return url; }
+}
 
 /** Inside a grid: square cells, close together. */
 export const GG = 4;

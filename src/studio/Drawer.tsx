@@ -21,7 +21,7 @@ export async function importPictures() {
 }
 
 export function Drawer() {
-  const open = useStudio((s) => s.drawer && !(s.writing && s.docked));
+  const open = useStudio((s) => s.drawer); // over a document docked at the side, too: you pull a picture, then carry on writing
   const items = useStore((s) => s.items);
   const boards = useStore((s) => s.boards);
   const members = useStore((s) => s.members);
@@ -74,13 +74,12 @@ export function Drawer() {
     commit(next, { selection: [made] });
   };
   return (
-    <aside className="absolute bottom-0 right-0 top-12 z-[22] flex w-[400px] flex-col border-l border-(--s-shade)/[0.06] bg-(--s-panel)/95 backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="flex items-center gap-2 px-4 pb-1 pt-3">
-        <h2 className="flex-1 text-[14px] font-semibold text-(--s-ink)">Library</h2>
-        <button title="Open the whole library, with its boards, tags and views (⌘2)" onClick={() => showStudio(false)} className="h-7 rounded-lg px-2 text-[12px] text-(--s-muted) hover:bg-(--s-shade)/5 hover:text-(--s-ink)">Open full library</button>
+    <aside className="absolute bottom-0 right-0 top-12 z-[32] flex w-[400px] flex-col border-l border-(--s-shade)/[0.06] bg-(--s-panel)/95 shadow-[-16px_0_40px_rgb(0_0_0/0.28)] backdrop-blur [transform:translateZ(0)]" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2 px-4 pb-3 pt-4">
+        <h2 className="flex-1 text-[22px] font-semibold tracking-[-0.01em] text-(--s-ink)">Library</h2>
+        <button title="Open the whole library, with its boards, tags and views (⌘2)" onClick={() => showStudio(false)} className="h-7 rounded-full border border-(--s-shade)/20 px-3 text-[12px] font-medium text-(--s-soft) hover:border-(--s-shade)/40 hover:text-(--s-ink)">Open full library</button>
         <button title="Close (I)" onClick={() => toggleDrawer(false)} className="grid size-7 place-items-center rounded-lg text-(--s-muted) hover:bg-(--s-shade)/5"><X size={16} /></button>
       </div>
-      <p className="px-4 pb-2 text-[12px] text-(--s-muted)">Drag a picture onto the canvas, or click to add it.</p>
       <div className="flex gap-2 px-4 pb-3">
         <label className="flex h-8 flex-1 items-center gap-1.5 rounded-lg bg-(--s-shade)/[0.045] px-2 text-[13px]">
           <Search size={14} className="text-(--s-muted)" />

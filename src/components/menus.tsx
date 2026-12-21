@@ -1,6 +1,6 @@
 import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { backend, native } from '../backend';
-import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
+import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, createLibraryIn, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
 import { addresses } from '../incoming';
 import { isMac } from './bits';
 import { BoardMenu, TagMenu } from './tags';
@@ -89,8 +89,11 @@ export function openAddMenu(at: Omit<MenuState, 'entries'>) {
 }
 
 export const askNewLibrary = () => useStore.setState({ confirm: {
-  title: 'New library', body: 'It starts empty, with images and boards of its own.', action: 'Create', input: '', hint: 'Name',
+  title: 'New library',
+  body: 'It starts empty, with its own images, boards and canvas. Keep it with your other libraries, or choose a folder, like iCloud Drive or Dropbox, to have it on every computer you use.',
+  action: 'Create', input: '', hint: 'Name', cancel: 'Choose a folder…', close: true,
   run: (v) => { if (v?.trim()) void createLibrary(v); },
+  no: (v) => { if (v?.trim()) void createLibraryIn(v); else say('Give the library a name first.'); },
 } });
 const askAddress = () => useStore.setState({ confirm: {
   title: 'Add from the web', body: 'Paste the address of an image, or of a page about one.', action: 'Add', input: '', hint: 'https://',

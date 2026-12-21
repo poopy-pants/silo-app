@@ -1,7 +1,10 @@
 /** The canvas's own state: the spaces, what's chosen, the tool in hand. Saved with the library. */
 import { create } from 'zustand';
+import { useStore } from '../store';
+import { insideSpaces, welcome, welcomeDoc } from './starter';
+import type { Item } from '../types';
 import { backend } from '../backend';
-import { blank, cellOf, fresh, gridLayout, HOME, settleGrid, startCells, uid, within, type Cam, type Doc, type El, type Kind } from './model';
+import { blank, cellOf, cellsOf, fresh, GG, gridLayout, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, uid, within, type Cam, type Cells, type Doc, type El, type Kind } from './model';
 
 export type Tool = 'select' | Kind;
 type Saving = 'saved' | 'saving' | 'failed';
@@ -29,13 +32,24 @@ interface S {
   saving: Saving;
   past: Doc[];
   future: Doc[];
+  canvas: CanvasPrefs;
 }
 
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('silo-studio.prefs') ?? '{}'); } catch { return {}; } })();
-const keepPrefs = () => { const s = useStudio.getState(); try { localStorage.setItem('silo-studio.prefs', JSON.stringify({ magnet: s.magnet, open: s.open, drawer: s.drawer, docked: s.docked })); } catch { /* */ } };
+const keepPrefs = () => { const s = useStudio.getState(); try { localStorage.setItem('silo-studio.prefs', JSON.stringify({ ...prefs, magnet: s.magnet, open: s.open, drawer: s.drawer, docked: s.docked, space: s.space, ...s.canvas })); } catch { /* */ } };
+
+/** The canvas's own settings, in Settings › Canvas. */
+export interface CanvasPrefs {
+  /** which half opens first: where you were, or always the same one */
+  opensOn: 'last' | 'canvas' | 'library';
+  /** new notes; new grids' spacing and corners */
+  noteColor: string; gridGap: number; gridRadius: number;
+}
+export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, gridRadius: 0 };
 
 export const useStudio = create<S>(() => ({
-  loaded: null, open: prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
+  canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
+  loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [],
 }));
@@ -43,13 +57,17 @@ const get = useStudio.getState, set = useStudio.setState;
 
 // ---------------------------------------------------------------- loading and saving
 
-export async function loadStudio(library: string) {
+export async function loadStudio(library: string, pics: Item[] = []) {
   let doc = blank();
   try {
     const text = await backend.studioRead();
     if (text) { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; }
+    // a library with no canvas yet starts on the welcome one
+    else doc = welcomeDoc(HOME, blank, pics);
   } catch { /* a new one */ }
-  set({ loaded: library, doc, space: HOME, cam: doc.spaces[HOME].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, past: [], future: [], saving: 'saved' });
+  // back in the workspace (or folder) you were in last
+  const space = prefs.space && doc.spaces[prefs.space] ? prefs.space as string : HOME;
+  set({ loaded: library, doc, space, cam: doc.spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, past: [], future: [], saving: 'saved' });
 }
 
 let timer = 0;
@@ -94,6 +112,7 @@ const fixSpace = () => { if (!get().doc.spaces[get().space]) set({ space: HOME }
 
 export const topZ = (doc: Doc, space: string) => Math.max(0, ...Object.values(doc.els).filter((e) => e.space === space).map((e) => e.z)) + 1;
 export const setTool = (tool: Tool) => set({ tool, editing: null });
+export const setCanvas = (patch: Partial<CanvasPrefs>) => { set({ canvas: { ...get().canvas, ...patch } }); keepPrefs(); };
 export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
 export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on }); keepPrefs(); };
 export const toggleDocked = (on = !get().docked) => { set({ docked: on }); keepPrefs(); };
@@ -113,10 +132,12 @@ let besideHook: ((d: Doc, id: string) => Doc) | null = null;
 export const onAdd = (f: (d: Doc, id: string) => Doc) => { besideHook = f; };
 
 export function add(kind: Kind, x: number, y: number, extra: Partial<El> = {}) {
-  const s = get(), e = { ...fresh(kind, s.space, x, y, topZ(s.doc, s.space)), ...extra };
+  const s = get(), c = s.canvas;
+  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}), ...(c.gridRadius ? { radius: c.gridRadius } : {}) } : {};
+  const e = { ...fresh(kind, s.space, x, y, topZ(s.doc, s.space)), ...mine, ...extra };
   const doc = { ...s.doc, els: { ...s.doc.els, [e.id]: e }, spaces: { ...s.doc.spaces } };
   if (kind === 'folder') { const sp = uid(); e.open = sp; doc.spaces[sp] = { id: sp, name: e.text ?? 'Folder', parent: s.space }; }
-  commit(besideHook ? besideHook(doc, e.id) : doc, { selection: [e.id], tool: 'select', editing: ['note', 'text', 'folder', 'grid', 'todo'].includes(kind) ? e.id : null, ...(kind === 'doc' ? { writing: e.id } : {}) });
+  commit(besideHook ? besideHook(doc, e.id) : doc, { selection: [e.id], tool: 'select', editing: ['note', 'text', 'folder', 'grid', 'todo', 'link', 'quote', 'swatch'].includes(kind) ? e.id : null, ...(kind === 'doc' ? { writing: e.id } : {}) });
   return e;
 }
 
@@ -175,11 +196,16 @@ export function enter(space: string) {
   if (!s.doc.spaces[space]) return;
   const spaces = { ...s.doc.spaces, [s.space]: { ...s.doc.spaces[s.space], cam: s.cam } };
   set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select' });
-  save();
+  save(); keepPrefs();
 }
 
 /** Workspaces: the canvases at the top, each with its own folders inside. */
 export const workspaces = (d: Doc) => Object.values(d.spaces).filter((x) => !x.parent);
+export const dotOf = (d: Doc, id: string) => d.spaces[id]?.color ?? WORKSPACE_COLORS[Math.max(0, workspaces(d).findIndex((w) => w.id === id)) % WORKSPACE_COLORS.length];
+export function colourWorkspace(id: string, color: string) {
+  const d = get().doc;
+  if (d.spaces[id]) commit({ ...d, spaces: { ...d.spaces, [id]: { ...d.spaces[id], color } } });
+}
 export function rootOf(d: Doc, space: string) {
   let sp = d.spaces[space];
   while (sp?.parent && d.spaces[sp.parent]) sp = d.spaces[sp.parent];
@@ -189,6 +215,16 @@ export function newWorkspace(name: string) {
   const s = get(), id = uid();
   const here = { ...s.doc.spaces[s.space], cam: s.cam };
   commit({ ...s.doc, spaces: { ...s.doc.spaces, [s.space]: here, [id]: { id, name: name.trim() || 'Workspace', parent: null } } });
+  enter(id);
+}
+/** The welcome canvas again, as a workspace of its own. */
+export function addWelcome(pics: Item[] = [], wanted = '') {
+  const s = get(), id = uid(), w = welcome(id, pics);
+  // its own name: Welcome, then Welcome 2, and so on
+  const names = new Set(workspaces(s.doc).map((x) => x.name));
+  let name = wanted.trim() || 'Welcome';
+  if (!wanted.trim()) for (let n = 2; names.has(name); n++) name = `Welcome ${n}`;
+  commit({ ...s.doc, spaces: { ...s.doc.spaces, [s.space]: { ...s.doc.spaces[s.space], cam: s.cam }, [id]: { id, name, parent: null, cam: w.cam }, ...insideSpaces(w.els, id) }, els: { ...s.doc.els, ...w.els } });
   enter(id);
 }
 export function renameWorkspace(id: string, name: string) {
@@ -267,6 +303,42 @@ export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
 /** For a grid: its height as laid out. */
 export const gridHeight = (g: El, doc: Doc) => gridLayout(g, doc.els).h;
 
+/** A grid made this many columns wide: what's in it is scaled to fit, and anything that no longer fits moves down. */
+export function setGridColumns(grid: string, n: number) {
+  const d = get().doc, g = d.els[grid];
+  if (!g || n < 1) return;
+  const cells = cellsOf(g, d.els), now = Math.max(1, ...Object.values(cells).map((q) => q.c + q.w));
+  if (n === now) return;
+  const f = n / now, els = { ...d.els }, squeezed: string[] = [];
+  // row by row: what starts on a row shares out the new width; what can't fit even at one column each goes down
+  const rows = new Map<number, [string, Cells][]>();
+  for (const [id, q] of Object.entries(cells)) rows.set(q.r, [...(rows.get(q.r) ?? []), [id, q]]);
+  for (const list of rows.values()) {
+    list.sort((a, b) => a[1].c - b[1].c);
+    const ws = list.map(([, q]) => Math.max(1, Math.round(q.w * f)));
+    // too wide: take a column off the widest until it fits, or everything is one column
+    while (ws.reduce((a, b) => a + b, 0) > n && ws.some((w) => w > 1)) ws[ws.indexOf(Math.max(...ws))]--;
+    let c = Math.min(Math.floor(list[0][1].c * f + 1e-4), Math.max(0, n - ws.reduce((a, b) => a + b, 0)));
+    list.forEach(([id], i) => {
+      if (c + ws[i] > n) { c = 0; squeezed.push(id); }
+      els[id] = { ...els[id], gc: c, gw: ws[i] };
+      c += ws[i];
+    });
+  }
+  settleGrid(els, grid, squeezed);
+  commit({ ...d, els });
+}
+
+/** Words in a grid that need more (or fewer) rows: it takes them, and the rows below move. Undo needn't know. */
+export function fitInGrid(id: string, rows: number) {
+  const d = get().doc, e = d.els[id];
+  if (!e?.in || !d.els[e.in] || (e.gh ?? 1) === rows) return;
+  const els = { ...d.els, [id]: { ...e, gh: rows } };
+  settleGrid(els, e.in, [id], 'rows');
+  set({ doc: { ...d, els } });
+  save();
+}
+
 /** A change Undo needn't know about: a note or text growing to fit its words. */
 export function quiet(id: string, p: Partial<El>) {
   const d = get().doc;
@@ -274,3 +346,6 @@ export function quiet(id: string, p: Partial<El>) {
   set({ doc: { ...d, els: { ...d.els, [id]: { ...d.els[id], ...p } } } });
   save();
 }
+
+// for checks while developing: reach the canvas from the console
+if (import.meta.env.DEV) (window as unknown as { studio: unknown }).studio = { useStudio, add, commit, intoGrid, outOfGrids };

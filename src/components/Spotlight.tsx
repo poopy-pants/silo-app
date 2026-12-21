@@ -54,8 +54,15 @@ function Bar() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+    // a click anywhere else puts it away too (the filter stays); not a click on its own button, or in a menu it opened
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest || t.closest('[data-spotlight], [data-search-open], [data-search], [role="menu"]') || useStore.getState().menu) return;
+      close();
+    };
     addEventListener('keydown', key, true);
-    return () => removeEventListener('keydown', key, true);
+    addEventListener('pointerdown', away, true);
+    return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', away, true); };
   }, []);
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();

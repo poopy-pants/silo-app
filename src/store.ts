@@ -1,6 +1,6 @@
 import { setAloft, type Flight } from './flight';
 import { create } from 'zustand';
-import { backend } from './backend';
+import { backend, native } from './backend';
 import { boardSize, centredRows, docBounds, grow, overlaps, textRect, uid, union } from './geometry';
 import { forget, forgetSmall, tryAgain } from './images';
 import { inOrder, neat, pilesOf } from './piles';
@@ -84,7 +84,7 @@ interface State {
   /** a question; with `input`, one that's answered in words */
   confirm: { title: string; body: string; action: string; input?: string; hint?: string; run: (text?: string) => void;
     /** the other answer, instead of Cancel, and what it does; `gentle`: nothing is lost either way */
-    cancel?: string; no?: () => void; gentle?: boolean;
+    cancel?: string; no?: (text?: string) => void; gentle?: boolean;
     /** clicking away answers nothing, rather than giving the other answer */
     close?: boolean } | null;
   /** the window for editing libraries */
@@ -1267,6 +1267,12 @@ async function change(open: () => Promise<Init>) {
 }
 export const switchLibrary = (path: string) => change(() => backend.openLibrary(path));
 export const createLibrary = (name: string) => change(() => backend.createLibrary(name));
+/** A new library in a folder the person picks: a cloud folder keeps it on every computer they use. */
+export async function createLibraryIn(name: string) {
+  const dir = native ? await backend.pickLibrary().catch(() => null) : '';
+  if (dir === null) return; // they changed their mind
+  return change(() => (dir ? backend.createLibraryAt(name, dir) : backend.createLibrary(name)));
+}
 export async function findLibrary() {
   try {
     const path = await backend.pickLibrary();
@@ -1423,3 +1429,6 @@ async function fromBrowser(raw: string) {
   if (to === 'none') return say(`Saved from ${site || 'the browser'}`);
   set((s) => ({ toast: null, fromBrowser: s.fromBrowser ? { ids: [...s.fromBrowser.ids, ...ids], site } : { ids, site } }));
 }
+
+// for checks while developing: reach the library from the console
+if (import.meta.env.DEV) (window as unknown as { silo: unknown }).silo = useStore;

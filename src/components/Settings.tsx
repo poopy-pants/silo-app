@@ -1,6 +1,6 @@
 /** The Settings window: pages down the left, cards of choices on the right. Only what really does something is here. */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { ArrowDownToLine, ChevronDown, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { ArrowDownToLine, ChevronDown, LayoutDashboard, PenTool, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
 import { backend, native } from '../backend';
 import { ACTIONS, actionFor, caps, comboFor, comboOf, isFixed } from '../keys';
 import { ACCENTS, type Accent } from '../look';
@@ -13,6 +13,7 @@ import { below, isMac } from './bits';
 import { askNewLibrary } from './menus';
 import { version } from '../../package.json';
 import { checkUpdates } from './Update';
+import { CanvasKeys, useCanvasCards, Workspaces } from './CanvasSettings';
 
 /** `reset`: puts it back to how Silo comes; only there when it's been changed */
 export interface RowDef { label: string; hint?: string; control: ReactNode; words?: string; reset?: () => void }
@@ -23,20 +24,20 @@ interface Page { id: string; label: string; icon: ComponentType<{ size?: number;
 
 export function Toggle({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`relative h-5 w-11 shrink-0 rounded-full transition-colors duration-150 ${on ? 'bg-accent' : 'bg-fg/15'}`}>
-      <span className="absolute top-0.5 h-4 w-6 rounded-full bg-white shadow transition-[left] duration-150" style={{ left: on ? 18 : 2 }} />
+    <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`relative h-[22px] w-10 shrink-0 rounded-full transition-colors duration-150 ${on ? 'bg-accent' : 'bg-(--s-shade)/15'}`}>
+      <span className="absolute top-[3px] size-4 rounded-full bg-white shadow transition-[left] duration-150" style={{ left: on ? 21 : 3 }} />
     </button>
   );
 }
 export function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T; options: [T, string][]; set: (v: T) => void }) {
   return (
     <button aria-label={label} aria-haspopup="menu" onClick={(e) => useStore.setState({ menu: { ...below(e, true), entries: options.map(([v, name]) => ({ label: name, checked: v === value, run: () => set(v) })) } })}
-      className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg pl-2.5 pr-1.5 text-[13px] hover:bg-fg/10">
-      {options.find((o) => o[0] === value)?.[1] ?? options[0][1]}<ChevronsUpDown size={14} className="opacity-70" />
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] pl-3 pr-2 text-[13px] ring-1 ring-(--s-shade)/10 hover:bg-(--s-shade)/[0.05]">
+      {options.find((o) => o[0] === value)?.[1] ?? options[0][1]}<ChevronsUpDown size={14} strokeWidth={1.6} className="opacity-70" />
     </button>
   );
 }
-function Slider({ label, value, most, set }: { label: string; value: number; most: number; set: (v: number) => void }) {
+export function Slider({ label, value, most, set }: { label: string; value: number; most: number; set: (v: number) => void }) {
   return (
     <span className="flex shrink-0 items-center gap-3">
       <input type="range" aria-label={label} min={0} max={most} step={1} value={value} onChange={(e) => set(+e.target.value)} className="bar w-[148px]" style={{ '--part': value / most } as React.CSSProperties} />
@@ -45,18 +46,18 @@ function Slider({ label, value, most, set }: { label: string; value: number; mos
   );
 }
 export function Push({ children, onClick, red }: { children: ReactNode; onClick: (e: React.MouseEvent) => void; red?: boolean }) {
-  return <button onClick={onClick} className={`h-7 shrink-0 rounded-full border px-3 text-[13px] font-medium ${red ? 'border-danger/35 text-danger hover:bg-danger/10' : 'border-fg/15 hover:bg-fg/10'}`}>{children}</button>;
+  return <button onClick={onClick} className={`h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium ${red ? 'border-danger/35 text-danger hover:bg-danger/10' : 'border-(--s-shade)/20 text-(--s-ink) hover:border-(--s-shade)/40'}`}>{children}</button>;
 }
 
 export function Row({ r }: { r: RowDef }) {
   return (
-    <div data-setting={r.label} className="mx-4 flex min-h-[45px] items-center gap-4 border-t border-fg/[0.07] py-2 first:border-t-0">
+    <div data-setting={r.label} className="mx-4 flex min-h-[50px] items-center gap-4 border-t border-(--s-shade)/[0.06] py-2.5 first:border-t-0">
       <div className="min-w-0 flex-1">
         <div className="text-[13.5px] font-medium">{r.label}</div>
         {r.hint && <div className="mt-0.5 break-words text-[12px] leading-[16px] text-muted">{r.hint}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2" style={{ maxWidth: '62%' }}>
-        {r.reset && <button data-reset title={`Reset “${r.label}” to how it was at first`} aria-label={`Reset ${r.label}`} onClick={r.reset} className="pop grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-fg/10 hover:text-fg"><RotateCcw size={13} strokeWidth={2} /></button>}
+        {r.reset && <button data-reset title={`Reset “${r.label}” to how it was at first`} aria-label={`Reset ${r.label}`} onClick={r.reset} className="pop grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-fg/10 hover:text-fg"><RotateCcw size={13} strokeWidth={1.7} /></button>}
         {r.control}
       </div>
     </div>
@@ -65,16 +66,16 @@ export function Row({ r }: { r: RowDef }) {
 export function Card({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
   return (
     <section className="mb-5">
-      {title && <h3 className="mb-2 pl-1 text-[12.5px] font-medium text-muted">{title}</h3>}
-      <div className="rounded-2xl border border-fg/[0.07] bg-[var(--card)]">{children}</div>
+      {title && <h3 className="mb-2 pl-1 text-[12px] font-semibold text-(--s-muted)">{title}</h3>}
+      <div className="rounded-[14px] bg-(--s-card) shadow-(--s-edge)">{children}</div>
       {note && <p className="mt-2 pl-1 text-[12px] leading-[16px] text-muted">{note}</p>}
     </section>
   );
 }
 export function Field({ label, value, set, className = '' }: { label: string; value: string; set: (v: string) => void; className?: string }) {
   return (
-    <label className={`flex items-center gap-2 rounded-full bg-fg/[0.07] px-3 ${className}`}>
-      <Search size={14} className="shrink-0 text-muted" />
+    <label className={`flex items-center gap-2 rounded-[10px] bg-(--s-shade)/[0.06] px-3 ${className}`}>
+      <Search size={14} strokeWidth={1.7} className="shrink-0 text-muted" />
       <input aria-label={label} placeholder={label} value={value} spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.stopPropagation(); set(''); } }}
         className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted" />
     </label>
@@ -197,6 +198,7 @@ function usePages(): Page[] {
   const items = useStore((s) => s.items);
   const boards = useStore((s) => s.boards.length);
   const all = Object.values(items);
+  const canvas = useCanvasCards();
 
   /** Back to how Silo comes, for what's been changed from that. */
   const back = (k: keyof Settings) => (st[k] !== DEFAULTS[k] ? () => setting({ [k]: DEFAULTS[k] }) : undefined);
@@ -231,8 +233,8 @@ function usePages(): Page[] {
         flip('Wiggle', 'wiggle', 'Images sway a little as they move and settle.'),
         flip('Reduce motion', 'calm', 'Images go straight to their place, without gliding or wiggling.'),
       ] },
-      { title: 'Views', rows: [
-        flip('Same view everywhere', 'keepMode', 'Off: each board and folder remembers whether it was in Grid, Canvas or Infinity.'),
+      { title: 'Library views', rows: [
+        flip('Same view everywhere', 'keepMode', 'Off: each board and folder in the library remembers whether it was in Grid or Infinity.'),
       ] },
       { rows: [{ label: 'Reset every setting', control: <Push red onClick={reset}>Reset…</Push> }] },
     ] },
@@ -243,7 +245,7 @@ function usePages(): Page[] {
           {(Object.keys(ACCENTS) as Accent[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: ACCENTS[k].accent, boxShadow: accent === k ? `0 0 0 2px var(--card), 0 0 0 4px ${ACCENTS[k].ring}` : undefined }} />)}
         </span>
       ) }] },
-      { title: 'Images', note: 'Spacing is for Grid and Infinity. Names, sizes and hearts show in Grid.', rows: [
+      { title: 'Images in the library', note: 'Spacing is for Grid and Infinity. Names, sizes and hearts show in Grid.', rows: [
         { label: 'Grid layout', reset: layout !== 'masonry' ? () => useStore.setState({ gridLayout: 'masonry' }) : undefined, control: <Choice label="Grid layout" value={layout} set={(gridLayout) => useStore.setState({ gridLayout })} options={[['rows', 'Rows'], ['masonry', 'Columns'], ['square', 'Squares']]} /> },
         { label: 'Corner radius', words: 'rounded', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },
         { label: 'Spacing', words: 'gap', reset: back('gap'), control: <Slider label="Spacing" value={st.gap} most={40} set={(gap) => setting({ gap })} /> },
@@ -254,13 +256,14 @@ function usePages(): Page[] {
         flip('Show dimensions', 'sizes'),
       ] },
       { title: 'Interface', rows: [
-        pick('Top bar background', 'bar', [['blur', 'Soft blur'], ['gradient', 'Gradient'], ['none', 'None']]),
         flip(`Zoom with ${isMac ? '⌘' : 'the Windows key'} and scroll`, 'scrollZoom', 'Pinching always zooms.'),
         flip('Remember scroll position', 'keepScroll', 'Coming back to a place in Grid, you are where you left off.'),
       ] },
       { title: 'Sidebar', rows: [shows('Linked folders', 'linked'), shows('Collections', 'collections'), shows('Smart folders', 'smart'), shows('Tags', 'tags'), shows('Colour tags', 'colours')] },
     ] },
-    { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, body: <Shortcuts /> },
+    { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, body: <><Shortcuts /><CanvasKeys /></> },
+    { id: 'canvas', label: 'Canvas', icon: PenTool, group: 'Canvas', cards: canvas },
+    { id: 'workspaces', label: 'Workspaces', icon: LayoutDashboard, group: 'Canvas', body: <Workspaces /> },
     { id: 'collections', label: 'Collections', icon: GalleryVerticalEnd, group: 'Library', cards: [
       { title: 'Show in the sidebar', rows: [shows('Uncategorised', 'inbox'), shows('Favourites', 'favorites'), shows('Bin', 'trash')] },
     ], body: <><h3 className="mb-2 pl-1 text-[12.5px] font-medium text-muted">Boards</h3><Boards /></> },
@@ -278,7 +281,7 @@ function usePages(): Page[] {
       ] },
     ] },
     { id: 'media', label: 'Media', icon: Image, group: 'Library', cards: [
-      { title: 'GIFs and videos', note: `In Grid, Canvas and Infinity. Videos play without sound until you open them.${native ? '' : ' In this preview GIFs always play in Grid.'}`, rows: [pick('Play by themselves', 'gifs', [['hover', 'Under the mouse'], ['always', 'Always, in Grid'], ['never', 'Never']])] },
+      { title: 'GIFs and videos', note: `In the library's Grid and Infinity. Videos play without sound until you open them.${native ? '' : ' In this preview GIFs always play in Grid.'}`, rows: [pick('Play by themselves', 'gifs', [['hover', 'Under the mouse'], ['always', 'Always, in Grid'], ['never', 'Never']])] },
     ] },
     { id: 'mcp', label: 'MCP', icon: Plug, group: 'Silo', body: <AssistantsPage /> },
     { id: 'about', label: 'About', icon: Info, group: 'Silo', cards: [
@@ -323,28 +326,28 @@ function Window({ at }: { at: string }) {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/45" onPointerDown={(e) => e.target === e.currentTarget && configure(null)}>
-      <div data-settings={page.id} role="dialog" aria-label="Settings" className="pop flex overflow-hidden rounded-2xl shadow-[0_0_0_1px_var(--line),0_24px_80px_rgb(0_0_0/0.55)]" style={{ width: 'min(860px, 94vw)', height: 'min(720px, 86vh)' }}>
-        <nav className="flex w-[176px] shrink-0 flex-col border-r border-fg/[0.08] bg-[var(--nav)] px-2.5 pb-3 pt-3">
-          <Field label="Search settings" value={query} set={setQuery} className="mb-3 h-[33px] shrink-0" />
+      <div data-settings={page.id} role="dialog" aria-label="Settings" className="pop flex overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(255_255_255/0.07),0_24px_80px_rgb(0_0_0/0.5)]" style={{ width: 'min(860px, 94vw)', height: 'min(720px, 86vh)' }}>
+        <nav className="flex w-[190px] shrink-0 flex-col bg-(--s-panel) px-3 pb-3 pt-4">
+          <Field label="Search settings" value={query} set={setQuery} className="mb-3 h-9 shrink-0" />
           {pages.map((p) => {
             const head = p.group !== group ? p.group : undefined;
             group = p.group;
             const on = !q && p === page;
             return (
               <div key={p.id}>
-                {head && <div className="mb-1 mt-4 px-2.5 text-[11.5px] font-medium text-[var(--faint)]">{head}</div>}
-                <button data-page={p.id} aria-current={on || undefined} onClick={() => { setQuery(''); configure(p.id); }} className={`flex h-8 w-full items-center gap-2.5 rounded-full px-2.5 text-[14px] ${on ? 'bg-accent text-white' : 'hover:bg-fg/[0.07]'}`}>
-                  <p.icon size={17} strokeWidth={1.7} className="shrink-0" />{p.label}
+                {head && <div className="mb-1 mt-5 px-2.5 text-[11px] font-semibold uppercase tracking-wide text-(--s-muted)">{head}</div>}
+                <button data-page={p.id} aria-current={on || undefined} onClick={() => { setQuery(''); configure(p.id); }} className={`flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] ${on ? 'bg-(--s-shade)/[0.09] font-medium text-(--s-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)'}`}>
+                  <p.icon size={17} strokeWidth={1.6} className="shrink-0" />{p.label}
                 </button>
               </div>
             );
           })}
           <button data-hud-version onClick={() => { setQuery(''); configure('about'); }} className="mt-auto self-start px-2.5 pt-3 text-[12px] text-[var(--faint)] hover:text-fg">Silo {version}</button>
         </nav>
-        <div className="relative min-w-0 flex-1 bg-[var(--page)]">
-          <button title="Close (Esc)" aria-label="Close" onClick={() => configure(null)} className="absolute right-4 top-4 z-10 grid size-7 place-items-center rounded-full bg-fg/[0.08] text-muted hover:text-fg"><X size={15} /></button>
-          <div ref={body} className="scroll h-full overflow-y-auto px-8 pb-8 pt-7">
-            <h2 className="mb-5 text-[22px] font-bold">{q ? 'Results' : page.label}</h2>
+        <div className="relative min-w-0 flex-1 bg-(--s-paper)">
+          <button title="Close (Esc)" aria-label="Close" onClick={() => configure(null)} className="absolute right-4 top-4 z-10 grid size-8 place-items-center rounded-[10px] text-(--s-muted) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)"><X size={16} strokeWidth={1.7} /></button>
+          <div ref={body} className="scroll h-full overflow-y-auto px-9 pb-9 pt-8">
+            <h2 className="mb-6 text-[24px] font-semibold tracking-[-0.01em]">{q ? 'Results' : page.label}</h2>
             {q ? (
               <>
                 {found.map((c) => <Card key={c.key} title={c.title}>{c.rows.map((r) => <Row key={r.label} r={r} />)}</Card>)}

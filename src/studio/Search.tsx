@@ -72,8 +72,14 @@ export function Search() {
       else if (e.key === 'Escape' && useFind.getState().open) { e.preventDefault(); e.stopImmediatePropagation(); setF({ open: false }); }
     };
     const ask = () => setF({ open: true });
-    addEventListener('keydown', key, true); addEventListener('studio-search', ask);
-    return () => { removeEventListener('keydown', key, true); removeEventListener('studio-search', ask); };
+    // a click anywhere else puts it away; what's chosen stays, as chips at the top
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!useFind.getState().open || !t?.closest || t.closest('[data-studio-find], [aria-label^="Find anything"], [data-find-chips]')) return;
+      setF({ open: false });
+    };
+    addEventListener('keydown', key, true); addEventListener('studio-search', ask); addEventListener('pointerdown', away, true);
+    return () => { removeEventListener('keydown', key, true); removeEventListener('studio-search', ask); removeEventListener('pointerdown', away, true); };
   }, []);
   // every tag there is, most used first
   const counts = useMemo(() => {
@@ -127,7 +133,7 @@ export function Search() {
   const cloud = counts.filter(([t]) => !chosen.has(t)).slice(0, 36);
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[60px] z-[45] flex justify-center px-24">
-      <div className="pointer-events-auto flex max-h-[min(460px,62vh)] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl bg-(--s-panel) text-(--s-ink) shadow-[0_18px_60px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.06)]" onPointerDown={(e) => e.stopPropagation()}>
+      <div data-studio-find className="pointer-events-auto flex max-h-[min(460px,62vh)] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl bg-(--s-panel) text-(--s-ink) shadow-[0_18px_60px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.06)]" onPointerDown={(e) => e.stopPropagation()}>
         {typed ? (
           <div role="listbox" className="flex flex-col-reverse border-b border-(--s-shade)/10 p-2 text-[13.5px]">
             {found.map(([t, n], i) => (

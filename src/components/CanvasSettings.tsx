@@ -1,0 +1,77 @@
+/** Settings for the canvas: how it starts, what new things look like, the workspaces, and its keys. */
+import { useShallow } from 'zustand/react/shallow';
+import { useStore } from '../store';
+import { NOTE_COLORS, GG } from '../studio/model';
+import { askNewWorkspace } from '../studio/NewWorkspace';
+import { dotOf, CANVAS_DEFAULTS, enter, newWorkspace, removeWorkspace, renameWorkspace, rootOf, setCanvas, showStudio, toggleDocked, toggleDrawer, toggleMagnet, useStudio, workspaces } from '../studio/state';
+import { Card, Choice, Push, Row, Slider, Toggle, type RowDef } from './Settings';
+import { isMac } from './bits';
+
+const mod = isMac ? '⌘' : 'Ctrl+';
+
+/** The rows of Settings › Canvas, as cards. */
+export function useCanvasCards(): { title?: string; note?: string; rows: RowDef[] }[] {
+  const s = useStudio(useShallow((x) => ({ c: x.canvas, magnet: x.magnet, drawer: x.drawer, docked: x.docked })));
+  const c = s.c;
+  const back = <K extends keyof typeof c>(k: K) => (c[k] !== CANVAS_DEFAULTS[k] ? () => setCanvas({ [k]: CANVAS_DEFAULTS[k] }) : undefined);
+  return [
+    { title: 'Opening Silo', rows: [
+      { label: 'Opens on', words: 'start canvas library', reset: back('opensOn'), control: <Choice label="Opens on" value={c.opensOn} set={(opensOn) => setCanvas({ opensOn })} options={[['last', 'Where I left off'], ['canvas', 'The canvas'], ['library', 'The library']]} /> },
+      { label: 'Library at the side of the canvas', hint: `To drag pictures from. Press I on the canvas to show or hide it.`, control: <Toggle label="Library at the side" on={s.drawer} set={(on) => toggleDrawer(on)} /> },
+    ] },
+    { title: 'Working', rows: [
+      { label: 'Magnet', hint: `Things line up with each other as you move them. M or ${mod}U turns it on or off.`, words: 'snap align', control: <Toggle label="Magnet" on={s.magnet} set={(on) => { if (on !== s.magnet) toggleMagnet(); }} /> },
+      { label: 'Write documents at the side', hint: 'Off: a document opens in the middle, over the canvas.', words: 'docked panel', control: <Toggle label="Write documents at the side" on={s.docked} set={(on) => toggleDocked(on)} /> },
+    ] },
+    { title: 'New things', rows: [
+      { label: 'Colour of new notes', words: 'sticky note', reset: back('noteColor'), control: (
+        <span className="flex gap-2">
+          {NOTE_COLORS.map((n, i) => <button key={n} title={n} aria-label={`Notes in ${n}`} aria-pressed={c.noteColor === n} onClick={() => setCanvas({ noteColor: n })} className="size-5 rounded-full" style={{ background: `var(--s-note-${i})`, boxShadow: c.noteColor === n ? '0 0 0 2px var(--card), 0 0 0 4px var(--ring)' : 'inset 0 0 0 1px rgb(0 0 0 / .15)' }} />)}
+        </span>
+      ) },
+      { label: 'Spacing in new grids', words: 'gap grid', reset: back('gridGap'), control: <Slider label="Spacing in new grids" value={c.gridGap} most={24} set={(gridGap) => setCanvas({ gridGap })} /> },
+      { label: 'Corners in new grids', words: 'radius rounded grid', reset: back('gridRadius'), control: <Slider label="Corners in new grids" value={c.gridRadius} most={24} set={(gridRadius) => setCanvas({ gridRadius })} /> },
+    ], note: `A grid you already have keeps its own spacing and corners; change those on the grid itself. New grids start at ${GG} pt spacing.` },
+  ];
+}
+
+/** Settings › Workspaces: each one, to open, rename or delete. */
+export function Workspaces() {
+  const doc = useStudio((x) => x.doc), space = useStudio((x) => x.space);
+  const all = workspaces(doc), here = rootOf(doc, space);
+  const count = (id: string) => Object.values(doc.els).filter((e) => e.kind !== 'arrow' && rootOf(doc, e.space) === id).length;
+  const ask = (title: string, input: string, action: string, run: (t: string) => void, body = '') => useStore.setState({ confirm: { title, body, action, input, run: (t) => run(t ?? '') } });
+  return (
+    <>
+      <Card note="Each workspace is a canvas of its own, with its own folders. Switch between them from the name at the top left of the canvas.">
+        {all.map((w) => (
+          <div key={w.id} data-workspace={w.name} className="mx-4 flex min-h-[52px] items-center gap-2 border-t border-fg/[0.07] first:border-t-0">
+            <span className="ml-1 mr-2.5 size-2.5 shrink-0 rounded-full" style={{ background: dotOf(doc, w.id) }} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13.5px] font-medium">{w.name}{w.id === here && <span className="ml-2 text-[12px] font-normal text-muted">open now</span>}</div>
+              <div className="text-[12px] leading-4 text-muted">{count(w.id)} {count(w.id) === 1 ? 'thing' : 'things'} on it</div>
+            </div>
+            <Push onClick={() => { if (w.id !== here) enter(w.id); useStore.setState({ configuring: null, preview: null }); showStudio(true); }}>Open</Push>
+            <Push onClick={() => ask('Rename workspace', w.name, 'Rename', (t) => renameWorkspace(w.id, t))}>Rename…</Push>
+            {all.length > 1 && <Push red onClick={() => useStore.setState({ confirm: { title: `Delete “${w.name}”?`, body: 'Everything on it goes too, with its folders. Pictures stay in your library. You can undo this on the canvas.', action: 'Delete', run: () => removeWorkspace(w.id) } })}>Delete…</Push>}
+          </div>
+        ))}
+      </Card>
+      <Push onClick={() => askNewWorkspace()}>New workspace…</Push>
+    </>
+  );
+}
+
+/** The canvas's own keys, which stay as they are. */
+const CANVAS_KEYS: [string, string][] = [
+  ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
+  ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'],
+  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Show everything'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
+];
+export function CanvasKeys() {
+  return (
+    <Card title="On the canvas" note="These keys belong to the canvas and can't be changed.">
+      {CANVAS_KEYS.map(([k, label]) => <Row key={k + label} r={{ label, control: <span className="grid h-7 min-w-[64px] place-items-center rounded-lg border border-fg/10 bg-[var(--key)] px-2 text-[13px] text-muted">{k}</span> }} />)}
+    </Card>
+  );
+}

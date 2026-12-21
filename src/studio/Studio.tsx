@@ -8,7 +8,8 @@ import { Search } from './Search';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
 import { Drawer, importPictures } from './Drawer';
-import { asHex, placed } from './model';
+import { asHex, asUrl, placed } from './model';
+import { welcomePicks } from './starter';
 import { add, commit, duplicate, enter, flushStudio, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, useStudio } from './state';
 
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"]');
@@ -24,6 +25,7 @@ function useKeys() {
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
       if (mod && k === 'y') return did(redo);
       if (mod && k === 'd') return did(() => duplicate(s.selection));
+      if (mod && k === 'u') return did(toggleMagnet);
       if (mod && k === 'a') return did(() => select(Object.keys(placed(s.doc.els, s.space)).filter((id) => !s.doc.els[id]?.in)));
       if (mod && k === '0') return did(() => fit(stageBox()));
       if (mod && (k === '=' || k === '+')) return did(() => { const b = stageBox()!; zoomAt(s.cam.k * 1.25, b.width / 2, b.height / 2); });
@@ -35,13 +37,14 @@ function useKeys() {
         const e1 = s.doc.els[s.selection[0]];
         if (e1?.kind === 'folder' && e1.open) return did(() => enter(e1.open!));
         if (e1?.kind === 'doc') return did(() => useStudio.setState({ writing: e1.id }));
-        if (e1 && ['note', 'text', 'grid', 'todo'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
+        if (e1?.kind === 'link' && e1.url) return did(() => void backend.openWeb(e1.url!).catch(() => {}));
+        if (e1 && ['note', 'text', 'grid', 'todo', 'quote', 'swatch'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
       }
       if (k.startsWith('arrow') && s.selection.length) {
         const n = e.shiftKey ? 10 : 1, d = { arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n] }[k] ?? [0, 0];
         return did(() => patch(s.selection.filter((id) => !s.doc.els[id]?.in && !s.doc.els[id]?.locked), (x) => ({ x: x.x + d[0], y: x.y + d[1] })));
       }
-      const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow' }[k] as Parameters<typeof setTool>[0] | undefined;
+      const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow', q: 'quote', k: 'link', s: 'swatch' }[k] as Parameters<typeof setTool>[0] | undefined;
       if (tool) return did(() => setTool(tool));
       if (k === 'i') return did(() => toggleDrawer());
       if (k === 'p') return did(() => void importPictures());
@@ -70,6 +73,23 @@ function useKeys() {
         got.forEach((item, i) => { const r = placeImage(item, { x: mid.x + i * 30, y: mid.y + i * 30 }, doc); doc = r.next; made.push(r.id); });
         return commit(doc, { selection: made });
       }
+      // a web address becomes a link card
+      const url = asUrl(text);
+      if (url && /(youtube\.com\/(watch|shorts|embed)|youtu\.be\/)/i.test(url)) {
+        // a YouTube video: as a link card, or as the video itself (kept in the library, played on double-click)
+        const asLink = () => { add('link', Math.round(mid.x - 160), Math.round(mid.y - 37), { url }); useStudio.setState({ editing: null }); };
+        const asVideo = async () => {
+          useStore.setState({ toast: 'Adding the video to your library…' });
+          const got = await backend.importWeb([url], url).catch(() => []);
+          if (!got.length) { useStore.setState({ toast: "That video couldn't be added, so here it is as a link." }); return asLink(); }
+          useStore.setState((x) => ({ toast: null, items: { ...x.items, ...Object.fromEntries(got.map((i) => [i.id, i])) } }));
+          const r = placeImage(got[0], mid, useStudio.getState().doc);
+          commit(r.next, { selection: [r.id] });
+        };
+        useStore.setState({ confirm: { title: 'A YouTube video', body: 'Show it as a link, or as the video itself, which you can play here and find in your library?', action: 'Video', cancel: 'Link', gentle: true, close: true, run: () => void asVideo(), no: asLink } });
+        return;
+      }
+      if (url) { add('link', Math.round(mid.x - 160), Math.round(mid.y - 37), { url }); useStudio.setState({ editing: null }); return; }
       if (text.trim()) { add('note', Math.round(mid.x - 110), Math.round(mid.y - 30), { text: text.trim() }); useStudio.setState({ editing: null }); }
     };
     addEventListener('keydown', down, true); // before the library's own keys
@@ -83,12 +103,12 @@ export function Studio() {
   const loaded = useStudio((s) => s.loaded);
   useKeys();
   useEffect(() => {
-    if (loaded !== library) void flushStudio().then(() => loadStudio(library));
+    if (loaded !== library) void flushStudio().then(() => loadStudio(library, welcomePicks(useStore.getState().items)));
   }, [library, loaded]);
   if (loaded !== library) return null;
   return (
     <div data-studio className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
-      <div className="absolute inset-x-0 bottom-0 top-12"><Canvas /></div>
+      <div className="absolute inset-x-0 bottom-0 top-12 isolate z-0 [transform:translateZ(0)]"><Canvas /></div>
       <TopBar />
       <Rail />
       <ZoomBox />

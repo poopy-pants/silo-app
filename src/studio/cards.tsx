@@ -3,23 +3,43 @@ import { Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Pl
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
+import { clock, isGif, isPdf, isVideo } from '../poster';
 import { colourName } from '../colours';
 import { ICONS, type IconName } from './icons';
 import { mdToHtml } from './markdown';
-import { countIn, FONTS, gapOf, HEAD, INK, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
-import { patch, quiet, remove, rename, useStudio } from './state';
+import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, HEAD, INK, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
+import { DatePicker } from './DatePicker';
+import { fitInGrid, patch, quiet, remove, rename, useStudio } from './state';
+
+/** A lighter card for words: its own colours for the words on it. */
+const LIFT = { background: 'var(--s-lift)', '--s-ink': 'var(--s-lift-ink)', '--s-body': 'var(--s-lift-body)', '--s-muted': 'var(--s-lift-muted)', '--s-soft': 'var(--s-lift-body)', '--s-shade': '#000' } as React.CSSProperties;
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 /** Grows a box to fit what's written in it; a text fits its words exactly. */
 function useFit(e: El, exact: boolean) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  const fit = () => {
     const el = ref.current;
     if (!el) return;
-    const h = Math.ceil(el.offsetHeight);
-    if (exact ? Math.abs(h - e.h) > 1 : h > e.h + 1) quiet(e.id, { h });
-  });
+    const h = Math.ceil(el.offsetHeight), now = useStudio.getState().doc.els[e.id];
+    if (!now) return;
+    const g = now.in ? useStudio.getState().doc.els[now.in] : undefined;
+    if (g) {
+      // in a grid it takes whole rows: as many as its words need, and the rows below move down for it
+      const step = cellOf(g) + gapOf(g), need = Math.max(1, Math.ceil((h + gapOf(g)) / step)), cur = now.gh ?? 1;
+      if (exact ? need !== cur : need > cur) fitInGrid(now.id, need);
+    } else if (exact ? Math.abs(h - now.h) > 1 : h > now.h + 1) quiet(e.id, { h });
+  };
+  useLayoutEffect(fit);
+  // while typing too: the words grow without this card drawing again
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [e.id]);
   return ref;
 }
 
@@ -211,25 +231,38 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
       </div>
     );
   }
-  const pad = e.frame ? Math.max(4, Math.round(Math.min(r.w, r.h) * 0.04)) : 0, fw = r.w - pad * 2, fh = r.h - pad * 2;
+  const pad = 0, fw = r.w - pad * 2, fh = r.h - pad * 2;
   const at = placeIn(fw, fh, (item.h || 1) / (item.w || 1), e.crop);
   const big = at.w * k * (window.devicePixelRatio || 1) > 900;
+  // a caption hangs under the picture, so its bottom corners stay square to meet it
+  const under = !e.in && (!!e.caption || editing);
   return (
-    <div className="relative h-full w-full" style={{ padding: pad, background: e.frame, borderRadius: 'var(--r, 3px)' }}>
-      <div className={`relative h-full w-full ${cropping ? '' : 'overflow-hidden'}`} style={{ borderRadius: e.frame ? 2 : 'var(--r, 3px)' }}>
+    <div className="relative h-full w-full" style={{ borderRadius: under ? 'var(--r, 3px) var(--r, 3px) 0 0' : 'var(--r, 3px)' }}>
+      <div className={`relative h-full w-full ${cropping ? '' : 'overflow-hidden'}`} style={{ borderRadius: under ? 'var(--r, 3px) var(--r, 3px) 0 0' : 'var(--r, 3px)' }}>
         {cropping ? <img draggable={false} src={backend.url(item.id, 'thumb')} alt="" className="pointer-events-none absolute max-w-none opacity-35" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} /> : null}
         <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
-          <img draggable={false} src={backend.url(item.id, big ? 'full' : 'thumb')} alt={item.name} className="pointer-events-none absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
+          <img draggable={false} src={backend.url(item.id, big || isGif(item) ? 'full' : 'thumb')} alt={item.name} className="pointer-events-none absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
         </div>
+        {/* what it is, when it's more than a still: double-click plays it, or turns its pages */}
+        {!cropping && (isVideo(item) || item.embed) ? (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <span className="grid place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm" style={{ width: Math.min(56, r.w / 3), height: Math.min(56, r.w / 3) }}>
+              <svg viewBox="0 0 24 24" width="45%" height="45%" aria-hidden><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
+            </span>
+            {item.duration ? <span className="absolute bottom-2 right-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] tabular-nums text-white">{clock(item.duration)}</span> : null}
+          </div>
+        ) : null}
+        {!cropping && isPdf(item) ? <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white">PDF{item.pages ? ` · ${item.pages} ${item.pages === 1 ? 'page' : 'pages'}` : ''}</span> : null}
         {cropping ? <div className="pointer-events-none absolute inset-0 outline outline-2 outline-white" style={{ outlineWidth: 2 / k }} /> : null}
       </div>
       {/* the caption: under a picture on the canvas, over the bottom of one in a grid */}
       {editing ? (
-        <div className={e.in ? 'absolute inset-x-0 bottom-0 bg-black/55 px-2.5 py-1.5' : 'absolute inset-x-0 top-full pt-1.5'}>
-          <Writing single value={e.caption ?? ''} place="Caption" className={`text-[12px] ${e.in ? 'text-white placeholder:text-white/50' : 'text-(--s-body)'}`} onDone={(v) => { if (v !== (e.caption ?? '')) patch([e.id], { caption: v.trim() || undefined }); doneEditing(); }} />
+        <div className={`caption-bar absolute inset-x-0 px-3 py-[7px] ${e.in ? 'bottom-0' : 'top-full'}`} style={{ borderRadius: '0 0 var(--r, 3px) var(--r, 3px)' }}>
+          <Writing single value={e.caption ?? ''} place="Caption" className="text-[12px] text-(--s-body) placeholder:text-(--s-muted)" onDone={(v) => { if (v !== (e.caption ?? '')) patch([e.id], { caption: v.trim() || undefined }); doneEditing(); }} />
         </div>
       ) : e.caption ? (
-        <div className={e.in ? 'pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-2.5 pb-1.5 pt-5 text-[12px] text-white' : 'pointer-events-none absolute inset-x-0 top-full pt-1.5 text-[12px] leading-snug text-(--s-body)'} style={{ borderRadius: '0 0 var(--r, 3px) var(--r, 3px)' }}>{e.caption}</div>
+        // a quiet strip along the bottom, just off the canvas's own colour
+        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-[12px] leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, 3px) var(--r, 3px)' }}>{e.caption}</div>
       ) : null}
     </div>
   );
@@ -266,7 +299,7 @@ function Swatch({ e, r }: { e: El; r: Rect }) {
   );
   switch (e.chip) {
     case 'fill':
-      return <div className="flex h-full flex-col justify-end overflow-hidden rounded-[4px] p-3" style={{ background: c }}>{label(inkOn(c))}</div>;
+      return <div className="flex h-full flex-col justify-end overflow-hidden p-3" style={{ background: c, borderRadius: 'var(--r, 4px)' }}>{label(inkOn(c))}</div>;
     case 'circle':
       return (
         <div className="flex h-full flex-col items-center text-center">
@@ -276,16 +309,16 @@ function Swatch({ e, r }: { e: El; r: Rect }) {
       );
     case 'wide':
       return (
-        <div className="flex h-full overflow-hidden rounded-[4px]" style={{ background: 'var(--s-card)' }}>
+        <div className="flex h-full overflow-hidden" style={{ ...LIFT, borderRadius: 'var(--r, 4px)' }}>
           <div className="w-[42%] shrink-0" style={{ background: c }} />
           <div className="flex min-w-0 flex-1 items-center px-3">{label()}</div>
         </div>
       );
     default:
       return (
-        <div className="flex h-full flex-col overflow-hidden">
+        <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, 3px)' }}>
           <div className="min-h-0 flex-1" style={{ background: c }} />
-          <div className="shrink-0 px-3 py-2" style={{ background: 'var(--s-card)' }}>{label()}</div>
+          <div className="shrink-0 px-3 py-2" style={LIFT}>{label()}</div>
         </div>
       );
   }
@@ -301,7 +334,8 @@ function dueLabel(due: string) {
 
 /** A to-do list: tick things off, give them due dates, drag them into order, indent them. Double-click to write in it. */
 function Todo({ e, editing }: { e: El; editing: boolean }) {
-  const head = useRef<HTMLDivElement>(null), listRef = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null), listRef = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState<{ id: string; at: DOMRect } | null>(null);
   const [title, setTitle] = useState(e.title ?? '');
   const [tasks, setTasks] = useState<Task[]>(e.tasks ?? []);
   const [focus, setFocus] = useState<number | null>(null);
@@ -310,11 +344,11 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
   useEffect(() => { if (!editing) { setTitle(e.title ?? ''); setTasks(e.tasks ?? []); } }, [e.title, e.tasks, editing]);
   useEffect(() => { if (editing && focus == null) setFocus(Math.max(0, (e.tasks ?? []).findIndex((t) => !t.text))); }, [editing]); // eslint-disable-line
   useEffect(() => { if (focus != null) inputs.current[focus]?.focus(); }, [focus, tasks.length]);
-  // grows with its tasks up to a point; past that, it scrolls
+  // as tall as its tasks, up to a point; past that, it scrolls. Measured from the tasks, not the space they're given.
   useLayoutEffect(() => {
-    if (!head.current || !listRef.current || e.in) return;
-    const natural = Math.ceil(head.current.offsetHeight + listRef.current.scrollHeight + 40);
-    if (natural > e.h + 1 && e.h < 360) quiet(e.id, { h: Math.min(natural, 360) });
+    if (!head.current || !inner.current || e.in) return;
+    const natural = Math.min(360, Math.ceil(head.current.offsetHeight + inner.current.offsetHeight + 32));
+    if (Math.abs(natural - e.h) > 1) quiet(e.id, { h: natural });
   });
   const list = editing ? tasks : e.tasks ?? [];
   const save = (next: Task[], t = title) => patch([e.id], { tasks: next.filter((x, i) => x.text.trim() || i === 0 || x.due), title: t });
@@ -347,9 +381,10 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
           <input value={title} placeholder="To-do list" onChange={(ev) => setTitle(ev.target.value)} onPointerDown={stop}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') setFocus(0); }}
             className="mb-2 w-full bg-transparent text-[16px] font-medium outline-none placeholder:opacity-30" />
-        ) : <div className="mb-2 break-words text-[16px] font-medium">{e.title || <span className="opacity-30">To-do list</span>}</div>}
+        ) : e.title ? <div className="mb-2 break-words text-[16px] font-medium">{e.title}</div> : null /* no heading given: just the tasks */}
       </div>
-      <div ref={listRef} data-scroll className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+      <div ref={listRef} data-scroll className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+        <div ref={inner} className="flex flex-col">
         {list.map((t, i) => {
           const due = t.due ? dueLabel(t.due) : null;
           return (
@@ -358,8 +393,9 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
               {dragging && i === list.length - 1 && dragging.to === list.length ? <div className="absolute -bottom-px left-0 right-0 h-0.5 rounded bg-(--s-select)" /> : null}
               <button aria-label={t.done ? 'Not done' : 'Done'} onPointerDown={stop} onDoubleClick={stop} onClick={() => toggle(t.id)}
                 className={`mt-[1px] grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px] ${t.done ? 'border-current bg-current' : 'border-current opacity-40'}`}>
-                {t.done ? <svg viewBox="0 0 12 12" className="size-3"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke={e.color ?? 'var(--s-card)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
+                {t.done ? <svg viewBox="0 0 12 12" className="size-3"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke={e.color ?? 'var(--s-lift)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
               </button>
+              <div className="flex min-w-0 flex-1 flex-col">
               {editing ? (
                 <textarea ref={(el) => { inputs.current[i] = el; if (el) { el.style.height = '0px'; el.style.height = `${el.scrollHeight}px`; } }} rows={1} value={t.text} placeholder="Something to do" onPointerDown={stop}
                   onChange={(ev) => setTasks(tasks.map((x) => (x.id === t.id ? { ...x, text: ev.target.value.replace(/\n/g, ' ') } : x)))}
@@ -372,15 +408,15 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
                     if (ev.key === 'ArrowDown' && !ev.shiftKey) setFocus(Math.min(tasks.length - 1, i + 1));
                     if (ev.key === 'Escape') (ev.target as HTMLTextAreaElement).blur();
                   }}
-                  className={`block min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-[14px] leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
-              ) : <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[14px] leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
-              {due ? <span className={`mt-[1px] shrink-0 rounded-md px-1.5 py-0.5 text-[11px] ${t.done ? 'opacity-50' : due.late ? 'bg-red-500/12 text-red-500' : due.soon ? 'bg-amber-500/15 text-amber-600' : 'opacity-60'}`}>{due.text}</span> : null}
+                  className={`block w-full min-w-0 resize-none overflow-hidden bg-transparent text-[14px] leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
+              ) : <span className={`min-w-0 whitespace-pre-wrap break-words text-[14px] leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
+              {due ? <span className={`mt-0.5 text-[11.5px] font-medium leading-none ${t.done ? 'opacity-35' : due.late ? 'text-[#e0806f]' : 'text-(--s-select) opacity-90'}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
+              </div>
               {/* on hover: a due date, take it away, drag it into order */}
               <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100" onPointerDown={stop} onDoubleClick={stop}>
-                <label title={t.due ? 'Change the due date' : 'Due date'} className="relative grid size-6 cursor-pointer place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100">
+                <button title={t.due ? 'Change the due date' : 'Due date'} onClick={(ev) => setPicking({ id: t.id, at: ev.currentTarget.getBoundingClientRect() })} className="grid size-6 place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100">
                   <CalendarDays size={13} />
-                  <input type="date" value={t.due ?? ''} onChange={(ev) => change(list.map((x) => (x.id === t.id ? { ...x, due: ev.target.value || undefined } : x)))} className="absolute inset-0 cursor-pointer opacity-0" />
-                </label>
+                </button>
                 <button title="Take it off the list" onClick={() => change(list.length > 1 ? list.filter((x) => x.id !== t.id) : [{ id: uid(), text: '', done: false }])} className="grid size-6 place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100"><Trash2 size={13} /></button>
                 <button title="Drag to put it in order" onPointerDown={(ev) => reorder(ev, i)} className="grid size-6 cursor-grab place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100"><GripVertical size={13} /></button>
               </div>
@@ -390,26 +426,19 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
         {editing ? (
           <button onPointerDown={stop} onClick={() => { setTasks([...tasks, { id: uid(), text: '', done: false }]); setFocus(tasks.length); }} className="mt-1.5 flex items-center gap-1.5 text-[12px] opacity-50 hover:opacity-100"><Plus size={13} />Add</button>
         ) : null}
+        </div>
       </div>
+      {picking ? <DatePicker value={list.find((x) => x.id === picking.id)?.due} at={picking.at} onClose={() => setPicking(null)}
+        onPick={(v) => change(list.map((x) => (x.id === picking.id ? { ...x, due: v } : x)))} /> : null}
     </div>
   );
 }
 
 /** A page with lines on it: what a document looks like as an icon. */
-function PageIcon({ size }: { size: number }) {
-  return (
-    <svg width={size * 0.78} height={size} viewBox="0 0 39 50" aria-hidden>
-      <path d="M2 2h25l10 10v36H2z" fill="var(--s-card)" stroke="var(--s-shade)" strokeOpacity="0.18" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M27 2v10h10" fill="none" stroke="var(--s-shade)" strokeOpacity="0.18" strokeWidth="1.2" strokeLinejoin="round" />
-      <text x="8" y="22" fontSize="12" fontWeight="600" fill="var(--s-ink)" fontFamily="-apple-system, sans-serif">T</text>
-      {[29, 34, 39].map((y) => <rect key={y} x="8" y={y} width="23" height="1.6" rx="0.8" fill="var(--s-shade)" fillOpacity="0.22" />)}
-    </svg>
-  );
-}
 
 /** A document: a small page showing how it starts, with its name and length; or a big page. Double-click to write. */
 function Doc({ e, r }: { e: El; r: Rect }) {
-  const words = wordsIn(e.html), paper = e.color ?? 'var(--s-card)', ink = e.color ? inkOn(e.color) : 'var(--s-ink)';
+  const words = wordsIn(e.html), paper = 'var(--s-doc)', ink = 'var(--s-doc-ink)'; // always the opposite of the canvas, so it stands out
   const label = (
     <div className="min-w-0 leading-tight">
       <div className="truncate text-[13px] font-medium text-(--s-ink)">{e.text || 'Untitled'}</div>
@@ -429,10 +458,91 @@ function Doc({ e, r }: { e: El; r: Rect }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { background: 'var(--s-card)', boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' } : undefined}>
       <div className="relative shrink-0 overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.08)]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
-        <div className="absolute inset-0 grid place-items-center"><PageIcon size={h * 0.55} /></div>
+        <div className="absolute flex flex-col" style={{ left: w * 0.16, right: w * 0.24, top: h * 0.2, gap: h * 0.075, color: ink }}>
+          <span className="font-semibold leading-none" style={{ fontSize: h * 0.2 }}>T</span>
+          {[1, 0.85, 1, 0.6].map((f, i) => <span key={i} className="rounded-full bg-current opacity-35" style={{ height: Math.max(1.5, h * 0.03), width: `${f * 100}%` }} />)}
+        </div>
         <div className="absolute right-0 top-0" style={{ width: w * 0.22, height: w * 0.22, background: 'linear-gradient(225deg, transparent 50%, rgb(0 0 0 / 0.12) 50%)' }} />
       </div>
       <div className="w-full px-1 text-center">{label}</div>
+    </div>
+  );
+}
+
+/** A link: a coloured edge, its title, and where it goes. Double-click opens it in the browser. */
+function LinkCard({ e, editing }: { e: El; editing: boolean }) {
+  const ref = useFit(e, true);
+  const [url, setUrl] = useState(e.url ?? ''), [title, setTitle] = useState(e.text ?? '');
+  const done = (u = url, t = title) => {
+    const whole = asUrl(u);
+    if (!whole) { if (!e.url) remove([e.id]); doneEditing(); return; }
+    patch([e.id], { url: whole, text: t.trim() });
+    doneEditing();
+  };
+  const field = 'w-full bg-transparent outline-none placeholder:text-(--s-muted)';
+  return (
+    <div ref={ref} className="flex gap-3 py-3 pl-3 pr-4">
+      <span className="w-[3px] shrink-0 self-stretch rounded-full" style={{ background: e.color ?? LINK_COLORS[0] }} />
+      {editing ? (
+        <div className="flex min-w-0 flex-1 flex-col gap-1" onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
+          <input autoFocus value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="Paste a web address" className={`${field} text-[13px] text-(--s-body)`}
+            onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') (ev.currentTarget.nextSibling as HTMLInputElement)?.focus(); if (ev.key === 'Escape') done(); }} />
+          <input value={title} onChange={(ev) => setTitle(ev.target.value)} placeholder={asUrl(url) ? linkTitle(asUrl(url)) : 'Title (optional)'} className={`${field} text-[14px] font-medium text-(--s-ink)`}
+            onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') done(); }} />
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1 leading-snug">
+          <div className="truncate text-[14px] font-medium text-(--s-ink)">{e.text || linkTitle(e.url ?? '')}</div>
+          <div className="truncate text-[12px] text-(--s-muted)">{(e.url ?? '').replace(/^https?:\/\//, '')}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A quote: the words, large and quiet, and who said them. */
+function Quote({ e, editing }: { e: El; editing: boolean }) {
+  const ref = useFit(e, true);
+  const [text, setText] = useState(e.text ?? ''), [by, setBy] = useState(e.title ?? '');
+  const font = FONTS[e.font ?? 'serif'], size = e.size ?? 20;
+  const done = () => { if (!text.trim() && !e.text) { remove([e.id]); return doneEditing(); } patch([e.id], { text: text.trim(), title: by.trim() }); doneEditing(); };
+  return (
+    <div ref={ref} className="relative py-4 pl-12 pr-5" style={{ color: e.color && e.color !== INK[0] ? e.color : 'var(--s-ink)' }}>
+      <span aria-hidden className="absolute left-4 top-2 select-none leading-none opacity-30" style={{ fontFamily: FONTS.serif, fontSize: size * 2.6 }}>“</span>
+      {editing ? (
+        <div className="flex flex-col gap-2" onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
+          <textarea autoFocus rows={2} value={text} onChange={(ev) => { setText(ev.target.value); ev.target.style.height = '0px'; ev.target.style.height = `${ev.target.scrollHeight}px`; }} placeholder="Something worth keeping"
+            onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Escape') done(); }}
+            className="w-full resize-none overflow-hidden bg-transparent italic leading-[1.35] outline-none placeholder:opacity-30" style={{ fontFamily: font, fontSize: size }} />
+          <input value={by} onChange={(ev) => setBy(ev.target.value)} placeholder="Who said it (optional)" onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') done(); }}
+            className="w-full bg-transparent text-[13px] text-(--s-muted) outline-none placeholder:opacity-60" />
+        </div>
+      ) : (
+        <>
+          <div className="whitespace-pre-wrap break-words italic leading-[1.35]" style={{ fontFamily: font, fontSize: size }}>{e.text || <span className="opacity-30">Something worth keeping</span>}</div>
+          {e.title ? <div className="mt-2 text-[13px] text-(--s-muted)">— {e.title}</div> : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A swatch being set: type or paste its colour, or pick one. */
+function SwatchEdit({ e }: { e: El }) {
+  const [v, setV] = useState((e.color ?? '').toUpperCase());
+  const hex = asHex(v);
+  const done = (c = hex) => { if (c) patch([e.id], { color: c }); doneEditing(); };
+  return (
+    <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, 4px)' }} onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
+      <div className="min-h-0 flex-1" style={{ background: hex || e.color }} />
+      <div className="flex shrink-0 items-center gap-1.5 bg-(--s-card) px-2 py-1.5">
+        <input autoFocus value={v} onChange={(ev) => setV(ev.target.value)} onFocus={(ev) => ev.currentTarget.select()} placeholder="#HEX" spellCheck={false}
+          onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(); if (ev.key === 'Escape') doneEditing(); }}
+          className="min-w-0 flex-1 bg-transparent text-[12px] uppercase tabular-nums text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
+        <label title="Pick a colour" className="relative size-5 shrink-0 cursor-pointer rounded-full ring-1 ring-(--s-shade)/20" style={{ background: hex || e.color }}>
+          <input type="color" value={hex || e.color || '#000000'} onChange={(ev) => setV(ev.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" />
+        </label>
+      </div>
     </div>
   );
 }
@@ -445,9 +555,11 @@ export function Card({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
     case 'folder': return <Folder e={e} editing={editing} r={r} />;
     case 'image': return <Picture e={e} r={r} editing={editing} />;
     case 'grid': return <Grid e={e} r={r} editing={editing} />;
-    case 'swatch': return <Swatch e={e} r={r} />;
+    case 'swatch': return editing ? <SwatchEdit e={e} /> : <Swatch e={e} r={r} />;
     case 'todo': return <Todo e={e} editing={editing} />;
     case 'doc': return <Doc e={e} r={r} />;
+    case 'link': return <LinkCard e={e} editing={editing} />;
+    case 'quote': return <Quote e={e} editing={editing} />;
     case 'arrow': return null;
   }
 }
@@ -455,9 +567,11 @@ export function Card({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
 /** What's behind and around each kind. */
 export function skin(e: El): React.CSSProperties {
   switch (e.kind) {
-    case 'note': return { background: paper(e.color), boxShadow: 'var(--s-edge)' };
-    case 'todo': return { background: e.color ?? 'var(--s-card)', color: e.color ? inkOn(e.color) : undefined, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' };
+    case 'note': return !e.color || e.color === NOTE_COLORS[0] ? { ...LIFT, boxShadow: 'var(--s-edge)' } : { background: paper(e.color), boxShadow: 'var(--s-edge)' };
+    case 'todo': return e.color ? { background: e.color, color: inkOn(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' } : { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' };
     case 'image': return { borderRadius: 'var(--r, 3px)', background: 'var(--s-hole)' };
+    case 'link': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 4px)' };
+    case 'quote': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 4px)' };
     case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: 'var(--s-edge)', borderRadius: e.chip === 'fill' || e.chip === 'wide' ? 4 : 0 };
     case 'folder': return e.look === 'card' ? { borderRadius: 4, boxShadow: 'var(--s-edge)' } : e.in ? { boxShadow: 'var(--s-edge)', background: 'var(--s-card)' } : {};
     default: return {};

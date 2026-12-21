@@ -22,7 +22,7 @@ export function SearchBox() {
   const n = s.tags.length + s.without.length + s.terms.length;
   useEffect(() => { strip.current?.scrollTo(99999, 0); }, [n]);
 
-  if (!s.query && !n) return <button data-search-open title={`Search (${mod}F)`} aria-pressed={spot} className={`${pill} w-9 justify-center hover:brightness-125 ${spot ? 'ring-1 ring-accent' : ''}`} onClick={open}><Search size={17} strokeWidth={2} /></button>;
+  if (!s.query && !n) return <button data-search-open title={`Search (${mod}F)`} aria-pressed={spot} className={`${pill} w-9 justify-center hover:brightness-125 ${spot ? 'ring-1 ring-accent' : ''}`} onClick={open}><Search size={16} strokeWidth={2} /></button>;
 
   const dropTerm = (t: string) => useStore.setState({ terms: s.terms.filter((x) => x !== t) });
   const chip = (t: string, isTag: boolean, off: () => void, hide = false) => (

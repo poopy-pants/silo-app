@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
+import { hasPoster } from '../poster';
 import type { Item } from '../types';
 import { Card, placeIn, skin } from './cards';
 import { useFits } from './Search';
@@ -45,14 +46,24 @@ function slotIn(g: El, doc: Doc, p: { x: number; y: number }, size: { w: number;
   if (!cells.length || ri < 0) return line(0);
   if (ri >= rows) return line(rows);
   const onRow = cells.filter(([, q]) => q.r <= ri && ri < q.r + q.h);
-  if (!onRow.length || within < 0.22 || within > 0.78) return line(within > 0.5 ? ri + 1 : ri);
+  // a line across only where nothing taller than a row crosses it, so it never runs over a picture
+  const crossed = (rb: number) => cells.some(([, q]) => q.r < rb && rb < q.r + q.h);
+  if (!onRow.length) return line(within > 0.5 ? ri + 1 : ri);
+  if (within < 0.22 || within > 0.78) { const rb = within > 0.5 ? ri + 1 : ri; if (!crossed(rb)) return line(rb); }
   // the edges of what's on this row, where they're drawn
-  const edges: { c: number; x: number }[] = [];
-  for (const [id, q] of onRow) { const r = l.at[id]; edges.push({ c: q.c, x: r.x }, { c: q.c + q.w, x: r.x + r.w }); }
+  const edges: { c: number; x: number; left: boolean }[] = [];
+  for (const [id, q] of onRow) { const r = l.at[id]; edges.push({ c: q.c, x: r.x, left: true }, { c: q.c + q.w, x: r.x + r.w, left: false }); }
   const best = edges.reduce((a, b) => (Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a));
-  const atEnd = !edges.some((e) => e.x > best.x + 1);
-  const x = best.x + (atEnd ? l.gap / 2 : best.c === 0 ? -l.gap / 2 : edges.some((e) => Math.abs(e.x - best.x) < 1 && e.c !== best.c) ? 0 : -l.gap / 2);
-  return { c: best.c, r: ri, mode: 'col', mark: { x, y: l.top + ri * step, w: 2, h: size.h * l.cell + (size.h - 1) * l.gap } };
+  // in the middle of the gap beside that edge, one row tall: between pictures, never over one
+  const mid = best.left ? best.x - l.gap / 2 : best.x + l.gap / 2;
+  return { c: best.c, r: ri, mode: 'col', mark: { x: mid - 1, y: l.top + ri * step, w: 2, h: l.cell } };
+}
+/** A picture opened large: a video, YouTube clip or PDF plays or turns its pages in the library's player; a still shows with its colours. */
+export function openPicture(id: string) {
+  const it = useStore.getState().items[id];
+  if (!it) return;
+  if (it.embed || hasPoster(it)) useStore.setState({ preview: id });
+  else useStudio.setState({ viewing: id });
 }
 /** A grid's area for dropping into: itself and one cell around its right and bottom. */
 const dropArea = (g: El, doc: Doc): Rect => { const l = gridLayout(g, doc.els); return { x: g.x - l.cell / 2, y: g.y, w: l.w + l.cell * 1.5, h: l.h + l.cell }; };
@@ -302,7 +313,12 @@ export function Canvas() {
         for (const x of ids) {
           const el = els[x], r = rs0[x];
           if (el.kind === 'arrow') { const sh = (end?: El['from']) => (end && !end.el ? { x: Math.round(end.x + dx), y: Math.round(end.y + dy) } : end); els[x] = { ...el, from: sh(el.from), to: sh(el.to) }; }
-          else if (leaving.includes(x)) els[x] = { ...el, x: Math.round(r.x + dx), y: Math.round(r.y + dy), w: Math.round(r.w), h: Math.round(r.h), z: z++ };
+          else if (leaving.includes(x)) {
+            // a picture out of a grid is itself again: its own shape, not the cell's
+            const it = el.kind === 'image' && el.item ? useStore.getState().items[el.item] : undefined;
+            const h = it?.w ? Math.round(r.w * (it.h / it.w)) : Math.round(r.h);
+            els[x] = { ...el, x: Math.round(r.x + dx), y: Math.round(r.y + dy), w: Math.round(r.w), h, z: z++, ...(it ? { crop: undefined } : {}) };
+          }
           else els[x] = { ...el, x: Math.round(el.x + dx), y: Math.round(el.y + dy) };
         }
         next = { ...doc0, els };
@@ -508,9 +524,10 @@ export function Canvas() {
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 if (el.kind === 'folder' && el.open) return enter(el.open);
-                if (el.kind === 'image' && el.item && useStore.getState().items[el.item]) return useStudio.setState({ viewing: el.item });
+                if (el.kind === 'image' && el.item && useStore.getState().items[el.item]) return openPicture(el.item);
                 if (el.kind === 'doc') return useStudio.setState({ writing: el.id, selection: [el.id] });
-                if (['note', 'text', 'grid', 'todo'].includes(el.kind)) useStudio.setState({ editing: el.id, selection: [el.id] });
+                if (el.kind === 'link' && el.url) return void backend.openWeb(el.url).catch(() => {});
+                if (['note', 'text', 'grid', 'todo', 'link', 'quote', 'swatch'].includes(el.kind)) useStudio.setState({ editing: el.id, selection: [el.id] });
               }}
             >
               <Card e={el} r={r} editing={editing === el.id} />

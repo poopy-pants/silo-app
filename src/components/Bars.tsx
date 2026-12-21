@@ -17,10 +17,10 @@ const pill = 'glass flex h-9 items-center rounded-[12px]';
 
 export function TopBar() {
   const s = useStore(useShallow((s) => ({ mode: s.mode, sidebar: s.sidebar, title: viewTitle(s), count: shownItems(s).length, mac: s.info?.platform === 'macos' })));
-  const gap = s.mac ? 84 : 14; // room for the window's own buttons
+  const gap = s.mac ? 100 : 14; // room for the window's own buttons
 
   return (
-    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 border-b border-(--s-shade)/[0.06] bg-(--s-panel)/90 pr-3 backdrop-blur" style={{ paddingLeft: gap }}>
+    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 bg-(--s-panel)/90 shadow-[0_1px_0_rgb(0_0_0/0.06),0_6px_18px_-8px_rgb(0_0_0/0.35)] pr-3 backdrop-blur" style={{ paddingLeft: gap }}>
       <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-[10px] text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)">
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
@@ -62,7 +62,7 @@ export function TopRight() {
 
   const word = 'h-7 rounded-full px-3 text-[13px] font-medium';
   return (
-    <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex gap-1 ${open ? 'right-3 top-3 z-[47]' : 'right-3 top-[6px] z-[31]'}`}>
+    <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex ${open ? 'gap-1' : 'gap-0'} ${open ? 'right-3 top-3 z-[47]' : 'right-3 top-[6px] z-[31]'}`}>
       {open && s.cropping ? (
         <div className={`${pill} gap-1 px-1`}>
           {open.crop && <button title="Bring the whole image back" onClick={() => void restoreCrop()} className={`${word} hover:bg-[var(--pill-on)]`}>Original</button>}
@@ -70,16 +70,16 @@ export function TopRight() {
           <button title="Crop (Enter)" onClick={() => void applyCrop()} className={`${word} bg-accent text-white hover:brightness-110`}>Crop</button>
         </div>
       ) : (
-        <div className={`${pill} gap-1.5 px-1`}>
-          <IconButton title="Details (I)" on={s.inspector} onClick={() => useStore.setState({ inspector: !s.inspector })}><Info size={17} strokeWidth={1.8} /></IconButton>
+        <div className={`${pill} ${open ? 'gap-1.5 px-1' : 'gap-0 px-0'}`}>
+          <IconButton title="Details (I)" on={s.inspector} onClick={() => useStore.setState({ inspector: !s.inspector })}><Info size={16} strokeWidth={2} /></IconButton>
           {/* on the endless wall nothing can be chosen, so these wait until an image is opened */}
           {(open || s.mode !== 'infinity') && (
             <>
-              <IconButton title={picked.length ? (liked ? 'Unlike' : 'Like') : 'Like: choose an image first'} disabled={!picked.length} onClick={() => setFavorite(picked, !liked)}><Heart size={16} strokeWidth={1.8} fill={liked ? 'currentColor' : 'none'} className={liked ? 'text-accent' : ''} /></IconButton>
-              <IconButton title={!one ? 'Crop: choose an image first' : canCrop(one) ? 'Crop' : 'Only still images can be cropped'} disabled={!canCrop(one)} onClick={() => one && startCrop(one.id, place(one.id))}><Crop size={16} strokeWidth={1.8} /></IconButton>
+              <IconButton title={picked.length ? (liked ? 'Unlike' : 'Like') : 'Like: choose an image first'} disabled={!picked.length} onClick={() => setFavorite(picked, !liked)}><Heart size={16} strokeWidth={2} fill={liked ? 'currentColor' : 'none'} className={liked ? 'text-accent' : ''} /></IconButton>
+              <IconButton title={!one ? 'Crop: choose an image first' : canCrop(one) ? 'Crop' : 'Only still images can be cropped'} disabled={!canCrop(one)} onClick={() => one && startCrop(one.id, place(one.id))}><Crop size={16} strokeWidth={2} /></IconButton>
             </>
           )}
-          {!open && <IconButton title="Filter" on={s.kind !== 'all' || s.ownOnly} onClick={filter}><ListFilter size={17} strokeWidth={1.8} /></IconButton>}
+          {!open && <IconButton title="Filter" on={s.kind !== 'all' || s.ownOnly} onClick={filter}><ListFilter size={16} strokeWidth={2} /></IconButton>}
         </div>
       )}
       {!open && <SearchBox />}

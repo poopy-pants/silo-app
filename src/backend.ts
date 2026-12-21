@@ -36,6 +36,8 @@ export interface Backend {
   connectClaude(on: boolean): Promise<Assistants>;
   openLibrary(path: string): Promise<Init>;
   createLibrary(name: string): Promise<Init>;
+  /** a new library inside a folder chosen by the person */
+  createLibraryAt(name: string, dir: string): Promise<Init>;
   pickLibrary(): Promise<string | null>;
   renameLibrary(path: string, name: string): Promise<Shelved[]>;
   forgetLibrary(path: string): Promise<Shelved[]>;
@@ -138,6 +140,7 @@ const desktop: Backend = {
   setTagGuide: (text) => invoke('set_tag_guide', { text }),
   connectClaude: (on) => invoke('connect_claude', { on }),
   createLibrary: (name) => invoke('create_library', { name }),
+  createLibraryAt: (name, dir) => invoke('create_library_at', { name, dir }),
   pickLibrary: () => invoke('pick_folder', { title: 'Choose the folder of a Silo library' }),
   renameLibrary: (path, name) => invoke('rename_library', { path, name }),
   forgetLibrary: (path) => invoke('forget_library', { path }),
@@ -371,6 +374,7 @@ function browser(): Backend {
       }
       return describe(false);
     },
+    async createLibraryAt(name) { return this.createLibrary(name); },
     async createLibrary(name) {
       await enter(shelve(name.trim()));
       return describe(false);

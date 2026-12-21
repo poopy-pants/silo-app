@@ -20,6 +20,8 @@ import { useShortcuts } from './shortcuts';
 import { checkSoon, UpdateBar } from './components/Update';
 import { Spotlight } from './components/Spotlight';
 import { Sampler } from './eyedropper';
+import { Tips } from './components/Tips';
+import { NewWorkspace } from './studio/NewWorkspace';
 import { Studio } from './studio/Studio';
 import { BackToStudio } from './studio/Bars';
 import { useStudio } from './studio/state';
@@ -109,6 +111,8 @@ export function App() {
         <UpdateBar />
         <Sampler />
         <MenuHost />
+        <Tips />
+        <NewWorkspace />
       </div>
     );
   }
@@ -135,6 +139,8 @@ export function App() {
       <Spotlight />
       <Sampler />
       <MenuHost />
+      <Tips />
+      <NewWorkspace />
     </div>
   );
 }

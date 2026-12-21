@@ -1,21 +1,56 @@
 /** The smaller panels that open from the bar over what's chosen. */
-import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Crop, Italic, Strikethrough, Tag, Underline } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Captions, Check, Crop, ImageUpscale, Italic, Minus, Plus, SlidersHorizontal, Strikethrough, Tag, Underline } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { addToBoard, takeOffBoard, useStore } from '../store';
 import { TagField } from '../components/TagField';
-import { cellOf, gapOf, gridLayout, headsOf, type El, type Head } from './model';
-import { patch, quiet, useStudio } from './state';
+import { cellOf, gapOf, gridLayout, headsOf, settleGrid, type El, type Head } from './model';
+import { commit, patch, quiet, setGridColumns, useStudio } from './state';
 
-export const chip = 'h-7 rounded-[8px] px-1.5 text-[12px] text-(--s-soft) hover:bg-(--s-shade)/[0.05]';
+export const chip = 'h-9 rounded-[11px] px-2.5 text-[13px] text-(--s-soft) hover:bg-(--s-shade)/[0.05]';
 const on = 'bg-(--s-shade)/[0.08] text-(--s-ink)';
+const icon = 'grid size-9 shrink-0 place-items-center rounded-[11px] text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)';
 
 /** A button in the bar with a panel under it; closes when you click elsewhere. */
+/**
+ * A panel that opens under a button in a bar. It's drawn at the top of the window, not inside the bar, so nothing on
+ * the canvas can ever be drawn over it (the Mac draws moving canvas layers in its own order otherwise).
+ */
+export function Float({ className = '', children }: { className?: string; children: React.ReactNode }) {
+  const spot = useRef<HTMLSpanElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  useLayoutEffect(() => {
+    let raf = 0;
+    const place = () => {
+      const a = spot.current?.parentElement?.getBoundingClientRect();
+      if (a) {
+        const up = a.bottom + 260 > innerHeight && a.top > 280;
+        setAt((o) => (o && o.x === a.left + a.width / 2 && o.y === (up ? a.top : a.bottom) && o.up === up ? o : { x: a.left + a.width / 2, y: up ? a.top : a.bottom, up }));
+      }
+      raf = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <>
+      <span ref={spot} hidden />
+      {at ? createPortal(
+        <div data-float className={`fixed z-[60] rounded-[16px] bg-(--s-panel) text-(--s-ink) shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_12px_36px_rgb(0_0_0/0.45)] [transform:translate3d(-50%,0,0)] ${className}`}
+          style={{ left: Math.min(Math.max(at.x, 150), innerWidth - 150), ...(at.up ? { bottom: innerHeight - at.y + 8 } : { top: at.y + 8 }) }}
+          onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          {children}
+        </div>, document.body) : null}
+    </>
+  );
+}
+
 export function Pop({ label, title, children, wide }: { label: React.ReactNode; title?: string; children: React.ReactNode; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !(e.target as Element)?.closest?.('[data-float]')) setOpen(false); };
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
   }, [open]);
@@ -23,12 +58,12 @@ export function Pop({ label, title, children, wide }: { label: React.ReactNode; 
     <div ref={ref} className="relative">
       <button title={title} className={`${chip} ${open ? on : ''} flex items-center gap-1`} onClick={() => setOpen(!open)}>{label}</button>
       {open ? (
-        <div className={`absolute left-1/2 top-full mt-2 -translate-x-1/2 rounded-[12px] bg-(--s-panel) p-3 text-left shadow-(--s-float) ${wide ? 'w-[280px]' : 'w-[230px]'}`}>{children}</div>
+        <Float className={`p-4 text-left ${wide ? 'w-[300px]' : 'w-[260px]'}`}>{children}</Float>
       ) : null}
     </div>
   );
 }
-const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-1.5 text-[11px] font-medium text-(--s-muted)">{children}</p>;
+const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-2 text-[12px] font-semibold text-(--s-soft)">{children}</p>;
 
 /** Colours to pick from, with "none" first when there can be none. */
 export function Swatches({ colors, now, pick, none }: { colors: string[]; now?: string; pick: (c: string | undefined) => void; none?: boolean }) {
@@ -44,11 +79,10 @@ export function Swatches({ colors, now, pick, none }: { colors: string[]; now?: 
 }
 export const PAINTS = ['#ffffff', '#f4f1ea', '#2b2a29', '#e0533d', '#f2a541', '#ffe36e', '#7cc47a', '#3f7d5a', '#a8d2ff', '#3d5fa8', '#d6b8ff', '#a47e64'];
 
-/** A picture: crop it, give it back its own shape, a caption, a frame, and Silo boards. */
+/** A picture: crop it, give it back its own shape, a caption, and Silo boards. */
 export function ImageTools({ e }: { e: El }) {
   const cropping = useStudio((s) => s.cropping === e.id);
   const item = useStore((s) => (e.item ? s.items[e.item] : undefined));
-  const boards = useStore((s) => s.boards), members = useStore((s) => s.members);
   if (!item) return null;
   const ratio = (item.h || 1) / (item.w || 1);
   /** Back to the picture's own shape, uncropped. */
@@ -56,7 +90,10 @@ export function ImageTools({ e }: { e: El }) {
     const d = useStudio.getState().doc;
     if (e.in && d.els[e.in]) {
       const g = d.els[e.in], l = gridLayout(g, d.els), w = l.at[e.id]?.w ?? cellOf(g);
-      patch([e.id], { crop: undefined, gh: Math.max(1, Math.round((w * ratio + gapOf(g)) / (cellOf(g) + gapOf(g)))) });
+      // taller (or shorter) in the grid: the rows below move with it, so nothing ends up covered
+      const els = { ...d.els, [e.id]: { ...d.els[e.id], crop: undefined, gh: Math.max(1, Math.round((w * ratio + gapOf(g)) / (cellOf(g) + gapOf(g)))) } };
+      settleGrid(els, g.id, [e.id], 'rows');
+      commit({ ...d, els });
     } else patch([e.id], { crop: undefined, h: Math.round(e.w * ratio) });
   };
   if (cropping) {
@@ -65,31 +102,34 @@ export function ImageTools({ e }: { e: El }) {
       <>
         <span className="px-1.5 text-[12px] text-(--s-muted)">Drag to move · scroll to zoom</span>
         <input type="range" min={1} max={6} step={0.01} value={c.s} onChange={(ev) => quiet(e.id, { crop: { ...c, s: +ev.target.value } })} className="mx-1 w-24 accent-(--s-select)" />
-        <button className={chip} onClick={() => quiet(e.id, { crop: undefined })}>Reset</button>
-        <button className={`${chip} flex items-center gap-1 text-(--s-ink)`} onClick={() => useStudio.setState({ cropping: null })}><Check size={14} />Done</button>
+        <button className={chip} title="The whole picture again, in its own shape" onClick={() => { original(); useStudio.setState({ cropping: null }); }}>Reset</button>
+        <button className={`${chip} flex items-center gap-1 text-(--s-ink)`} onClick={() => useStudio.setState({ cropping: null })}><Check size={16} />Done</button>
         <span className="mx-0.5 h-4 w-px bg-(--s-shade)/10" />
       </>
     );
   }
-  const on = (b: string) => (members[b] ?? []).includes(item.id);
   return (
     <>
-      <button className={`${chip} flex items-center gap-1`} title="Crop: move and zoom the picture inside its frame" onClick={() => useStudio.setState({ cropping: e.id })}><Crop size={13} />Crop</button>
-      <button className={chip} title="Back to the picture's own shape, uncropped" onClick={original}>Original</button>
-      <button className={chip} onClick={() => useStudio.setState({ editing: e.id })}>Caption</button>
-      <Pop label="Frame"><Label>Frame</Label><Swatches none colors={PAINTS} now={e.frame} pick={(c) => patch([e.id], { frame: c })} /></Pop>
-      <Pop label="Silo" title="Put it on boards in Silo; tag it" wide>
-        <Label>Boards in Silo</Label>
-        <div data-scroll className="max-h-44 overflow-y-auto">
-          {boards.length ? boards.map((b) => (
-            <label key={b.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[13px] text-(--s-ink) hover:bg-(--s-shade)/[0.05]">
-              <input type="checkbox" checked={on(b.id)} onChange={() => (on(b.id) ? takeOffBoard([item.id], b.id) : addToBoard([item.id], b.id))} className="accent-(--s-select)" />
-              <span className="truncate">{b.name}</span>
-            </label>
-          )) : <p className="text-[12px] text-(--s-muted)">No boards yet</p>}
-        </div>
-        <div className="mt-3"><Label>Tags in Silo</Label><div className="rounded-lg bg-(--s-shade)/[0.04] p-1.5 text-[13px]"><TagField ids={[item.id]} /></div></div>
-      </Pop>
+      <button className={icon} title="Crop: move and zoom the picture inside its shape" aria-label="Crop" onClick={() => useStudio.setState({ cropping: e.id })}><Crop size={16} strokeWidth={1.7} /></button>
+      {e.in ? <button className={icon} title="Original: back to the picture's own shape, uncropped" aria-label="Original" onClick={original}><ImageUpscale size={16} strokeWidth={1.7} /></button> : null}
+      <button className={icon} title="Caption" aria-label="Caption" onClick={() => useStudio.setState({ editing: e.id })}><Captions size={16} strokeWidth={1.7} /></button>
+    </>
+  );
+}
+
+/** How many columns wide the grid is: fewer squeezes what's in it to fit. */
+function Columns({ e }: { e: El }) {
+  const els = useStudio((s) => s.doc.els);
+  const n = Math.max(1, gridLayout(e, els).cols);
+  const b = 'grid h-9 w-12 place-items-center rounded-[8px] bg-(--s-shade)/[0.08] text-(--s-ink) hover:bg-(--s-shade)/[0.14] active:scale-95 disabled:opacity-30';
+  return (
+    <>
+      <Label>Columns</Label>
+      <div className="flex items-center justify-center gap-3 rounded-[10px] bg-(--s-shade)/[0.05] p-1.5">
+        <button className={b} aria-label="One column fewer" title="One column fewer: what's in the grid is squeezed to fit" disabled={n <= 1} onClick={() => setGridColumns(e.id, n - 1)}><Minus size={16} strokeWidth={2} /></button>
+        <span className="w-10 text-center text-[17px] font-semibold tabular-nums text-(--s-ink)">{n}</span>
+        <button className={b} aria-label="One column more" title="One column more: what's in the grid is spread out" disabled={n >= 12} onClick={() => setGridColumns(e.id, n + 1)}><Plus size={16} strokeWidth={2} /></button>
+      </div>
     </>
   );
 }
@@ -98,9 +138,10 @@ export function ImageTools({ e }: { e: El }) {
 export function GridTools({ e }: { e: El }) {
   return (
     <>
-      {e.title != null ? <Pop label="Heading colour"><Label>Heading</Label><Swatches none colors={PAINTS} now={e.headColor} pick={(c) => patch([e.id], { headColor: c })} /></Pop> : null}
-      <Pop label="Layout">
-        <Label>Spacing · {gapOf(e)}px</Label>
+      {e.title != null ? <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: e.headColor ?? 'var(--s-card)' }} />} title="Heading colour"><Label>Heading</Label><Swatches none colors={PAINTS} now={e.headColor} pick={(c) => patch([e.id], { headColor: c })} /></Pop> : null}
+      <Pop label={<><SlidersHorizontal size={16} strokeWidth={1.7} />Layout</>} title="Spacing and corners of what's in the grid">
+        <Columns e={e} />
+        <div className="mt-3"><Label>Spacing · {gapOf(e)}px</Label></div>
         <input type="range" min={0} max={32} value={gapOf(e)} onChange={(ev) => quiet(e.id, { gap: +ev.target.value })} onPointerUp={() => patch([e.id], { gap: gapOf(useStudio.getState().doc.els[e.id]) })} className="w-full accent-(--s-select)" />
         <div className="mt-3"><Label>Corners · {e.radius ?? 3}px</Label></div>
         <input type="range" min={0} max={32} value={e.radius ?? 3} onChange={(ev) => quiet(e.id, { radius: +ev.target.value })} onPointerUp={() => patch([e.id], { radius: useStudio.getState().doc.els[e.id].radius })} className="w-full accent-(--s-select)" />
@@ -129,7 +170,7 @@ export function HeadsPop({ e }: { e: El }) {
     </div>
   );
   return (
-    <Pop label="Ends" wide>
+    <Pop label={<><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M1.5 8h12M9.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>Ends</>} title="What each end of the arrow looks like" wide>
       <Label>Start</Label>{row('headStart', start)}
       <div className="mt-3"><Label>End</Label></div>{row('headEnd', end)}
     </Pop>
@@ -139,29 +180,54 @@ export function HeadsPop({ e }: { e: El }) {
 /** A text: bold, italic, underline, struck through, and which way it lines up. */
 export function TextStyle({ e }: { e: El }) {
   const T = ({ k, title, children }: { k: 'bold' | 'italic' | 'underline' | 'strike'; title: string; children: React.ReactNode }) => (
-    <button title={title} onClick={() => patch([e.id], { [k]: !e[k] })} className={`grid size-7 place-items-center rounded-[8px] ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
+    <button title={title} onClick={() => patch([e.id], { [k]: !e[k] })} className={`grid size-9 place-items-center rounded-[10px] ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
   );
   const A = ({ a, children }: { a: 'left' | 'center' | 'right'; children: React.ReactNode }) => (
-    <button title={`Line up ${a}`} onClick={() => patch([e.id], { align: a })} className={`grid size-7 place-items-center rounded-[8px] ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
+    <button title={`Line up ${a}`} onClick={() => patch([e.id], { align: a })} className={`grid size-9 place-items-center rounded-[10px] ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
   );
   return (
     <>
-      <T k="bold" title="Bold"><Bold size={14} /></T><T k="italic" title="Italic"><Italic size={14} /></T>
-      <T k="underline" title="Underline"><Underline size={14} /></T><T k="strike" title="Strikethrough"><Strikethrough size={14} /></T>
-      <A a="left"><AlignLeft size={14} /></A><A a="center"><AlignCenter size={14} /></A><A a="right"><AlignRight size={14} /></A>
+      <T k="bold" title="Bold"><Bold size={16} /></T><T k="italic" title="Italic"><Italic size={16} /></T>
+      <T k="underline" title="Underline"><Underline size={16} /></T><T k="strike" title="Strikethrough"><Strikethrough size={16} /></T>
+      <A a="left"><AlignLeft size={16} /></A><A a="center"><AlignCenter size={16} /></A><A a="right"><AlignRight size={16} /></A>
     </>
   );
 }
 
 /** Tags on anything in Studio, to find it by; a picture's tags are its tags in Silo. */
+/** A picture's tags and boards: the same ones it has in the library, since it's the same picture. */
+function PictureTags({ item: id }: { item: string }) {
+  const item = useStore((s) => s.items[id]);
+  const boards = useStore((s) => s.boards), members = useStore((s) => s.members);
+  if (!item) return null;
+  const on = (b: string) => (members[b] ?? []).includes(item.id);
+  const n = item.tags.length;
+  return (
+    <Pop label={<><Tag size={16} strokeWidth={1.7} />{n ? <span className="text-[11px] tabular-nums">{n}</span> : null}</>} title="Tags and boards: the same as in the library" wide>
+      <Label>Tags</Label>
+      <div className="rounded-lg bg-(--s-shade)/[0.04] p-1.5 text-[13px]"><TagField ids={[item.id]} /></div>
+      <div className="mt-3"><Label>Boards</Label></div>
+      <div data-scroll className="max-h-44 overflow-y-auto">
+        {boards.length ? boards.map((b) => (
+          <label key={b.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[13px] text-(--s-ink) hover:bg-(--s-shade)/[0.05]">
+            <input type="checkbox" checked={on(b.id)} onChange={() => (on(b.id) ? takeOffBoard([item.id], b.id) : addToBoard([item.id], b.id))} className="accent-(--s-select)" />
+            <span className="truncate">{b.name}</span>
+          </label>
+        )) : <p className="text-[12px] text-(--s-muted)">No boards yet</p>}
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-(--s-muted)">The same tags and boards the picture has in the library.</p>
+    </Pop>
+  );
+}
+
 export function TagsPop({ e }: { e: El }) {
   const [text, setText] = useState('');
   const all = useStudio((s) => s.doc.els);
   const known = [...new Set(Object.values(all).flatMap((x) => x.tags ?? []))].filter((t) => !(e.tags ?? []).includes(t) && t.toLowerCase().includes(text.toLowerCase())).slice(0, 6);
-  if (e.kind === 'image' && e.item) return <Pop label={<><Tag size={13} />Tags</>} wide><Label>Tags (shared with Silo)</Label><div className="rounded-lg bg-(--s-shade)/[0.04] p-1.5 text-[13px]"><TagField ids={[e.item]} /></div></Pop>;
+  if (e.kind === 'image' && e.item) return <PictureTags item={e.item} />;
   const addTag = (t: string) => { const v = t.trim(); if (v && !(e.tags ?? []).includes(v)) patch([e.id], { tags: [...(e.tags ?? []), v] }); setText(''); };
   return (
-    <Pop label={<><Tag size={13} />{e.tags?.length ? e.tags.length : 'Tags'}</>} wide>
+    <Pop label={<><Tag size={16} strokeWidth={1.7} />{e.tags?.length ? <span className="text-[11px] tabular-nums">{e.tags.length}</span> : null}</>} title="Tags" wide>
       <Label>Tags</Label>
       <div className="flex flex-wrap gap-1">
         {(e.tags ?? []).map((t) => (
