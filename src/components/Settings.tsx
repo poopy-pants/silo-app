@@ -1,6 +1,6 @@
 /** The Settings window: pages down the left, cards of choices on the right. Only what really does something is here. */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { ArrowDownToLine, ChevronDown, LayoutDashboard, PenTool, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from 'lucide-react';
+import { ArrowDownToLine, ChevronDown, LayoutDashboard, PenTool, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from '../icons';
 import { backend, native } from '../backend';
 import { ACTIONS, actionFor, caps, comboFor, comboOf, isFixed } from '../keys';
 import { ACCENTS, type Accent } from '../look';
@@ -24,15 +24,16 @@ interface Page { id: string; label: string; icon: ComponentType<{ size?: number;
 
 export function Toggle({ label, on, set }: { label: string; on: boolean; set: (on: boolean) => void }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`relative h-[22px] w-10 shrink-0 rounded-full transition-colors duration-150 ${on ? 'bg-accent' : 'bg-(--s-shade)/15'}`}>
-      <span className="absolute top-[3px] size-4 rounded-full bg-white shadow transition-[left] duration-150" style={{ left: on ? 21 : 3 }} />
+    <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`relative h-[26px] w-[44px] shrink-0 rounded-full border-2 transition-colors duration-150 ${on ? 'border-accent bg-accent' : 'border-(--s-muted) bg-(--s-shade)/[0.06]'}`}>
+      {/* the knob grows and slides over as it comes on */}
+      <span className={`absolute top-1/2 -translate-y-1/2 rounded-full transition-all duration-150 ${on ? 'left-[20px] size-[18px] bg-(--on-accent)' : 'left-[5px] size-3 bg-(--s-muted)'}`} />
     </button>
   );
 }
 export function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T; options: [T, string][]; set: (v: T) => void }) {
   return (
     <button aria-label={label} aria-haspopup="menu" onClick={(e) => useStore.setState({ menu: { ...below(e, true), entries: options.map(([v, name]) => ({ label: name, checked: v === value, run: () => set(v) })) } })}
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] pl-3 pr-2 text-[13px] ring-1 ring-(--s-shade)/10 hover:bg-(--s-shade)/[0.05]">
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-(--s-shade)/[0.08] pl-3.5 pr-2 text-body hover:bg-(--s-shade)/[0.14]">
       {options.find((o) => o[0] === value)?.[1] ?? options[0][1]}<ChevronsUpDown size={14} strokeWidth={1.6} className="opacity-70" />
     </button>
   );
@@ -41,20 +42,20 @@ export function Slider({ label, value, most, set }: { label: string; value: numb
   return (
     <span className="flex shrink-0 items-center gap-3">
       <input type="range" aria-label={label} min={0} max={most} step={1} value={value} onChange={(e) => set(+e.target.value)} className="bar w-[148px]" style={{ '--part': value / most } as React.CSSProperties} />
-      <span className="w-9 text-right text-[13px] tabular-nums text-muted">{value} pt</span>
+      <span className="w-9 text-right text-body tabular-nums text-muted">{value} pt</span>
     </span>
   );
 }
 export function Push({ children, onClick, red }: { children: ReactNode; onClick: (e: React.MouseEvent) => void; red?: boolean }) {
-  return <button onClick={onClick} className={`h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium ${red ? 'border-danger/35 text-danger hover:bg-danger/10' : 'border-(--s-shade)/20 text-(--s-ink) hover:border-(--s-shade)/40'}`}>{children}</button>;
+  return <button onClick={onClick} className={`h-8 shrink-0 rounded-full px-4 text-body font-medium ${red ? 'bg-danger/10 text-danger hover:bg-danger/20' : 'bg-(--s-shade)/[0.08] text-(--s-ink) hover:bg-(--s-shade)/[0.14]'}`}>{children}</button>;
 }
 
 export function Row({ r }: { r: RowDef }) {
   return (
     <div data-setting={r.label} className="mx-4 flex min-h-[50px] items-center gap-4 border-t border-(--s-shade)/[0.06] py-2.5 first:border-t-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-medium">{r.label}</div>
-        {r.hint && <div className="mt-0.5 break-words text-[12px] leading-[16px] text-muted">{r.hint}</div>}
+        <div className="text-title font-medium">{r.label}</div>
+        {r.hint && <div className="mt-0.5 break-words text-small leading-[16px] text-muted">{r.hint}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2" style={{ maxWidth: '62%' }}>
         {r.reset && <button data-reset title={`Reset “${r.label}” to how it was at first`} aria-label={`Reset ${r.label}`} onClick={r.reset} className="pop grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-fg/10 hover:text-fg"><RotateCcw size={13} strokeWidth={1.7} /></button>}
@@ -66,18 +67,18 @@ export function Row({ r }: { r: RowDef }) {
 export function Card({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
   return (
     <section className="mb-5">
-      {title && <h3 className="mb-2 pl-1 text-[12px] font-semibold text-(--s-muted)">{title}</h3>}
-      <div className="rounded-[14px] bg-(--s-card) shadow-(--s-edge)">{children}</div>
-      {note && <p className="mt-2 pl-1 text-[12px] leading-[16px] text-muted">{note}</p>}
+      {title && <h3 className="mb-2 pl-1 text-small font-semibold text-(--s-muted)">{title}</h3>}
+      <div className="rounded-card bg-(--s-card) shadow-(--s-edge)">{children}</div>
+      {note && <p className="mt-2 pl-1 text-small leading-[16px] text-muted">{note}</p>}
     </section>
   );
 }
 export function Field({ label, value, set, className = '' }: { label: string; value: string; set: (v: string) => void; className?: string }) {
   return (
-    <label className={`flex items-center gap-2 rounded-[10px] bg-(--s-shade)/[0.06] px-3 ${className}`}>
+    <label className={`flex items-center gap-2 rounded-full bg-(--s-shade)/[0.06] px-3.5 ${className}`}>
       <Search size={14} strokeWidth={1.7} className="shrink-0 text-muted" />
       <input aria-label={label} placeholder={label} value={value} spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.stopPropagation(); set(''); } }}
-        className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted" />
+        className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted" />
     </label>
   );
 }
@@ -121,7 +122,7 @@ function Shortcuts({ only }: { only?: string }) {
     <>
       {only === undefined && (
         <>
-          <p className="mb-4 text-[13px] leading-[18px] text-muted">Click a shortcut and press the new keys. Press {isMac ? '⌫' : 'Backspace'} instead to have none, or Esc to leave it.</p>
+          <p className="mb-4 text-body leading-[18px] text-muted">Click a shortcut and press the new keys. Press {isMac ? '⌫' : 'Backspace'} instead to have none, or Esc to leave it.</p>
           <div className="mb-5 flex items-center gap-3">
             <Field label="Search shortcuts" value={query} set={setQuery} className="h-9 flex-1" />
             {changed && <Push red onClick={() => setting({ keys: {} })}>Reset all</Push>}
@@ -134,14 +135,14 @@ function Shortcuts({ only }: { only?: string }) {
             const combo = comboFor(a.id, keys), on = taking === a.id;
             return <Row key={a.id} r={{ label: a.label, reset: keys[a.id] !== undefined ? () => give(a.id, a.combo) : undefined, control: (
               <button data-shortcut={a.id} data-taking={on || undefined} onClick={() => setTaking(a.id)}
-                className={`h-7 w-[136px] shrink-0 rounded-lg border bg-[var(--key)] text-[13px] ${on ? 'border-ring text-ring' : combo ? 'border-fg/10 hover:border-fg/25' : 'border-fg/10 text-muted hover:border-fg/25'}`}>
+                className={`h-7 w-[136px] shrink-0 rounded-full border bg-[var(--key)] text-body ${on ? 'border-ring text-ring' : combo ? 'border-fg/10 hover:border-fg/25' : 'border-fg/10 text-muted hover:border-fg/25'}`}>
                 {on ? 'Press the keys…' : combo ? caps(combo).join(isMac ? ' ' : '+') : 'Record shortcut'}
               </button>
             ) }} />;
           })}
         </Card>
       ))}
-      {only === undefined && !found.length && <p className="py-10 text-center text-[13px] text-muted">No shortcut like that.</p>}
+      {only === undefined && !found.length && <p className="py-10 text-center text-body text-muted">No shortcut like that.</p>}
     </>
   );
 }
@@ -163,7 +164,7 @@ function Boards() {
   const shown = list.filter((x) => x.b.name.toLowerCase().includes(query.trim().toLowerCase()));
   shown.sort((x, y) => (sort === 'name' ? x.b.name.localeCompare(y.b.name, undefined, { numeric: true }) : sort === 'items' ? y.n - x.n : order.indexOf(x.b.id) - order.indexOf(y.b.id)));
   const away = (id: string) => { for (let b: string | null | undefined = id; b; b = s.boards.find((x) => x.id === b)?.parentId) if (s.settings.archived.includes(b)) return true; return false; };
-  if (!list.length) return <p className="rounded-2xl border border-fg/[0.07] bg-[var(--card)] py-8 text-center text-[13px] text-muted">No boards yet.</p>;
+  if (!list.length) return <p className="rounded-card bg-(--s-card) shadow-(--s-edge) py-8 text-center text-body text-muted">No boards yet.</p>;
   return (
     <>
       <div className="mb-3 flex items-center gap-3">
@@ -175,14 +176,14 @@ function Boards() {
           <div key={b.id} data-board-row={b.name} className="mx-4 flex min-h-[52px] items-center gap-2 border-t border-fg/[0.07] first:border-t-0" style={{ paddingLeft: sort === 'order' ? Math.min(5, depth.get(b.id) ?? 0) * 18 : 0 }}>
             <GalleryVerticalEnd size={17} strokeWidth={1.6} className="mr-2 shrink-0 opacity-80" />
             <div className={`min-w-0 flex-1 ${away(b.id) ? 'opacity-50' : ''}`}>
-              <div className="truncate text-[13.5px] font-medium">{b.name}</div>
-              <div className="text-[12px] leading-4 text-muted">{[images(n), n ? bytes(size) : '', away(b.id) ? 'archived' : ''].filter(Boolean).join(' · ')}</div>
+              <div className="truncate text-title font-medium">{b.name}</div>
+              <div className="text-small leading-4 text-muted">{[images(n), n ? bytes(size) : '', away(b.id) ? 'archived' : ''].filter(Boolean).join(' · ')}</div>
             </div>
             <Push onClick={() => archive(b.id, !away(b.id))}>{away(b.id) ? 'Bring back' : 'Archive'}</Push>
             <Push red onClick={() => askRemoveBoard(b.id)}>Delete…</Push>
           </div>
         ))}
-        {!shown.length && <p className="py-6 text-center text-[13px] text-muted">No board like that.</p>}
+        {!shown.length && <p className="py-6 text-center text-body text-muted">No board like that.</p>}
       </Card>
     </>
   );
@@ -209,7 +210,7 @@ function usePages(): Page[] {
   const pick = <K extends keyof Settings>(label: string, k: K, options: [Settings[K] & (string | number), string][], hint?: string): RowDef =>
     ({ label, hint, control: <Choice label={label} value={st[k] as Settings[K] & (string | number)} options={options} set={(v) => setting({ [k]: v })} />, reset: back(k) });
 
-  const reset = () => useStore.setState({ confirm: { title: 'Reset every setting?', body: 'Shortcuts and colours too, and archived boards come back. Light or dark stays as it is. Your images and boards stay as they are.', action: 'Reset', run: () => { setting({ ...DEFAULTS, theme: st.theme }); setAccent('blue'); useStore.setState({ gridLayout: 'masonry' }); } } });
+  const reset = () => useStore.setState({ confirm: { title: 'Reset every setting?', body: 'Shortcuts and colours too, and archived boards come back. Light or dark stays as it is. Your images and boards stay as they are.', action: 'Reset', run: () => { setting({ ...DEFAULTS, theme: st.theme }); setAccent('neutral'); useStore.setState({ gridLayout: 'masonry' }); } } });
 
   return [
     { id: 'general', label: 'General', icon: SlidersHorizontal, cards: [
@@ -240,14 +241,14 @@ function usePages(): Page[] {
     ] },
     { id: 'appearance', label: 'Appearance', icon: Palette, cards: [
       // dark to start with, but once light is chosen, nothing offers to go back
-      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'Highlight colour', words: 'accent theme color', reset: accent !== 'blue' ? () => setAccent('blue') : undefined, control: (
+      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'Highlight colour', words: 'accent theme color', reset: accent !== 'neutral' ? () => setAccent('neutral') : undefined, control: (
         <span className="flex gap-2">
-          {(Object.keys(ACCENTS) as Accent[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: ACCENTS[k].accent, boxShadow: accent === k ? `0 0 0 2px var(--card), 0 0 0 4px ${ACCENTS[k].ring}` : undefined }} />)}
+          {(Object.keys(ACCENTS) as Accent[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: k === 'neutral' ? 'var(--s-ink)' : ACCENTS[k].accent, boxShadow: accent === k ? `0 0 0 2px var(--s-card), 0 0 0 4px ${k === 'neutral' ? 'var(--s-ink)' : ACCENTS[k].ring}` : undefined }} />)}
         </span>
       ) }] },
       { title: 'Images in the library', note: 'Spacing is for Grid and Infinity. Names, sizes and hearts show in Grid.', rows: [
         { label: 'Grid layout', reset: layout !== 'masonry' ? () => useStore.setState({ gridLayout: 'masonry' }) : undefined, control: <Choice label="Grid layout" value={layout} set={(gridLayout) => useStore.setState({ gridLayout })} options={[['rows', 'Rows'], ['masonry', 'Columns'], ['square', 'Squares']]} /> },
-        { label: 'Corner radius', words: 'rounded', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },
+        { label: 'Corner radius', words: 'rounded-[4px]', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },
         { label: 'Spacing', words: 'gap', reset: back('gap'), control: <Slider label="Spacing" value={st.gap} most={40} set={(gap) => setting({ gap })} /> },
         flip('Rounded corners when opened', 'roundFull'),
         flip('Backdrop behind see-through images', 'backdrop'),
@@ -266,7 +267,7 @@ function usePages(): Page[] {
     { id: 'workspaces', label: 'Workspaces', icon: LayoutDashboard, group: 'Canvas', body: <Workspaces /> },
     { id: 'collections', label: 'Collections', icon: GalleryVerticalEnd, group: 'Library', cards: [
       { title: 'Show in the sidebar', rows: [shows('Uncategorised', 'inbox'), shows('Favourites', 'favorites'), shows('Bin', 'trash')] },
-    ], body: <><h3 className="mb-2 pl-1 text-[12.5px] font-medium text-muted">Boards</h3><Boards /></> },
+    ], body: <><h3 className="mb-2 pl-1 text-body font-medium text-muted">Boards</h3><Boards /></> },
     { id: 'tags', label: 'Tags', icon: Tag, group: 'Library', body: <TagsPage /> },
     { id: 'importing', label: 'Importing', icon: ArrowDownToLine, group: 'Library', cards: [
       { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.')] },
@@ -286,14 +287,14 @@ function usePages(): Page[] {
     { id: 'mcp', label: 'MCP', icon: Plug, group: 'Silo', body: <AssistantsPage /> },
     { id: 'about', label: 'About', icon: Info, group: 'Silo', cards: [
       { rows: [
-        { label: 'Version', words: 'update new latest upgrade', control: <span className="flex items-center gap-2.5"><span className="text-[13px] text-muted">Silo {version}</span>{native && <Push onClick={() => void checkUpdates(true)}>Check for updates</Push>}</span> },
+        { label: 'Version', words: 'update new latest upgrade', control: <span className="flex items-center gap-2.5"><span className="text-body text-muted">Silo {version}</span>{native && <Push onClick={() => void checkUpdates(true)}>Check for updates</Push>}</span> },
         ...(native ? [flip('Look for new versions by itself', 'updates', 'Asks GitHub when Silo opens, and offers a new version when there is one.')] : []),
         { label: 'Tutorial', words: 'tour help how', control: <Push onClick={() => startTour()}>Show again</Push> },
-        { label: 'Library', control: <span className="truncate text-[13px] text-muted">{info.libraryName}</span> },
-        { label: 'In this library', control: <span className="text-[13px] text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },
-        { label: 'Size of its images', control: <span className="text-[13px] text-muted">{bytes(all.reduce((a, i) => a + i.size, 0))}</span> },
+        { label: 'Library', control: <span className="truncate text-body text-muted">{info.libraryName}</span> },
+        { label: 'In this library', control: <span className="text-body text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },
+        { label: 'Size of its images', control: <span className="text-body text-muted">{bytes(all.reduce((a, i) => a + i.size, 0))}</span> },
       ], note: 'Everything stays on your computer.' },
-    ], body: <p data-made className="pt-3 text-center text-[13px] text-muted">Made for the love<span className="text-danger">♥︎</span></p> },
+    ], body: <p data-made className="pt-3 text-center text-body text-muted">Made for the love<span className="text-danger">♥︎</span></p> },
   ];
 }
 
@@ -325,8 +326,8 @@ function Window({ at }: { at: string }) {
   let group: string | undefined;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45" onPointerDown={(e) => e.target === e.currentTarget && configure(null)}>
-      <div data-settings={page.id} role="dialog" aria-label="Settings" className="pop flex overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(255_255_255/0.07),0_24px_80px_rgb(0_0_0/0.5)]" style={{ width: 'min(860px, 94vw)', height: 'min(720px, 86vh)' }}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-(--s-veil)" onPointerDown={(e) => e.target === e.currentTarget && configure(null)}>
+      <div data-settings={page.id} role="dialog" aria-label="Settings" className="pop flex overflow-hidden rounded-dialog shadow-(--s-window)" style={{ width: 'min(860px, 94vw)', height: 'min(720px, 86vh)' }}>
         <nav className="flex w-[190px] shrink-0 flex-col bg-(--s-panel) px-3 pb-3 pt-4">
           <Field label="Search settings" value={query} set={setQuery} className="mb-3 h-9 shrink-0" />
           {pages.map((p) => {
@@ -335,24 +336,24 @@ function Window({ at }: { at: string }) {
             const on = !q && p === page;
             return (
               <div key={p.id}>
-                {head && <div className="mb-1 mt-5 px-2.5 text-[11px] font-semibold uppercase tracking-wide text-(--s-muted)">{head}</div>}
-                <button data-page={p.id} aria-current={on || undefined} onClick={() => { setQuery(''); configure(p.id); }} className={`flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] ${on ? 'bg-(--s-shade)/[0.09] font-medium text-(--s-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)'}`}>
+                {head && <div className="mb-1 mt-5 px-2.5 text-small font-medium text-(--s-muted)">{head}</div>}
+                <button data-page={p.id} aria-current={on || undefined} onClick={() => { setQuery(''); configure(p.id); }} className={`flex h-9 w-full items-center gap-2.5 rounded-full px-2.5 text-title ${on ? 'bg-(--s-on) font-medium text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`}>
                   <p.icon size={17} strokeWidth={1.6} className="shrink-0" />{p.label}
                 </button>
               </div>
             );
           })}
-          <button data-hud-version onClick={() => { setQuery(''); configure('about'); }} className="mt-auto self-start px-2.5 pt-3 text-[12px] text-[var(--faint)] hover:text-fg">Silo {version}</button>
+          <button data-hud-version onClick={() => { setQuery(''); configure('about'); }} className="mt-auto self-start px-2.5 pt-3 text-small text-[var(--faint)] hover:text-fg">Silo {version}</button>
         </nav>
         <div className="relative min-w-0 flex-1 bg-(--s-paper)">
-          <button title="Close (Esc)" aria-label="Close" onClick={() => configure(null)} className="absolute right-4 top-4 z-10 grid size-8 place-items-center rounded-[10px] text-(--s-muted) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)"><X size={16} strokeWidth={1.7} /></button>
+          <button title="Close (Esc)" aria-label="Close" onClick={() => configure(null)} className="absolute right-4 top-4 z-10 grid size-8 place-items-center rounded-full text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><X size={16} strokeWidth={1.7} /></button>
           <div ref={body} className="scroll h-full overflow-y-auto px-9 pb-9 pt-8">
-            <h2 className="mb-6 text-[24px] font-semibold tracking-[-0.01em]">{q ? 'Results' : page.label}</h2>
+            <h2 className="mb-6 text-display font-semibold tracking-[-0.01em]">{q ? 'Results' : page.label}</h2>
             {q ? (
               <>
                 {found.map((c) => <Card key={c.key} title={c.title}>{c.rows.map((r) => <Row key={r.label} r={r} />)}</Card>)}
                 {keyed && <Shortcuts only={q} />}
-                {!found.length && !keyed && <p className="py-10 text-center text-[13px] text-muted">Nothing in Settings matches.</p>}
+                {!found.length && !keyed && <p className="py-10 text-center text-body text-muted">Nothing in Settings matches.</p>}
               </>
             ) : (
               <>

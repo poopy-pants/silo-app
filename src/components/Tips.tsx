@@ -14,7 +14,7 @@ export function Tips() {
     const over = (e: PointerEvent) => {
       const el = (e.target as Element | null)?.closest?.('[title], [data-tip]');
       if (el === on) return;
-      if (!el || el.closest('input, textarea, [contenteditable="true"]')) return hide();
+      if (!el || el.closest('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return hide();
       // keep the system's own tooltip away: the words move to data-tip
       const t = el.getAttribute('title');
       if (t) { el.setAttribute('data-tip', t); el.removeAttribute('title'); }
@@ -44,10 +44,10 @@ export function Tips() {
     };
   }, []);
   if (!tip) return null;
-  const left = Math.min(Math.max(tip.x, 90), innerWidth - 90);
+  const half = Math.min(138, tip.text.length * 3.4 + 14), left = Math.min(Math.max(tip.x, half), innerWidth - half);
   return (
-    <div role="tooltip" className="pointer-events-none fixed z-[9999] max-w-[260px] -translate-x-1/2 rounded-[8px] bg-(--s-ink) px-2 py-1 text-center text-[12px] leading-snug text-(--s-paper) shadow-[0_4px_14px_rgb(0_0_0/0.25)]"
-      style={{ left, ...(tip.up ? { bottom: innerHeight - tip.y } : { top: tip.y }) }}>
+    <div role="tooltip" key={`${tip.text}${tip.x}`} className="tip pointer-events-none fixed z-[9999] w-max max-w-[260px] -translate-x-1/2 rounded-tile bg-(--s-card) px-2.5 py-1.5 text-center text-small leading-snug text-(--s-soft) shadow-(--s-float)"
+      style={{ left, ...(tip.up ? { bottom: innerHeight - tip.y, ['--from' as string]: '2px' } : { top: tip.y }) }}>
       {tip.text}
     </div>
   );

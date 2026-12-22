@@ -1,6 +1,6 @@
 /** The details panel: one image's name, size, colours, boards, tags and what's written about it; or, for several, what they share. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Copy, PencilLine, Pipette, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Copy, PencilLine, Pipette, Plus, Sparkles, X } from '../icons';
 import { addPickedColour } from '../eyedropper';
 import { useShallow } from 'zustand/react/shallow';
 import { backend, native } from '../backend';
@@ -40,17 +40,17 @@ function useDraft(value: string, save: (v: string) => void) {
   };
 }
 
-const field = 'w-full rounded-lg bg-[var(--field)] px-2.5 py-1.5 text-[13px] outline-none placeholder:text-muted focus:ring-1 focus:ring-ring';
+const field = 'w-full rounded-item bg-[var(--field)] px-2.5 py-1.5 text-body outline-none placeholder:text-muted focus:ring-1 focus:ring-ring';
 const line = <div className="my-5 h-px bg-[var(--line)]" />;
-const square = 'grid size-[26px] place-items-center rounded-[7px] bg-[var(--pill)] text-muted hover:bg-[var(--pill-on)] hover:text-fg';
+const square = 'grid size-[26px] place-items-center rounded-full bg-[var(--pill)] text-muted hover:bg-[var(--pill-on)] hover:text-fg';
 
-/** A heading in small capitals; `act` shows the keys that go straight to it. */
+/** A heading, small and quiet; `act` shows the keys that go straight to it. */
 function Label({ children, act, className = '' }: { children: ReactNode; act?: string; className?: string }) {
   const keys = useStore((s) => (act ? comboFor(act, s.settings.keys) : ''));
   return (
-    <div className={`mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--faint)] ${className}`}>
+    <div className={`mb-2 flex items-center gap-2 text-small font-medium text-(--s-muted) ${className}`}>
       {children}
-      {keys && <span data-keys className="rounded-[4px] border border-current px-[3px] text-[9px] leading-[13px] tracking-normal opacity-80">{caps(keys).join(isMac ? '' : '+')}</span>}
+      {keys && <span data-keys className="rounded-[4px] border border-current px-[3px] text-[10px] leading-[13px] opacity-80">{caps(keys).join(isMac ? '' : '+')}</span>}
     </div>
   );
 }
@@ -60,7 +60,7 @@ function inline(s: string): ReactNode[] {
   return s.split(/(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\([^)]+\))/g).map((p, i) => {
     if (p.startsWith('**')) return <b key={i}>{p.slice(2, -2)}</b>;
     if (/^[*_].+[*_]$/.test(p)) return <i key={i}>{p.slice(1, -1)}</i>;
-    if (p.startsWith('`')) return <code key={i} className="rounded bg-[var(--pill-on)] px-1 text-[12px]">{p.slice(1, -1)}</code>;
+    if (p.startsWith('`')) return <code key={i} className="rounded-[4px] bg-[var(--pill-on)] px-1 text-small">{p.slice(1, -1)}</code>;
     const link = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     return link ? <span key={i} title={link[2]} className="underline">{link[1]}</span> : p;
   });
@@ -70,7 +70,7 @@ function Markdown({ text }: { text: string }) {
     <>
       {text.split('\n').map((l, i) => {
         const h = l.match(/^(#{1,3})\s+(.*)/);
-        if (h) return <div key={i} className={`font-semibold ${h[1].length === 1 ? 'text-[16px]' : 'text-[14px]'}`}>{inline(h[2])}</div>;
+        if (h) return <div key={i} className={`font-semibold ${h[1].length === 1 ? 'text-head' : 'text-title'}`}>{inline(h[2])}</div>;
         const li = l.match(/^\s*[-*]\s+(.*)/);
         if (li) return <div key={i} className="flex gap-2"><span>•</span><span>{inline(li[1])}</span></div>;
         return <div key={i}>{l ? inline(l) : ' '}</div>;
@@ -90,7 +90,7 @@ function Writing({ ids, k, many, label, act, hint }: { ids: string[]; k: Words; 
       <Label act={act}>{label}</Label>
       {editing ? <WritingField ids={ids} k={k} value={value} many={many} hint={hint} done={() => setEditing(false)} />
         : value || !same ? (
-          <div data-field={k} onClick={() => setEditing(true)} className={`cursor-text break-words text-[13px] leading-[1.5] ${same ? '' : 'italic text-muted'}`}>
+          <div data-field={k} onClick={() => setEditing(true)} className={`cursor-text break-words text-body leading-[1.5] ${same ? '' : 'italic text-muted'}`}>
             {!same ? 'Different for each' : k === 'notes' ? <Markdown text={value} /> : value}
           </div>
         ) : <button data-field={k} data-add={k} aria-label={`Add ${label.toLowerCase()}`} onClick={() => setEditing(true)} className={square}><Plus size={15} /></button>}
@@ -119,8 +119,8 @@ function Palette({ item }: { item: Item }) {
     <section data-palette className="mb-5">
       <Label>Colours</Label>
       <div className="flex flex-wrap gap-2.5">
-        {item.colors.map((c) => <button key={c} data-colour={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} onContextMenu={(e) => menu(e, c)} className="size-[26px] rounded-[7px] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}
-        <button data-add-colour title="Pick a colour from the screen" aria-label="Pick a colour from the screen" onClick={() => void addPickedColour(item.id)} className="grid size-[26px] place-items-center rounded-[7px] text-muted ring-1 ring-inset ring-[var(--line)] hover:text-fg"><Pipette size={14} /></button>
+        {item.colors.map((c) => <button key={c} data-colour={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} onContextMenu={(e) => menu(e, c)} className="size-[26px] rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}
+        <button data-add-colour title="Pick a colour from the screen" aria-label="Pick a colour from the screen" onClick={() => void addPickedColour(item.id)} className="grid size-[26px] place-items-center rounded-full text-muted ring-1 ring-inset ring-[var(--line)] hover:text-fg"><Pipette size={14} /></button>
       </div>
     </section>
   );
@@ -134,9 +134,9 @@ function Source({ item }: { item: Item }) {
   if (editing || (!url && item.sourceUrl)) body = <SourceField item={item} done={() => setEditing(false)} />;
   else if (url) {
     body = (
-      <div data-field="source-link" className="flex h-[31px] items-center gap-1 rounded-lg bg-[var(--field)] pl-2.5 pr-1">
-        <button title={`Open in your browser: ${url}`} onClick={() => void backend.openWeb(url).catch(oops)} className="min-w-0 flex-1 truncate text-left text-[13px] text-[var(--here)] hover:underline">{url.replace(/^https?:\/\/(www\.)?/i, '')}</button>
-        <button data-edit-source data-field="source" title="Edit" aria-label="Edit source URL" onClick={() => setEditing(true)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-[var(--pill-on)] hover:text-fg"><PencilLine size={13} /></button>
+      <div data-field="source-link" className="flex h-[31px] items-center gap-1 rounded-full bg-[var(--field)] pl-2.5 pr-1">
+        <button title={`Open in your browser: ${url}`} onClick={() => void backend.openWeb(url).catch(oops)} className="min-w-0 flex-1 truncate text-left text-body text-[var(--here)] hover:underline">{url.replace(/^https?:\/\/(www\.)?/i, '')}</button>
+        <button data-edit-source data-field="source" title="Edit" aria-label="Edit source URL" onClick={() => setEditing(true)} className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-[var(--pill-on)] hover:text-fg"><PencilLine size={13} /></button>
       </div>
     );
   } else body = <button data-field="source" data-add="source" aria-label="Add a web address" onClick={() => setEditing(true)} className={square}><Plus size={15} /></button>;
@@ -155,8 +155,8 @@ function Boards({ ids }: { ids: string[] }) {
       <Label act="boards">Collections</Label>
       <div className="flex flex-wrap gap-2">
         {boards.map((b) => (
-          <span key={b.id} className="group flex h-[26px] items-center rounded-[7px] bg-[var(--pill-on)] text-[12px] font-semibold uppercase">
-            <button title={`Go to ${b.name}`} onClick={() => { useStore.setState({ preview: null }); setView(`board:${b.id}`); }} className="max-w-[180px] truncate pl-2.5 pr-2.5 uppercase group-hover:pr-1">{b.name}</button>
+          <span key={b.id} className="group flex h-[26px] items-center rounded-full bg-[var(--pill)] text-small text-(--s-ink)">
+            <button title={`Go to ${b.name}`} onClick={() => { useStore.setState({ preview: null }); setView(`board:${b.id}`); }} className="max-w-[180px] truncate pl-2.5 pr-2.5 group-hover:pr-1">{b.name}</button>
             <button aria-label={`Take off ${b.name}`} title={`Take off ${b.name}`} onClick={() => takeOffBoard(ids, b.id)} className="hidden pr-1.5 text-muted hover:text-fg group-hover:block"><X size={12} /></button>
           </span>
         ))}
@@ -177,7 +177,7 @@ function Tags({ ids }: { ids: string[] }) {
 
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
 const kindOf = (i: Item) => (tubeOf(i) ? 'YouTube' : isPdf(i) ? 'PDF' : isVideo(i) ? 'Video' : isGif(i) ? 'GIF' : i.ext === 'svg' ? 'Drawing' : 'Image');
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="min-w-0"><Label className="!mb-1">{label}</Label><div className="truncate text-[16px] tabular-nums">{children}</div></div>;
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="min-w-0"><Label className="!mb-1">{label}</Label><div className="truncate text-head tabular-nums">{children}</div></div>;
 
 /** The title, as big as the panel allows, on as many lines as it needs. */
 function Title({ item }: { item: Item }) {
@@ -186,7 +186,7 @@ function Title({ item }: { item: Item }) {
   useLayoutEffect(() => { const t = box.current; if (t) { t.style.height = '0'; t.style.height = `${t.scrollHeight}px`; } }, [title.value]);
   return <textarea ref={box} data-field="title" rows={1} spellCheck={false} aria-label="Title" {...title}
     onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); title.onKeyDown(e); if (e.key === 'Enter') e.currentTarget.blur(); }}
-    className="-mx-1 w-[calc(100%+8px)] resize-none overflow-hidden rounded-md bg-transparent px-1 text-[19px] leading-[25px] outline-none focus:bg-[var(--field)]" />;
+    className="-mx-1 w-[calc(100%+8px)] resize-none overflow-hidden rounded-item bg-transparent px-1 text-big leading-[25px] outline-none focus:bg-[var(--field)]" />;
 }
 
 function One({ item }: { item: Item }) {
@@ -196,12 +196,12 @@ function One({ item }: { item: Item }) {
       <Title item={item} />
       {line}
       {isPdf(item) ? <Fact label="Pages">{item.pages || '…'}</Fact> : (
-        <div><Label className="!mb-1">Dimensions</Label><div data-dimensions className="text-[27px] font-light leading-8 tabular-nums">{item.w}<span className="mx-1 text-[19px] text-muted">×</span>{item.h}</div></div>
+        <div><Label className="!mb-1">Dimensions</Label><div data-dimensions className="text-display font-light leading-8 tabular-nums">{item.w}<span className="mx-1 text-big text-muted">×</span>{item.h}</div></div>
       )}
       <div className="mt-4 grid grid-cols-3 gap-3">
         <Fact label="Size">{bytes(item.size)}</Fact>
         {isVideo(item) && item.duration ? <Fact label="Length">{clock(item.duration)}</Fact> : <Fact label="Type">{kindOf(item)}</Fact>}
-        <div><Label className="!mb-1">Format</Label><span className="inline-block rounded-[6px] border border-fg/40 px-1.5 text-[12px] font-medium uppercase leading-[20px]">{item.ext === 'jpeg' ? 'jpg' : item.ext}</span></div>
+        <div><Label className="!mb-1">Format</Label><span className="inline-block rounded-full bg-[var(--pill)] px-2 text-small font-medium leading-[22px]">{(item.ext === 'jpeg' ? 'jpg' : item.ext).toUpperCase()}</span></div>
       </div>
       {line}
       <Palette item={item} />
@@ -211,9 +211,9 @@ function One({ item }: { item: Item }) {
       <Writing ids={[item.id]} k="notes" many label="Note" act="note" hint="Write a note. Markdown works." />
       {line}
       <Label className="!mb-1">Added</Label>
-      <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-fg/80">{added.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} at {added.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+      <div className="text-body text-(--s-ink)">{added.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} at {added.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
       <Label className="!mb-1 mt-4">File</Label>
-      <div data-file className="flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.06em] text-fg/80">
+      <div data-file className="flex items-center gap-1.5 text-body text-(--s-ink)">
         <span title={item.path} className="min-w-0 truncate">{item.missing ? `${file} (missing)` : file}</span>
         {native && !item.missing && <button title={isMac ? 'Show in Finder' : 'Show in its folder'} aria-label="Show the file" onClick={() => void backend.reveal(item.id).catch(oops)} className="grid size-[17px] shrink-0 place-items-center rounded-full bg-fg/70 text-[var(--side-solid)] hover:bg-fg"><ArrowRight size={12} strokeWidth={2.6} /></button>}
       </div>
@@ -226,7 +226,7 @@ function Several({ ids }: { ids: string[] }) {
   return (
     <>
       <Label className="!mb-0">Items selected</Label>
-      <div data-count className="text-[68px] font-extralight leading-[80px] tabular-nums">{ids.length}</div>
+      <div data-count className="text-[57px] font-light leading-[64px] tabular-nums">{ids.length}</div>
       {line}
       <Fact label="Size">{bytes(size)}</Fact>
       {line}
@@ -248,10 +248,10 @@ export function Inspector() {
   // nothing chosen: the picture that was last opened full screen
   const picked = !chosen.length && last && items[last] ? [last] : chosen;
   return (
-    <aside data-hud="inspector" className={`slide scroll absolute bottom-0 right-0 bg-[var(--side-solid)] ${preview ? 'top-0 z-[46] pt-[64px]' : 'top-12 z-[19] pt-4'} overflow-y-auto border-l border-[var(--line)] px-5 pb-8`} style={{ width: INSPECTOR }}>
+    <aside data-hud="inspector" className={`slide scroll absolute bottom-3 right-3 rounded-panel bg-(--s-panel) shadow-(--s-float) ${preview ? 'z-[46]' : 'z-[19]'} top-[60px] overflow-y-auto px-5 pt-4 pb-8`} style={{ width: INSPECTOR - 12 }}>
       {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} />
         : picked.length ? <Several key={picked.join()} ids={picked} />
-        : <p className="mt-24 text-center text-[13px] text-muted">Open an image to see its details here.</p>}
+        : <p className="mt-24 text-center text-body text-muted">Open an image to see its details here.</p>}
     </aside>
   );
 }

@@ -1,6 +1,6 @@
 /** Edit libraries: open, rename or delete them. */
 import { useEffect, useState } from 'react';
-import { Check, FolderInput, GalleryHorizontal, ListX, PencilLine, Plus, Trash2 } from 'lucide-react';
+import { Check, FolderInput, GalleryHorizontal, ListX, PencilLine, Plus, Trash2 } from '../icons';
 import { backend, native } from '../backend';
 import { deleteLibrary, findLibrary, forgetLibrary, renameLibrary, switchLibrary, useStore } from '../store';
 import type { Shelved } from '../types';
@@ -42,9 +42,9 @@ function Window() {
   } });
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div data-libraries role="dialog" aria-label="Libraries" className="glass pop flex max-h-[76vh] w-[440px] flex-col rounded-2xl p-5">
-        <p className="text-center text-[15px] font-semibold">Libraries</p>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-(--s-veil)" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div data-libraries role="dialog" aria-label="Libraries" className="glass pop flex max-h-[76vh] w-[440px] flex-col rounded-dialog p-5">
+        <p className="text-center text-head font-semibold">Libraries</p>
         <div className="scroll -mx-2 mt-4 min-h-0 flex-1 overflow-y-auto">
           {info.libraries.map((l) => {
             const here = l.path === info.libraryPath;
@@ -52,17 +52,17 @@ function Window() {
             const last = here && !info.libraries.some((o) => o !== l && !o.missing);
             const n = counts[l.path];
             return (
-              <div key={l.path} data-row={l.name} className={`flex h-[52px] items-center gap-1 rounded-xl px-3 ${here ? 'bg-[var(--row)]' : 'hover:bg-[var(--row)]'}`}>
+              <div key={l.path} data-row={l.name} className={`flex h-[52px] items-center gap-1 rounded-panel px-3 ${here ? 'bg-[var(--row)]' : 'hover:bg-[var(--row)]'}`}>
                 <GalleryHorizontal size={17} strokeWidth={1.6} className="mr-2.5 shrink-0 opacity-80" />
                 {renaming === l.path ? (
                   <input autoFocus defaultValue={l.name} maxLength={60} onFocus={(e) => e.target.select()}
                     onBlur={(e) => { setRenaming(null); void renameLibrary(l.path, e.target.value); }}
                     onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = l.name; e.currentTarget.blur(); } }}
-                    className="mr-2 h-7 min-w-0 flex-1 rounded bg-[var(--field)] px-2 outline-none ring-1 ring-ring" />
+                    className="mr-2 h-7 min-w-0 flex-1 rounded-[4px] bg-[var(--field)] px-2 outline-none ring-1 ring-ring" />
                 ) : (
                   <button title={native ? l.path : undefined} disabled={l.missing} onClick={() => { if (!here) void switchLibrary(l.path); }} className="min-w-0 flex-1 text-left disabled:opacity-50">
-                    <span className="block truncate text-[14px] font-medium leading-[18px]">{l.name}</span>
-                    <span className="block truncate text-[12px] leading-4 text-muted">
+                    <span className="block truncate text-title font-medium leading-[18px]">{l.name}</span>
+                    <span className="block truncate text-small leading-4 text-muted">
                       {[l.missing ? "Can't be found" : n === undefined ? '' : `${n} ${n === 1 ? 'image' : 'images'}`, here ? 'open now' : ''].filter(Boolean).join(', ')}
                     </span>
                   </button>
@@ -75,11 +75,11 @@ function Window() {
             );
           })}
         </div>
-        <div className="mt-4 flex gap-2 text-[13px]">
-          <button onClick={askNewLibrary} className="flex h-9 items-center gap-1.5 rounded-lg bg-[var(--pill-on)] px-3 font-medium"><Plus size={14} />New</button>
-          <button onClick={() => void findLibrary()} className="flex h-9 items-center gap-1.5 rounded-lg bg-[var(--pill-on)] px-3 font-medium"><FolderInput size={14} />Import</button>
+        <div className="mt-4 flex gap-2 text-body">
+          <button onClick={askNewLibrary} className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--pill-on)] px-3 font-medium"><Plus size={14} />New</button>
+          <button onClick={() => void findLibrary()} className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--pill-on)] px-3 font-medium"><FolderInput size={14} />Import</button>
           <span className="flex-1" />
-          <button onClick={close} className="h-9 rounded-lg bg-accent px-5 font-medium text-white">Done</button>
+          <button onClick={close} className="h-9 rounded-full bg-accent px-5 font-medium text-(--on-accent)">Done</button>
         </div>
       </div>
     </div>

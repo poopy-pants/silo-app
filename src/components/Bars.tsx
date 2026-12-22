@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowDownWideNarrow, BadgeAlert, Columns3, Crop, FileText, Film, GalleryVerticalEnd, Grid2x2, Heart, Image, Images, Info, LayoutGrid, ListFilter, Maximize, Menu, Minus, PanelLeft, Plus,
   RefreshCw, Rows3, Shuffle, SlidersHorizontal, Square, TriangleAlert, Type, Undo2, ZoomIn,
-} from 'lucide-react';
+} from '../icons';
 import { useShallow } from 'zustand/react/shallow';
 import { Camera, stage, useCam } from '../camera';
 import { RULES, SIDEBAR } from '../rules';
@@ -11,22 +11,23 @@ import type { GridLayout, Kind, Mode, Sort } from '../types';
 import { below, IconButton, isMac, mod } from './bits';
 import { importEntries } from './menus';
 import { SearchBox } from './SearchBox';
-import { LookSwitch, PlaceSwitch } from './PlaceSwitch';
+import { Frost, LookSwitch, PlaceSwitch } from './PlaceSwitch';
 
-const pill = 'glass flex h-9 items-center rounded-[12px]';
+const pill = 'glass flex h-9 items-center rounded-full';
 
 export function TopBar() {
   const s = useStore(useShallow((s) => ({ mode: s.mode, sidebar: s.sidebar, title: viewTitle(s), count: shownItems(s).length, mac: s.info?.platform === 'macos' })));
   const gap = s.mac ? 100 : 14; // room for the window's own buttons
 
   return (
-    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 bg-(--s-panel)/90 shadow-[0_1px_0_rgb(0_0_0/0.06),0_6px_18px_-8px_rgb(0_0_0/0.35)] pr-3 backdrop-blur" style={{ paddingLeft: gap }}>
-      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-[10px] text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)">
+    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 shadow-(--s-bar) pr-3" style={{ paddingLeft: gap }}>
+      <Frost />
+      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
       <div data-tauri-drag-region className="flex min-w-0 max-w-[calc(50%-260px)] items-baseline gap-2">
-        <span className="truncate text-[14px] font-medium text-(--s-ink)">{s.title}</span>
-        <span data-hud="count" className="shrink-0 text-[12px] text-(--s-muted)">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
+        <span className="truncate text-title font-medium text-(--s-ink)">{s.title}</span>
+        <span data-hud="count" className="shrink-0 text-small text-(--s-muted)">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
       </div>
       <div className="absolute left-1/2 top-[6px] -translate-x-1/2"><PlaceSwitch on="library" /></div>
       <div className="absolute top-[6px]" style={{ left: 'calc(50% + 86px)' }}><LookSwitch /></div>
@@ -60,14 +61,14 @@ export function TopRight() {
     return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
   };
 
-  const word = 'h-7 rounded-full px-3 text-[13px] font-medium';
+  const word = 'h-7 rounded-full px-3 text-body font-medium';
   return (
     <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex ${open ? 'gap-1' : 'gap-0'} ${open ? 'right-3 top-3 z-[47]' : 'right-3 top-[6px] z-[31]'}`}>
       {open && s.cropping ? (
         <div className={`${pill} gap-1 px-1`}>
           {open.crop && <button title="Bring the whole image back" onClick={() => void restoreCrop()} className={`${word} hover:bg-[var(--pill-on)]`}>Original</button>}
           <button title="Cancel (Esc)" onClick={() => useStore.setState({ crop: null })} className={`${word} hover:bg-[var(--pill-on)]`}>Cancel</button>
-          <button title="Crop (Enter)" onClick={() => void applyCrop()} className={`${word} bg-accent text-white hover:brightness-110`}>Crop</button>
+          <button title="Crop (Enter)" onClick={() => void applyCrop()} className={`${word} bg-accent text-(--on-accent) hover:brightness-110`}>Crop</button>
         </div>
       ) : (
         <div className={`${pill} ${open ? 'gap-1.5 px-1' : 'gap-0 px-0'}`}>
@@ -114,12 +115,12 @@ export function BottomBar() {
       )}
       <div data-hud="tools" className="absolute bottom-3 z-20 flex" style={{ right: 'calc(var(--right) + 12px)' }}>
         <div className={`${pill} gap-1 px-1`}>
-          {s.n > 0 && <button onClick={() => void exportSelected()} className="px-3 text-[14px] font-medium hover:opacity-80">Export {s.n} {s.n === 1 ? 'file' : 'files'}</button>}
+          {s.n > 0 && <button onClick={() => void exportSelected()} className="px-3 text-title font-medium hover:opacity-80">Export {s.n} {s.n === 1 ? 'file' : 'files'}</button>}
           {/* the sidebar has its own, so it's only here while that's away */}
           {!s.sidebar && <IconButton title="Import files" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); useStore.setState({ menu: { x: r.right, y: r.top - 8, up: true, right: true, entries: importEntries() } }); }}><Plus size={17} strokeWidth={1.8} /></IconButton>}
           {s.mode === 'canvas' && <IconButton title="Text (T)" on={s.tool === 'text'} onClick={() => setTool(s.tool === 'text' ? 'select' : 'text')}><Type size={16} strokeWidth={1.8} /></IconButton>}
           {sizing && (s.mode === 'grid'
-            ? <input aria-label="Thumbnail size" type="range" min={RULES.gridMin} max={RULES.gridMax} value={s.size} onChange={(e) => useStore.setState({ gridSize: +e.target.value })} className="ml-3 mr-1 w-28" />
+            ? <input aria-label="Thumbnail size" type="range" min={RULES.gridMin} max={RULES.gridMax} value={s.size} onChange={(e) => useStore.setState({ gridSize: +e.target.value })} className="ml-3 mr-2 w-28" style={{ '--part': (s.size - RULES.gridMin) / (RULES.gridMax - RULES.gridMin) } as React.CSSProperties} />
             : cam && <Zoom cam={cam} />)}
           <IconButton title={s.mode === 'grid' ? 'Thumbnail size' : 'Zoom'} on={sizing} onClick={() => setSizing(!sizing)}><ZoomIn size={17} strokeWidth={1.8} /></IconButton>
           {s.mode === 'grid' && (
@@ -143,9 +144,9 @@ function Zoom({ cam }: { cam: Camera }) {
   return (
     <>
       <IconButton title="Zoom out" onClick={() => cam.zoomBy(...mid(), 0.8)}><Minus size={14} /></IconButton>
-      <input aria-label="Zoom" type="range" min={Math.log(cam.min)} max={Math.log(cam.max)} step={0.01} value={Math.log(cam.k)} onChange={(e) => cam.zoomTo(...mid(), Math.exp(+e.target.value))} className="w-24" />
+      <input aria-label="Zoom" type="range" min={Math.log(cam.min)} max={Math.log(cam.max)} step={0.01} value={Math.log(cam.k)} onChange={(e) => cam.zoomTo(...mid(), Math.exp(+e.target.value))} className="w-24" style={{ '--part': Math.log(cam.k / cam.min) / Math.log(cam.max / cam.min) } as React.CSSProperties} />
       <IconButton title="Zoom in" onClick={() => cam.zoomBy(...mid(), 1.25)}><Plus size={14} /></IconButton>
-      <button title="Actual size" onClick={() => cam.zoomSoft(...mid(), 1)} className="w-11 text-center text-[12px] tabular-nums text-muted hover:text-fg">{Math.round(cam.k * 100)}%</button>
+      <button title="Actual size" onClick={() => cam.zoomSoft(...mid(), 1)} className="w-11 text-center text-small tabular-nums text-muted hover:text-fg">{Math.round(cam.k * 100)}%</button>
     </>
   );
 }

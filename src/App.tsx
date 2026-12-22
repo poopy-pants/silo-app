@@ -52,7 +52,7 @@ function Empty() {
     : ['Drop images here', 'From your computer or a web page. Or paste one, or its address, or use + at the top of the sidebar.'];
   return (
     <div className="pointer-events-none absolute inset-y-0 right-0 z-10 grid place-items-center text-center" style={{ left: 'var(--left)' }}>
-      <div className="flex flex-col items-center"><Mark /><p className="text-[17px] font-semibold text-fg/80">{msg[0]}</p><p className="mt-1.5 max-w-72 text-[13px] text-muted">{msg[1]}</p></div>
+      <div className="flex flex-col items-center"><Mark /><p className="text-head font-semibold text-fg/80">{msg[0]}</p><p className="mt-1.5 max-w-72 text-body text-muted">{msg[1]}</p></div>
     </div>
   );
 }
@@ -125,7 +125,7 @@ export function App() {
       <BottomBar key={`${view}${s.mode}${s.wall}`} />
       <Inspector />
       <Sidebar hints={hints} />
-      {over && <div className="pointer-events-none fixed inset-2 z-50 rounded-2xl border-2 border-accent bg-accent/5" />}
+      {over && <div className="pointer-events-none fixed inset-2 z-50 rounded-dialog border-2 border-accent bg-accent/5" />}
       <Preview />
       <BackToStudio />
       <TopRight />

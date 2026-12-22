@@ -1,6 +1,6 @@
 /** Everything the Settings window can change, and what each choice does to how the app looks and feels. */
 import { backend } from './backend';
-import { look } from './look';
+import { applyAccent, look } from './look';
 import { feel } from './motion';
 import { RULES } from './rules';
 
@@ -64,5 +64,6 @@ export function applySettings(s: Settings) {
   });
   Object.assign(document.documentElement.dataset, { calm: String(s.calm), bar: s.bar, theme: s.theme });
   look.light = s.theme === 'light';
+  applyAccent();
   backend.setTheme(s.theme === 'light' ? 'light' : 'dark');
 }

@@ -23,6 +23,9 @@ export function useCanvasCards(): { title?: string; note?: string; rows: RowDef[
       { label: 'Magnet', hint: `Things line up with each other as you move them. M or ${mod}U turns it on or off.`, words: 'snap align', control: <Toggle label="Magnet" on={s.magnet} set={(on) => { if (on !== s.magnet) toggleMagnet(); }} /> },
       { label: 'Write documents at the side', hint: 'Off: a document opens in the middle, over the canvas.', words: 'docked panel', control: <Toggle label="Write documents at the side" on={s.docked} set={(on) => toggleDocked(on)} /> },
     ] },
+    { title: 'Look', rows: [
+      { label: 'Corners', hint: 'Notes, cards, pictures, grids and frames. All the way left is square.', words: 'radius rounded square round sharp', reset: back('corners'), control: <Slider label="Corners" value={c.corners} most={24} set={(corners) => setCanvas({ corners })} /> },
+    ], note: 'A grid can have corners of its own, from its Layout button.' },
     { title: 'New things', rows: [
       { label: 'Colour of new notes', words: 'sticky note', reset: back('noteColor'), control: (
         <span className="flex gap-2">
@@ -30,8 +33,7 @@ export function useCanvasCards(): { title?: string; note?: string; rows: RowDef[
         </span>
       ) },
       { label: 'Spacing in new grids', words: 'gap grid', reset: back('gridGap'), control: <Slider label="Spacing in new grids" value={c.gridGap} most={24} set={(gridGap) => setCanvas({ gridGap })} /> },
-      { label: 'Corners in new grids', words: 'radius rounded grid', reset: back('gridRadius'), control: <Slider label="Corners in new grids" value={c.gridRadius} most={24} set={(gridRadius) => setCanvas({ gridRadius })} /> },
-    ], note: `A grid you already have keeps its own spacing and corners; change those on the grid itself. New grids start at ${GG} pt spacing.` },
+    ], note: `A grid you already have keeps its own spacing; change that on the grid itself. New grids start at ${GG} pt spacing.` },
   ];
 }
 
@@ -48,8 +50,8 @@ export function Workspaces() {
           <div key={w.id} data-workspace={w.name} className="mx-4 flex min-h-[52px] items-center gap-2 border-t border-fg/[0.07] first:border-t-0">
             <span className="ml-1 mr-2.5 size-2.5 shrink-0 rounded-full" style={{ background: dotOf(doc, w.id) }} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13.5px] font-medium">{w.name}{w.id === here && <span className="ml-2 text-[12px] font-normal text-muted">open now</span>}</div>
-              <div className="text-[12px] leading-4 text-muted">{count(w.id)} {count(w.id) === 1 ? 'thing' : 'things'} on it</div>
+              <div className="truncate text-title font-medium">{w.name}{w.id === here && <span className="ml-2 text-small font-normal text-muted">open now</span>}</div>
+              <div className="text-small leading-4 text-muted">{count(w.id)} {count(w.id) === 1 ? 'thing' : 'things'} on it</div>
             </div>
             <Push onClick={() => { if (w.id !== here) enter(w.id); useStore.setState({ configuring: null, preview: null }); showStudio(true); }}>Open</Push>
             <Push onClick={() => ask('Rename workspace', w.name, 'Rename', (t) => renameWorkspace(w.id, t))}>Rename…</Push>
@@ -64,14 +66,14 @@ export function Workspaces() {
 
 /** The canvas's own keys, which stay as they are. */
 const CANVAS_KEYS: [string, string][] = [
-  ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
-  ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'],
-  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Show everything'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
+  ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['B', 'Pen, highlighter and eraser'], ['A', 'Frame'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
+  ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'], ['O', 'Everything in the workspace, side by side'],
+  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
 ];
 export function CanvasKeys() {
   return (
     <Card title="On the canvas" note="These keys belong to the canvas and can't be changed.">
-      {CANVAS_KEYS.map(([k, label]) => <Row key={k + label} r={{ label, control: <span className="grid h-7 min-w-[64px] place-items-center rounded-lg border border-fg/10 bg-[var(--key)] px-2 text-[13px] text-muted">{k}</span> }} />)}
+      {CANVAS_KEYS.map(([k, label]) => <Row key={k + label} r={{ label, control: <span className="grid h-7 min-w-[64px] place-items-center rounded-full border border-fg/10 bg-[var(--key)] px-2 text-body text-muted">{k}</span> }} />)}
     </Card>
   );
 }

@@ -5,7 +5,7 @@
  * fades on the canvas while you look; what fits in other spaces is listed, a click away. Esc puts it away; the filter stays
  * until it's cleared.
  */
-import { EyeOff, Search as Glass, Tag, X } from 'lucide-react';
+import { EyeOff, Search as Glass, Tag, X } from '../icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { colourName } from '../colours';
@@ -13,12 +13,12 @@ import { cleanTag, fuzzy } from '../components/tags';
 import { useStore } from '../store';
 import type { Item } from '../types';
 import { fit } from './Canvas';
-import type { El } from './model';
+import type { El, Topic } from './model';
 import { enter, select, useStudio } from './state';
 
 type Kind = 'all' | 'note' | 'doc' | 'todo' | 'image' | 'swatch' | 'folder' | 'text';
 const KINDS: [Kind, string][] = [['all', 'All'], ['note', 'Notes'], ['doc', 'Documents'], ['todo', 'To-dos'], ['image', 'Pictures'], ['swatch', 'Colours'], ['folder', 'Folders'], ['text', 'Text']];
-const NAME: Record<string, string> = { note: 'Note', text: 'Text', folder: 'Folder', image: 'Picture', grid: 'Grid', swatch: 'Colour', todo: 'To-do list', doc: 'Document' };
+const NAME: Record<string, string> = { note: 'Note', text: 'Text', folder: 'Folder', image: 'Picture', grid: 'Grid', swatch: 'Colour', todo: 'To-do list', doc: 'Document', link: 'Link', quote: 'Quote', table: 'Table', frame: 'Frame', mind: 'Mind map' };
 
 interface Find { open: boolean; query: string; tags: string[]; without: string[]; terms: string[]; kind: Kind }
 export const useFind = create<Find>(() => ({ open: false, query: '', tags: [], without: [], terms: [], kind: 'all' }));
@@ -29,20 +29,22 @@ export const clearFind = () => setF({ query: '', tags: [], without: [], terms: [
 /** A thing's tags: its own, or a picture's in Silo. */
 export const tagsOf = (e: El, items: Record<string, Item>) => (e.kind === 'image' && e.item ? items[e.item]?.tags ?? [] : e.tags ?? []).map((t) => t.toLowerCase());
 
+const topicsOf = (t: Topic): string[] => [t.text, ...t.kids.flatMap(topicsOf)];
 /** What it's called, and all its words. */
 export function wordsOf(e: El, items: Record<string, Item>) {
   const item = e.item ? items[e.item] : undefined;
   const label = e.kind === 'image' ? (e.caption || item?.name || 'Picture')
     : e.kind === 'swatch' ? `${e.text || colourName(e.color ?? '#000')} ${(e.color ?? '').toUpperCase()}`
     : e.kind === 'todo' ? (e.title || 'To-do list') : e.kind === 'grid' ? (e.title || 'Grid')
+    : e.kind === 'mind' ? (e.node?.text || 'Mind map') : e.kind === 'table' ? (e.rows?.[0]?.filter(Boolean).join(' · ') || 'Table')
     : (e.text || e.title || NAME[e.kind] || '').split('\n')[0].replace(/^#+\s*/, '');
-  const all = [label, e.text, e.title, e.caption, (e.html ?? '').replace(/<[^>]+>/g, ' '), ...(e.tasks ?? []).map((t) => t.text), ...(e.tags ?? []), item?.name, ...(item?.tags ?? []), item?.notes].filter(Boolean).join(' ').toLowerCase();
+  const all = [label, e.text, e.title, e.caption, (e.html ?? '').replace(/<[^>]+>/g, ' '), ...(e.tasks ?? []).map((t) => t.text), ...(e.rows ?? []).flat(), ...(e.node ? topicsOf(e.node) : []), e.url, ...(e.tags ?? []), item?.name, ...(item?.tags ?? []), item?.notes].filter(Boolean).join(' ').toLowerCase();
   return { label, all };
 }
 
 /** Whether a thing fits what's being looked for. */
 export function fits(e: El, f: Find, items: Record<string, Item>) {
-  if (e.kind === 'arrow' || e.kind === 'grid') return false;
+  if (e.kind === 'arrow' || e.kind === 'grid' || e.kind === 'ink') return false;
   if (f.kind !== 'all' && e.kind !== f.kind) return false;
   const tags = tagsOf(e, items), { all } = wordsOf(e, items);
   const words = [...f.terms, ...(f.query.trim() && !/^\s*[-@]/.test(f.query) ? [f.query.trim()] : [])];
@@ -123,29 +125,29 @@ export function Search() {
     }
   };
   const chip = (t: string, leave: boolean) => (
-    <span key={`${leave}${t}`} className={`flex h-6 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-1.5 text-[12.5px] ${leave ? 'bg-(--s-shade)/[0.08] text-(--s-muted)' : 'bg-(--s-select) text-white'}`}>
+    <span key={`${leave}${t}`} className={`flex h-6 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-1.5 text-body ${leave ? 'bg-(--s-shade)/[0.08] text-(--s-muted)' : 'bg-(--s-select) text-(--on-accent)'}`}>
       <span className={leave ? 'line-through' : ''}>{t}</span>
       <button aria-label={`Stop using ${t}`} onClick={() => toggle(t, leave)} className="opacity-70 hover:opacity-100"><X size={12} /></button>
     </span>
   );
-  const pill = (on: boolean) => `h-7 rounded-full px-3 text-[12.5px] font-medium ${on ? 'bg-(--s-shade)/[0.1] text-(--s-ink)' : 'text-(--s-muted) hover:text-(--s-ink)'}`;
-  const row = 'flex h-8 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left';
+  const pill = (on: boolean) => `h-7 rounded-full px-3 text-body font-medium ${on ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-muted) hover:text-(--s-ink)'}`;
+  const row = 'flex h-8 w-full shrink-0 items-center gap-2.5 rounded-item px-2.5 text-left';
   const cloud = counts.filter(([t]) => !chosen.has(t)).slice(0, 36);
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[60px] z-[45] flex justify-center px-24">
-      <div data-studio-find className="pointer-events-auto flex max-h-[min(460px,62vh)] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl bg-(--s-panel) text-(--s-ink) shadow-[0_18px_60px_rgb(0_0_0/0.25),0_0_0_1px_rgb(0_0_0/0.06)]" onPointerDown={(e) => e.stopPropagation()}>
+      <div data-studio-find className="pointer-events-auto flex max-h-[min(460px,62vh)] w-full max-w-[720px] flex-col overflow-hidden rounded-dialog bg-(--s-panel) text-(--s-ink) shadow-(--s-window)" onPointerDown={(e) => e.stopPropagation()}>
         {typed ? (
-          <div role="listbox" className="flex flex-col-reverse border-b border-(--s-shade)/10 p-2 text-[13.5px]">
+          <div role="listbox" className="flex flex-col-reverse border-b border-(--s-shade)/10 p-2 text-title">
             {found.map(([t, n], i) => (
-              <button key={t} role="option" aria-selected={i === pick} onMouseDown={(e) => e.preventDefault()} onClick={() => take(i)} className={`${row} ${i === pick ? 'bg-(--s-shade)/[0.07]' : 'hover:bg-(--s-shade)/[0.05]'}`}>
+              <button key={t} role="option" aria-selected={i === pick} onMouseDown={(e) => e.preventDefault()} onClick={() => take(i)} className={`${row} ${i === pick ? 'bg-(--s-shade)/[0.07]' : 'hover:bg-(--s-shade)/[0.08]'}`}>
                 {out ? <EyeOff size={13} className="opacity-60" /> : <Tag size={13} className="opacity-60" />}
                 <span className="min-w-0 flex-1 truncate">{t}</span>
-                <span className="text-[11.5px] tabular-nums text-(--s-muted)">{n}</span>
-                {i === pick ? <kbd className="rounded border border-(--s-shade)/15 px-1 font-sans text-[10px] font-semibold text-(--s-muted)">↵</kbd> : null}
+                <span className="text-small tabular-nums text-(--s-muted)">{n}</span>
+                {i === pick ? <kbd className="rounded-[4px] border border-(--s-shade)/15 px-1 font-sans text-small font-medium text-(--s-muted)">↵</kbd> : null}
               </button>
             ))}
-            <div className="order-last px-2.5 pb-1 pt-0.5 text-[11px] font-semibold uppercase text-(--s-muted)">{out ? 'Leave out things tagged' : 'Tags'}</div>
-            <button role="option" aria-selected={pick === last} onMouseDown={(e) => e.preventDefault()} onClick={() => take(last)} className={`order-first ${row} ${pick === last ? 'bg-(--s-shade)/[0.07]' : 'hover:bg-(--s-shade)/[0.05]'}`}>
+            <div className="order-last px-2.5 pb-1 pt-0.5 text-small font-medium text-(--s-muted)">{out ? 'Leave out things tagged' : 'Tags'}</div>
+            <button role="option" aria-selected={pick === last} onMouseDown={(e) => e.preventDefault()} onClick={() => take(last)} className={`order-first ${row} ${pick === last ? 'bg-(--s-shade)/[0.07]' : 'hover:bg-(--s-shade)/[0.08]'}`}>
               <Glass size={13} className="opacity-60" />
               <span className="min-w-0 flex-1 truncate">{out ? <>Without “{f.query.trim().slice(1).trim()}” anywhere</> : <>“{f.query.trim()}” anywhere: notes, documents, to-dos, names and tags</>}</span>
             </button>
@@ -154,30 +156,30 @@ export function Search() {
           <div data-scroll className="overflow-y-auto border-b border-(--s-shade)/10">
             {others && away.length ? (
               <div className="border-b border-(--s-shade)/10 p-2">
-                <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase text-(--s-muted)">In other spaces</div>
+                <div className="px-2.5 pb-1 text-small font-medium text-(--s-muted)">In other spaces</div>
                 {away.slice(0, 30).map((e) => (
-                  <button key={e.id} onClick={() => go(e)} className={`${row} hover:bg-(--s-shade)/[0.05]`}>
-                    <span className="w-20 shrink-0 text-[11px] text-(--s-muted)">{NAME[e.kind]}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13.5px]">{wordsOf(e, items).label}</span>
-                    <span className="shrink-0 text-[11px] text-(--s-muted)">{doc.spaces[e.space]?.name}</span>
+                  <button key={e.id} onClick={() => go(e)} className={`${row} hover:bg-(--s-shade)/[0.08]`}>
+                    <span className="w-20 shrink-0 text-label text-(--s-muted)">{NAME[e.kind]}</span>
+                    <span className="min-w-0 flex-1 truncate text-title">{wordsOf(e, items).label}</span>
+                    <span className="shrink-0 text-label text-(--s-muted)">{doc.spaces[e.space]?.name}</span>
                   </button>
                 ))}
               </div>
             ) : null}
             {cloud.length ? (
               <div className="border-b border-(--s-shade)/10 px-4 py-3">
-                <div className="mb-2 text-[11px] font-semibold uppercase text-(--s-muted)">Tags <span className="font-normal normal-case">· click to add, Option-click to leave out</span></div>
+                <div className="mb-2 text-small font-medium text-(--s-muted)">Tags <span className="font-normal">· click to add, Option-click to leave out</span></div>
                 <div className="flex max-h-[92px] flex-wrap gap-1.5 overflow-y-auto">
                   {cloud.map(([t, n]) => (
                     <button key={t} title={`${n} ${n === 1 ? 'thing' : 'things'}`} onClick={(e) => toggle(t, e.altKey)} onContextMenu={(e) => { e.preventDefault(); toggle(t, true); }}
-                      className="flex h-6 items-center rounded-full bg-(--s-shade)/[0.06] px-2.5 text-[12px] text-(--s-body) hover:text-(--s-ink)">{t}</button>
+                      className="flex h-6 items-center rounded-full bg-(--s-shade)/[0.06] px-2.5 text-small text-(--s-body) hover:text-(--s-ink)">{t}</button>
                   ))}
                 </div>
               </div>
-            ) : <p className="px-4 py-3 text-[12px] text-(--s-muted)">No tags yet. Add some from the Tags button over anything you choose.</p>}
+            ) : <p className="px-4 py-3 text-small text-(--s-muted)">No tags yet. Add some from the Tags button over anything you choose.</p>}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
               <div className="flex flex-wrap gap-0.5">{KINDS.map(([k, name]) => <button key={k} onClick={() => setF({ kind: k })} className={pill(f.kind === k)}>{name}</button>)}</div>
-              {filtering(f) ? <button onClick={clearFind} className="ml-auto h-7 rounded-full px-2 text-[12px] text-(--s-muted) hover:text-(--s-ink)">Clear</button> : null}
+              {filtering(f) ? <button onClick={clearFind} className="ml-auto h-7 rounded-full px-2 text-small text-(--s-muted) hover:text-(--s-ink)">Clear</button> : null}
             </div>
           </div>
         )}
@@ -186,19 +188,19 @@ export function Search() {
           {f.tags.map((t) => chip(t, false))}
           {f.without.map((t) => chip(t, true))}
           {f.terms.map((t) => (
-            <span key={t} className="flex h-6 items-center gap-1 rounded-full bg-(--s-shade)/[0.08] pl-2.5 pr-1.5 text-[12.5px]">“{t}”<button aria-label={`Stop looking for ${t}`} onClick={() => setF({ terms: f.terms.filter((x) => x !== t) })} className="opacity-70 hover:opacity-100"><X size={12} /></button></span>
+            <span key={t} className="flex h-6 items-center gap-1 rounded-full bg-(--s-shade)/[0.08] pl-2.5 pr-1.5 text-body">“{t}”<button aria-label={`Stop looking for ${t}`} onClick={() => setF({ terms: f.terms.filter((x) => x !== t) })} className="opacity-70 hover:opacity-100"><X size={12} /></button></span>
           ))}
           <input ref={box} autoFocus value={f.query} spellCheck={false} autoComplete="off" aria-label="Search"
             placeholder={chosen.size || f.terms.length ? 'And…' : 'Search, or type a tag. @ leaves one out'}
             onChange={(e) => { setF({ query: e.target.value }); setAt(0); }} onKeyDown={keys}
-            className="h-8 min-w-[160px] flex-1 bg-transparent text-[16px] outline-none placeholder:text-(--s-muted)" />
+            className="h-8 min-w-[160px] flex-1 bg-transparent text-head outline-none placeholder:text-(--s-muted)" />
           {filtering(f) ? (
-            <span className="flex shrink-0 items-center gap-2 text-[12px] tabular-nums text-(--s-muted)">
+            <span className="flex shrink-0 items-center gap-2 text-small tabular-nums text-(--s-muted)">
               {here.length} here
-              {away.length ? <button onClick={() => setOthers(!others)} className="rounded-full px-2 py-0.5 hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)">· {away.length} in other spaces</button> : null}
+              {away.length ? <button onClick={() => setOthers(!others)} className="rounded-full px-2 py-0.5 hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">· {away.length} in other spaces</button> : null}
             </span>
           ) : null}
-          <button onClick={() => setF({ open: false })} title="Done (esc). The filter stays." className="ml-1 h-7 shrink-0 rounded-full bg-(--s-select) px-3 text-[12.5px] font-medium text-white hover:brightness-110">Done</button>
+          <button onClick={() => setF({ open: false })} title="Done (esc). The filter stays." className="ml-1 h-7 shrink-0 rounded-full bg-(--s-select) px-3 text-body font-medium text-(--on-accent) hover:brightness-110">Done</button>
         </div>
       </div>
     </div>
@@ -210,7 +212,7 @@ export function FindChips() {
   const f = useFind();
   if (f.open || !filtering(f)) return null;
   return (
-    <span className="flex items-center gap-1 rounded-full bg-(--s-select)/10 py-0.5 pl-2.5 pr-1 text-[12px] text-(--s-select)">
+    <span className="flex items-center gap-1 rounded-full bg-(--s-select)/10 py-0.5 pl-2.5 pr-1 text-small text-(--s-select)">
       <button onClick={() => setF({ open: true })} className="max-w-60 truncate">{[...f.tags, ...f.without.map((t) => `−${t}`), ...f.terms.map((t) => `“${t}”`), ...(f.kind !== 'all' ? [KINDS.find((k) => k[0] === f.kind)![1]] : [])].join(' · ')}</button>
       <button title="Clear the filter" onClick={clearFind} className="grid size-5 place-items-center rounded-full hover:bg-(--s-select)/15"><X size={12} /></button>
     </span>

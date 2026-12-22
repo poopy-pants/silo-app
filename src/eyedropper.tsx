@@ -147,7 +147,7 @@ export function Sampler() {
             <div className="absolute left-1/2 top-1/2 size-[13px] -translate-x-1/2 -translate-y-1/2 shadow-[0_0_0_1px_rgb(0_0_0/0.6),inset_0_0_0_1.5px_#fff]" />
           </div>
           <div className="mt-1.5 flex justify-center">
-            <span className="rounded-full bg-black/70 px-2 py-0.5 font-mono text-[11px] text-white">{hex ?? 'Point at an image'}</span>
+            <span className="rounded-full bg-black/70 px-2 py-0.5 text-label text-white">{hex ?? 'Point at an image'}</span>
           </div>
         </div>
       )}

@@ -936,10 +936,10 @@ export async function runSelfTest() {
     const dots = document.querySelectorAll<HTMLElement>('[data-setting="Highlight colour"] button'), colours = dots.length;
     const shade = () => document.documentElement.style.getPropertyValue('--accent');
     const blue = shade();
-    dots[2]?.click();
+    dots[3]?.click();
     await frames(3);
     useStore.setState({ configuring: null });
-    parts['highlight colours'] = colours === 5 && blue === '#3b82f6' && shade() === '#8b5cf6' && S().accent === 'purple' && !S().menu;
+    parts['highlight colours'] = colours === 6 && blue === '#3b82f6' && shade() === '#8b5cf6' && S().accent === 'purple' && !S().menu;
     setAccent('blue');
 
     // the sidebar that hides itself

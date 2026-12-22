@@ -91,6 +91,8 @@ export interface Backend {
   /** a web address, in the browser */
   openWeb(url: string): Promise<void>;
   exportItems(ids: string[]): Promise<number | null>;
+  /** A picture or PDF made on the canvas, saved where the person picks; null when they cancel. */
+  saveExport(name: string, ext: 'png' | 'pdf', bytes: Uint8Array): Promise<string | null>;
   /** `full`: a picture of it, as large as it goes; `file`: the file itself */
   url(id: string, size: 'thumb' | 'full' | 'file'): string;
   onProgress(cb: (done: number, total: number) => void): void;
@@ -201,6 +203,7 @@ const desktop: Backend = {
   reveal: (id) => invoke('reveal', { id }),
   openWeb: (url) => invoke('open_web', { url }),
   exportItems: (ids) => invoke('export_items', { ids }),
+  saveExport: (name, ext, bytes) => invoke<string | null>('save_export', bytes, { headers: { 'x-name': name.replace(/[^\x20-\x7e]/g, '').trim() || 'Silo', 'x-ext': ext } }),
   url: (id, size) => convertFileSrc(size === 'file' ? `o-${id}` : `${size === 'thumb' ? 't' : 'f'}-${id}${crops.has(id) ? `~${crops.get(id)}` : ''}${renewed.has(id) ? `~n${renewed.get(id)}` : ''}`, 'media'),
   onProgress: (cb) => void listen<[number, number]>('import-progress', (e) => cb(...e.payload)),
   onChanged: (cb) => void listen('library-changed', () => cb()),
@@ -497,6 +500,13 @@ function browser(): Backend {
     studioRead: async () => localStorage.getItem('silo-studio.spaces') ?? '',
     studioWrite: async (text) => { try { localStorage.setItem('silo-studio.spaces', text); } catch { /* full */ } },
     async openWeb(url) { window.open(url, '_blank', 'noopener,noreferrer'); },
+    async saveExport(name, ext, bytes) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: ext === 'pdf' ? 'application/pdf' : 'image/png' }));
+      a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return name;
+    },
     async exportItems(ids) {
       for (const id of ids) {
         const a = document.createElement('a');

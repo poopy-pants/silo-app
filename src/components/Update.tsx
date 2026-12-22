@@ -2,7 +2,7 @@
  *  opens Silo again. The web page version is always the latest, so it never asks. */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { Download, X } from 'lucide-react';
+import { Download, X } from '../icons';
 import { create } from 'zustand';
 import { backend, native } from '../backend';
 import { keep, say, useStore } from '../store';
@@ -49,7 +49,7 @@ async function install() {
 }
 
 const mb = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
-const button = 'h-7 rounded-full px-3 text-[12.5px] font-medium';
+const button = 'h-7 rounded-full px-3 text-body font-medium';
 
 /** The offer, at the bottom of the window. */
 export function UpdateBar() {
@@ -57,18 +57,18 @@ export function UpdateBar() {
   if (!found) return null;
   const later = () => { useUpdate.setState({ found: null, later: found.version, error: null }); keep('later', found.version); };
   return (
-    <div data-update className="glass fixed bottom-16 left-1/2 z-[60] w-[380px] -translate-x-1/2 rounded-2xl p-3.5 text-[13px] shadow-[0_10px_40px_rgb(0_0_0/0.35)]">
+    <div data-update className="glass fixed bottom-16 left-1/2 z-[60] w-[380px] -translate-x-1/2 rounded-panel p-4 text-body shadow-(--s-float)">
       <div className="flex items-start gap-3">
-        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white"><Download size={16} strokeWidth={2.2} /></div>
+        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-(--on-accent)"><Download size={16} strokeWidth={2.2} /></div>
         <div className="min-w-0 flex-1">
           <div className="font-semibold">Silo {found.version} is out</div>
-          <div className="text-[12px] text-muted">
+          <div className="text-small text-muted">
             {error ?? (progress === null ? `You have ${version}. It's ${mb(found.size)}, and Silo opens again once it's in.` : progress < 1 ? `Downloading… ${Math.round(progress * 100)}%` : 'Putting it in place…')}
           </div>
           {progress !== null && <div className="mt-2 h-1 overflow-hidden rounded-full bg-fg/10"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
           {progress === null && (
             <div className="mt-2.5 flex gap-2">
-              <button data-update-now onClick={() => void install()} className={`${button} bg-accent text-white hover:brightness-110`}>{error ? 'Try again' : 'Update and restart'}</button>
+              <button data-update-now onClick={() => void install()} className={`${button} bg-accent text-(--on-accent) hover:brightness-110`}>{error ? 'Try again' : 'Update and restart'}</button>
               {error ? <button onClick={() => void backend.openWeb(found.page)} className={`${button} bg-[var(--pill-on)] hover:brightness-125`}>Download page</button>
                 : <button data-update-later onClick={later} className={`${button} bg-[var(--pill-on)] hover:brightness-125`}>Later</button>}
             </div>

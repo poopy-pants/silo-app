@@ -1,4 +1,4 @@
-import { Bold, Italic, Minus, Plus } from 'lucide-react';
+import { Bold, Italic, Minus, Plus } from '../icons';
 import { useCam, type Camera } from '../camera';
 import { clamp, textRect } from '../geometry';
 import { ink } from '../look';
@@ -17,13 +17,13 @@ export function TextBar({ cam, docKeyName, node }: { cam: Camera; docKeyName: st
   const set = (p: Partial<TextNode>) => patchText(docKeyName, node.id, p, editing !== node.id);
   const size = (n: number) => set({ size: clamp(Math.round(n), RULES.fontMin, RULES.fontMax) });
   const presets = [['H1', 'Heading 1', RULES.h1, true], ['H2', 'Heading 2', RULES.h2, true], ['Body', 'Body', RULES.body, false]] as const;
-  const b = (on: boolean) => `grid h-7 min-w-7 place-items-center rounded-full px-2 text-[12px] font-medium ${on ? 'bg-[var(--pill-on)] text-fg' : 'text-muted hover:text-fg'}`;
+  const b = (on: boolean) => `grid h-7 min-w-7 place-items-center rounded-full px-2 text-small font-medium ${on ? 'bg-[var(--pill-on)] text-fg' : 'text-muted hover:text-fg'}`;
   return (
     <div data-textbar className="glass absolute z-20 flex items-center gap-0.5 rounded-full px-1 py-1" style={{ left, top }} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}>
       {presets.map(([l, title, s, bold]) => <button key={l} title={title} className={b(node.size === s)} onClick={() => set({ size: s, bold })}>{l}</button>)}
       <i className="mx-1 h-4 w-px bg-[var(--line)]" />
       <button title="Smaller" className={b(false)} onClick={() => size(node.size - 2)}><Minus size={13} /></button>
-      <span className="w-6 text-center text-[12px] tabular-nums">{node.size}</span>
+      <span className="w-6 text-center text-small tabular-nums">{node.size}</span>
       <button title="Larger" className={b(false)} onClick={() => size(node.size + 2)}><Plus size={13} /></button>
       <i className="mx-1 h-4 w-px bg-[var(--line)]" />
       <button title="Bold" className={b(node.bold)} onClick={() => set({ bold: !node.bold })}><Bold size={14} /></button>

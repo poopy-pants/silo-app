@@ -126,12 +126,12 @@ function closer(s: Partial<Settings>): Partial<Settings> {
   } catch { /* private window */ }
   return s;
 }
-/** Blue took over from teal as the starting colour in 0.16: teal from before then turns blue, once. */
-function bluer(a: Accent): Accent {
+/** The neutral highlight took over as the starting colour with the Material look: whatever was set before turns to it, once. */
+function plainer(a: Accent): Accent {
   try {
-    if (localStorage.getItem('silo.blueStart')) return a;
-    localStorage.setItem('silo.blueStart', '1');
-    if (a === 'teal') { localStorage.setItem('silo.accent', JSON.stringify('blue')); return 'blue'; }
+    if (localStorage.getItem('silo.plainStart')) return a;
+    localStorage.setItem('silo.plainStart', '1');
+    if (a === 'blue' || a === 'teal') { localStorage.setItem('silo.accent', JSON.stringify('neutral')); return 'neutral'; }
   } catch { /* private window */ }
   return a;
 }
@@ -169,7 +169,7 @@ export const useStore = create<State>()(() => ({
   sidebar: !pref('autohide', false),
   autohide: pref('autohide', false),
   inspector: false,
-  accent: bluer(pref<Accent>('accent', 'blue')),
+  accent: plainer(pref<Accent>('accent', 'neutral')),
   preview: null,
   previewFrom: null,
   flight: null,

@@ -8,11 +8,12 @@ import { Search } from './Search';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
 import { Drawer, importPictures } from './Drawer';
+import { Overview } from './Overview';
 import { asHex, asUrl, placed } from './model';
 import { welcomePicks } from './starter';
 import { add, commit, duplicate, enter, flushStudio, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, useStudio } from './state';
 
-const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"]');
+const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"], [contenteditable="plaintext-only"]');
 const stageBox = () => document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null;
 
 function useKeys() {
@@ -31,6 +32,9 @@ function useKeys() {
       if (mod && (k === '=' || k === '+')) return did(() => { const b = stageBox()!; zoomAt(s.cam.k * 1.25, b.width / 2, b.height / 2); });
       if (mod && k === '-') return did(() => { const b = stageBox()!; zoomAt(s.cam.k / 1.25, b.width / 2, b.height / 2); });
       if (mod || e.altKey) return; // the rest of ⌘ belongs to the library
+      if (k === 'escape' && s.overview) return did(() => useStudio.setState({ overview: false }));
+      if (k === 'o') return did(() => useStudio.setState({ overview: !s.overview, selection: [], editing: null }));
+      if (s.overview) return;
       if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select([]) : s.drawer ? toggleDrawer(false) : null));
       if (k === 'backspace' || k === 'delete') return did(() => remove(s.selection));
       if (k === 'enter' && s.selection.length === 1) {
@@ -38,13 +42,13 @@ function useKeys() {
         if (e1?.kind === 'folder' && e1.open) return did(() => enter(e1.open!));
         if (e1?.kind === 'doc') return did(() => useStudio.setState({ writing: e1.id }));
         if (e1?.kind === 'link' && e1.url) return did(() => void backend.openWeb(e1.url!).catch(() => {}));
-        if (e1 && ['note', 'text', 'grid', 'todo', 'quote', 'swatch'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
+        if (e1 && ['note', 'text', 'grid', 'todo', 'quote', 'swatch', 'table', 'mind', 'frame'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
       }
       if (k.startsWith('arrow') && s.selection.length) {
         const n = e.shiftKey ? 10 : 1, d = { arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n] }[k] ?? [0, 0];
         return did(() => patch(s.selection.filter((id) => !s.doc.els[id]?.in && !s.doc.els[id]?.locked), (x) => ({ x: x.x + d[0], y: x.y + d[1] })));
       }
-      const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow', q: 'quote', k: 'link', s: 'swatch' }[k] as Parameters<typeof setTool>[0] | undefined;
+      const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow', q: 'quote', k: 'link', s: 'swatch', b: 'ink', a: 'frame' }[k] as Parameters<typeof setTool>[0] | undefined;
       if (tool) return did(() => setTool(tool));
       if (k === 'i') return did(() => toggleDrawer());
       if (k === 'p') return did(() => void importPictures());
@@ -100,15 +104,17 @@ function useKeys() {
 
 export function Studio() {
   const library = useStore((s) => s.info?.libraryPath || 'here');
-  const loaded = useStudio((s) => s.loaded);
+  const loaded = useStudio((s) => s.loaded), corners = useStudio((s) => s.canvas.corners);
   useKeys();
   useEffect(() => {
     if (loaded !== library) void flushStudio().then(() => loadStudio(library, welcomePicks(useStore.getState().items)));
   }, [library, loaded]);
   if (loaded !== library) return null;
   return (
-    <div data-studio className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
-      <div className="absolute inset-x-0 bottom-0 top-12 isolate z-0 [transform:translateZ(0)]"><Canvas /></div>
+    <div data-studio style={{ '--s-corner': `${corners}px` } as React.CSSProperties} className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
+      {/* the canvas runs up behind the top bar, which it shows through */}
+      <div className="absolute inset-0 isolate z-0 overflow-hidden bg-(--s-paper) [transform:translateZ(0)]"><Canvas /></div>
+      <Overview />
       <TopBar />
       <Rail />
       <ZoomBox />

@@ -4,8 +4,11 @@
  * Pictures are never copied in: an image element only points at a picture in the Silo library.
  */
 export type Head = 'none' | 'arrow' | 'triangle' | 'dot' | 'bar';
-export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow' | 'link' | 'quote';
+export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow' | 'link' | 'quote' | 'ink' | 'table' | 'frame' | 'mind';
 export type Font = 'sans' | 'serif' | 'hand';
+
+/** A mind map's topic, and the topics that branch off it. */
+export interface Topic { id: string; text: string; kids: Topic[] }
 
 export interface Task { id: string; text: string; done: boolean; /** yyyy-mm-dd */ due?: string; /** how far it's indented, 0 to 3 */ depth?: number }
 /** One end of an arrow: stuck to a thing (at a side, as a share along it), or loose at a point. */
@@ -84,6 +87,18 @@ export interface El {
   /** words to find it by, like Silo's tags */
   tags?: string[];
   locked?: boolean;
+  /** a drawing: its points as x, y, x, y…, laid out in a box vw by vh (it stretches with the element); a highlighter's see-through stroke */
+  pts?: number[];
+  vw?: number;
+  vh?: number;
+  marker?: boolean;
+  /** a table: its cells, row by row; whether the first row is its heading */
+  rows?: string[][];
+  head?: boolean;
+  /** a frame: its shape, like 16:9 or A4, or free */
+  ratio?: string;
+  /** a mind map: its middle topic, with all that branches off it */
+  node?: Topic;
 }
 
 export interface Cam { x: number; y: number; k: number }
@@ -115,6 +130,22 @@ export function union(rs: Rect[]): Rect | null {
 export const NOTE_COLORS = ['#ffffff', '#ffe36e', '#ffb59e', '#b5e3a1', '#a8d2ff', '#d6b8ff'];
 export const FOLDER_COLORS = ['#2b2a29', '#d9cfc1', '#b9b39f', '#a47e64', '#7d8c96', '#c9a227', '#e0533d', '#3f7d5a', '#3d5fa8', '#ffffff'];
 export const INK = ['#1d1d1f', '#6b6b6b', '#b3412e', '#2f6b4f', '#2c5aa0'];
+/** An ink on the canvas: each has a lighter one for the dark and a darker one for the light, so it always reads. */
+export const inkVar = (c?: string) => { const i = INK.indexOf(c ?? INK[0]); return i < 0 ? c! : i ? `var(--s-ink-${i})` : 'var(--s-ink)'; };
+/** The smallest a thing can be made: enough to still see what it is. */
+export function leastOf(e: El): [number, number] {
+  switch (e.kind) {
+    case 'swatch': return e.chip === 'wide' ? [140, 48] : e.chip === 'circle' ? [72, 112] : e.chip === 'fill' ? [72, 56] : [88, 96];
+    case 'note': return [90, 40];
+    case 'todo': case 'link': case 'quote': return [160, 40];
+    case 'table': return [60 * Math.max(1, e.rows?.[0]?.length ?? 1), 40];
+    case 'doc': return e.page ? [120, 140] : [90, 100];
+    case 'folder': return e.look === 'card' ? [90, 64] : [90, 90];
+    case 'text': case 'image': return [40, 40];
+    case 'ink': return [12, 12];
+    default: return [60, 40];
+  }
+}
 export const FONTS: Record<Font, string> = {
   sans: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif',
   serif: '"New York", "Iowan Old Style", Georgia, serif',
@@ -133,12 +164,30 @@ export function fresh(kind: Kind, space: string, x: number, y: number, z: number
     case 'folder': return { ...base, w: 150, h: 150, text: 'New folder', color: FOLDER_COLORS[1] };
     case 'grid': return { ...base, w: 228, h: 120, cell: 112, order: [], title: 'Untitled' };
     case 'image': return { ...base, w: 300, h: 300 };
-    case 'swatch': return { ...base, w: 150, h: 150, color: '#a47e64', chip: 'fill' };
+    case 'swatch': return { ...base, w: 128, h: 150, color: '#a47e64', chip: 'chip' };
     case 'link': return { ...base, w: 320, h: 74, url: '', text: '', color: LINK_COLORS[0] };
     case 'quote': return { ...base, w: 360, h: 120, text: '', title: '', font: 'serif' };
+    case 'ink': return { ...base, w: 1, h: 1, pts: [], vw: 1, vh: 1, color: INK[0], size: 3 };
+    case 'table': return { ...base, w: 420, h: 120, head: true, rows: [['', '', ''], ['', '', ''], ['', '', '']] };
+    case 'frame': return { ...base, w: 640, h: 360, ratio: '16:9', text: 'Frame' };
+    case 'mind': return { ...base, w: 180, h: 48, node: { id: uid(), text: '', kids: [] } };
   }
 }
 
+
+/** A frame's shapes: height over width; free keeps whatever it's given. */
+export const RATIOS: { id: string; label: string; r: number }[] = [
+  { id: '16:9', label: 'Wide 16:9', r: 9 / 16 }, { id: '4:3', label: 'Screen 4:3', r: 3 / 4 }, { id: '1:1', label: 'Square', r: 1 },
+  { id: '4:5', label: 'Portrait 4:5', r: 5 / 4 }, { id: '9:16', label: 'Story 9:16', r: 16 / 9 }, { id: 'A4', label: 'A4 page', r: 297 / 210 },
+  { id: 'A4L', label: 'A4 wide', r: 210 / 297 }, { id: 'free', label: 'Free', r: 0 },
+];
+/** A frame with a size of its own keeps that shape as it's resized. */
+export const ratioOf = (e: El) => (e.ratio === 'custom' ? e.h / Math.max(1, e.w) : 0) || (RATIOS.find((x) => x.id === (e.ratio ?? 'free'))?.r ?? 0);
+/** Kinds that never go into a grid. */
+export const LOOSE: Kind[] = ['grid', 'frame', 'mind', 'ink'];
+/** Pen colours: the ink of the page first, then bright ones that read on both. */
+export const PENS = ['#1d1d1f', '#e0533d', '#e0b23c', '#4cc38a', '#3b82f6', '#b896ea'];
+export const MARKERS = ['#ffe36e', '#b5e3a1', '#a8d2ff', '#ffb59e', '#d6b8ff'];
 
 /** The edge of a link card. */
 export const LINK_COLORS = ['#7c8796', '#e0533d', '#e0b23c', '#4cc38a', '#5b9bff', '#b896ea'];

@@ -1,5 +1,5 @@
 /** The library, at the side: Silo's own pictures to drag onto the canvas. Nothing is copied; the canvas only points at them. */
-import { Search, X } from 'lucide-react';
+import { Search, X } from '../icons';
 import { useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
@@ -74,18 +74,18 @@ export function Drawer() {
     commit(next, { selection: [made] });
   };
   return (
-    <aside className="absolute bottom-0 right-0 top-12 z-[32] flex w-[400px] flex-col border-l border-(--s-shade)/[0.06] bg-(--s-panel)/95 shadow-[-16px_0_40px_rgb(0_0_0/0.28)] backdrop-blur [transform:translateZ(0)]" onPointerDown={(e) => e.stopPropagation()}>
+    <aside className="absolute bottom-3 right-3 top-[60px] z-[32] flex w-[388px] flex-col overflow-hidden rounded-panel bg-(--s-panel) shadow-(--s-float) [transform:translateZ(0)]" onPointerDown={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-        <h2 className="flex-1 text-[22px] font-semibold tracking-[-0.01em] text-(--s-ink)">Library</h2>
-        <button title="Open the whole library, with its boards, tags and views (⌘2)" onClick={() => showStudio(false)} className="h-7 rounded-full border border-(--s-shade)/20 px-3 text-[12px] font-medium text-(--s-soft) hover:border-(--s-shade)/40 hover:text-(--s-ink)">Open full library</button>
-        <button title="Close (I)" onClick={() => toggleDrawer(false)} className="grid size-7 place-items-center rounded-lg text-(--s-muted) hover:bg-(--s-shade)/5"><X size={16} /></button>
+        <h2 className="flex-1 text-big font-semibold tracking-[-0.01em] text-(--s-ink)">Library</h2>
+        <button title="Open the whole library, with its boards, tags and views (⌘2)" onClick={() => showStudio(false)} className="h-7 rounded-full border border-(--s-shade)/20 px-3 text-small font-medium text-(--s-soft) hover:border-(--s-shade)/40 hover:text-(--s-ink)">Open full library</button>
+        <button title="Close (I)" onClick={() => toggleDrawer(false)} className="grid size-7 place-items-center rounded-full text-(--s-muted) hover:bg-(--s-shade)/[0.08]"><X size={16} /></button>
       </div>
       <div className="flex gap-2 px-4 pb-3">
-        <label className="flex h-8 flex-1 items-center gap-1.5 rounded-lg bg-(--s-shade)/[0.045] px-2 text-[13px]">
+        <label className="flex h-8 flex-1 items-center gap-1.5 rounded-full bg-(--s-shade)/[0.06] px-2 text-body">
           <Search size={14} className="text-(--s-muted)" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search names and tags" className="min-w-0 flex-1 bg-transparent text-(--s-ink) outline-none placeholder:text-(--s-muted)" onKeyDown={(e) => e.stopPropagation()} />
         </label>
-        <select value={board} onChange={(e) => setBoard(e.target.value)} className="h-8 max-w-28 rounded-lg bg-(--s-shade)/[0.045] px-1.5 text-[12px] text-(--s-ink) outline-none">
+        <select value={board} onChange={(e) => setBoard(e.target.value)} className="h-8 max-w-28 rounded-full bg-(--s-shade)/[0.06] px-1.5 text-small text-(--s-ink) outline-none">
           <option value="">Everything</option>
           {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
@@ -97,12 +97,12 @@ export function Drawer() {
               <img
                 key={i.id} src={backend.url(i.id, 'thumb')} alt={i.name} title={`${i.name}\nDrag onto the canvas, or click to add it`}
                 draggable={false} onPointerDown={(e) => pickUp(e, i.id)}
-                className="w-full cursor-grab rounded-[3px] bg-(--s-shade)/5 object-cover transition-opacity hover:opacity-85"
+                className="w-full cursor-grab rounded-tile bg-(--s-shade)/5 object-cover transition-opacity hover:opacity-85"
                 style={{ aspectRatio: `${i.w || 1} / ${i.h || 1}` }}
               />
             ))}
           </div>
-        )) : <p className="mt-10 w-full text-center text-[13px] text-(--s-muted)">{q || board ? 'Nothing matches' : 'Your library is empty. Drop pictures onto the canvas to add them.'}</p>}
+        )) : <p className="mt-10 w-full text-center text-body text-(--s-muted)">{q || board ? 'Nothing matches' : 'Your library is empty. Drop pictures onto the canvas to add them.'}</p>}
       </div>
     </aside>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { LocateFixed } from 'lucide-react';
+import { LocateFixed } from '../icons';
 import { stage, useCam, type Camera } from '../camera';
 import { docBounds, union } from '../geometry';
 import { look } from '../look';
@@ -38,9 +38,9 @@ export function Minimap({ cam, doc, shown }: { cam: Camera; doc: Doc; shown: Set
     cam.set(innerWidth / 2 - x * cam.k, innerHeight / 2 - y * cam.k);
   };
   return (
-    <div className="glass absolute bottom-3 left-[calc(var(--left)+18px)] z-20 overflow-hidden rounded-xl">
+    <div className="glass absolute bottom-3 left-[calc(var(--left)+18px)] z-20 overflow-hidden rounded-panel">
       <canvas ref={ref} style={{ width: W, height: H }} className="block cursor-crosshair" onPointerDown={go} onPointerMove={go} />
-      <button title={`Back to the start (${mod}0)`} onClick={() => stage.reset()} className="absolute right-1 top-1 grid size-6 place-items-center rounded-md text-muted hover:text-fg">
+      <button title={`Back to the start (${mod}0)`} onClick={() => stage.reset()} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-muted hover:text-fg">
         <LocateFixed size={13} />
       </button>
     </div>

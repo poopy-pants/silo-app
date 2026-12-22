@@ -1,5 +1,5 @@
 /** How each kind of element looks, and how its words are written in it. */
-import { Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Plus, Strikethrough, Trash2 } from 'lucide-react';
+import { Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Plus, Strikethrough, Trash2 } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
@@ -7,17 +7,24 @@ import { clock, isGif, isPdf, isVideo } from '../poster';
 import { colourName } from '../colours';
 import { ICONS, type IconName } from './icons';
 import { mdToHtml } from './markdown';
-import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, HEAD, INK, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
+import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, FOLDER_COLORS, HEAD, inkVar, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
+import { look } from '../look';
 import { DatePicker } from './DatePicker';
+import { Frame, Ink, MindMap, Table } from './extra';
 import { fitInGrid, patch, quiet, remove, rename, useStudio } from './state';
 
 /** A lighter card for words: its own colours for the words on it. */
-const LIFT = { background: 'var(--s-lift)', '--s-ink': 'var(--s-lift-ink)', '--s-body': 'var(--s-lift-body)', '--s-muted': 'var(--s-lift-muted)', '--s-soft': 'var(--s-lift-body)', '--s-shade': '#000' } as React.CSSProperties;
+export const LIFT = {
+  background: 'var(--s-lift)', color: 'var(--s-lift-ink)', '--s-ink': 'var(--s-lift-ink)', '--s-body': 'var(--s-lift-body)', '--s-muted': 'var(--s-lift-muted)', '--s-soft': 'var(--s-lift-body)', '--s-shade': 'var(--s-lift-shade)',
+  '--s-select': 'var(--s-lift-accent)', '--danger': 'var(--s-lift-danger)', '--s-ink-1': 'var(--s-inv-1)', '--s-ink-2': 'var(--s-inv-2)', '--s-ink-3': 'var(--s-inv-3)', '--s-ink-4': 'var(--s-inv-4)',
+} as React.CSSProperties;
+/** The same for a card in a colour of its own: everything on it in the ink that reads on that colour. */
+const inOwn = (color: string) => { const ink = inkOn(color); return { background: color, color: ink, '--s-ink': ink, '--s-body': ink, '--s-soft': ink, '--s-muted': `color-mix(in srgb, ${ink} 75%, transparent)`, '--s-shade': ink, '--s-select': ink, '--danger': ink } as React.CSSProperties; };
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 /** Grows a box to fit what's written in it; a text fits its words exactly. */
-function useFit(e: El, exact: boolean) {
+export function useFit(e: El, exact: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const fit = () => {
     const el = ref.current;
@@ -78,7 +85,7 @@ function Writing({ value, place, onDone, className, style, single, taRef, onValu
     />
   );
 }
-const doneEditing = () => useStudio.setState({ editing: null });
+export const doneEditing = () => useStudio.setState({ editing: null });
 
 /** While writing a note: bold, italic, struck, a heading, a list, tick boxes; written as Markdown. */
 function NoteFormat({ ta, set }: { ta: React.MutableRefObject<HTMLTextAreaElement | null>; set: React.MutableRefObject<((v: string) => void) | null> }) {
@@ -98,10 +105,10 @@ function NoteFormat({ ta, set }: { ta: React.MutableRefObject<HTMLTextAreaElemen
     put(value.slice(0, a) + body + value.slice(selectionEnd), a, a + body.length);
   };
   const B = ({ t, on, children }: { t: string; on: () => void; children: React.ReactNode }) => (
-    <button title={t} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={on} className="grid size-7 place-items-center rounded-[7px] text-(--s-soft) hover:bg-(--s-shade)/[0.07] hover:text-(--s-ink)">{children}</button>
+    <button title={t} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={on} className="grid size-7 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">{children}</button>
   );
   return (
-    <div className="absolute -top-11 left-0 z-10 flex items-center rounded-[10px] bg-(--s-panel) p-0.5 shadow-(--s-float)" onPointerDown={stop} onMouseDown={(e) => e.preventDefault()}>
+    <div data-on={look.light ? 'light' : 'dark'} className="absolute -top-11 left-0 z-10 flex items-center rounded-item bg-(--s-panel) p-0.5 shadow-(--s-float)" onPointerDown={stop} onMouseDown={(e) => e.preventDefault()}>
       <B t="Bold (**)" on={() => wrap('**')}><Bold size={14} /></B>
       <B t="Italic (*)" on={() => wrap('*')}><Italic size={14} /></B>
       <B t="Strikethrough (~~)" on={() => wrap('~~')}><Strikethrough size={14} /></B>
@@ -116,7 +123,7 @@ function Note({ e, editing }: { e: El; editing: boolean }) {
   const ref = useFit(e, false); // grows to fit its words; can be made bigger by hand
   const ta = useRef<HTMLTextAreaElement | null>(null), set = useRef<((v: string) => void) | null>(null);
   return (
-    <div ref={ref} className="relative px-4 py-3.5 text-[14px] leading-[1.5]" style={{ color: !e.color || e.color === NOTE_COLORS[0] ? 'var(--s-ink)' : '#2b2a29' }}>
+    <div ref={ref} className="relative px-4 py-3.5 text-title leading-[1.5]" style={{ color: !e.color || e.color === NOTE_COLORS[0] ? 'var(--s-ink)' : '#2b2a29' }}>
       {editing ? (
         <>
           <NoteFormat ta={ta} set={set} />
@@ -143,7 +150,7 @@ function Note({ e, editing }: { e: El; editing: boolean }) {
 function Text({ e, editing }: { e: El; editing: boolean }) {
   const ref = useFit(e, true);
   const style: React.CSSProperties = {
-    fontSize: e.size ?? 28, fontFamily: FONTS[e.font ?? 'sans'], color: !e.color || e.color === INK[0] ? 'var(--s-ink)' : e.color, lineHeight: 1.2,
+    fontSize: e.size ?? 28, fontFamily: FONTS[e.font ?? 'sans'], color: inkVar(e.color), lineHeight: 1.2,
     fontWeight: e.bold ? 700 : undefined, fontStyle: e.italic ? 'italic' : undefined, textAlign: e.align,
     textDecoration: [e.underline && 'underline', e.strike && 'line-through'].filter(Boolean).join(' ') || undefined,
   };
@@ -170,26 +177,26 @@ export function FolderShape({ color, size = 64 }: { color: string; size?: number
 
 /** Dark words on a light colour, light words on a dark one. */
 export const inkOn = (hex: string) => {
-  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  const h = hex.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h.slice(0, 6), 16);
   if (Number.isNaN(n)) return '#2b2a29';
   const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   return l > 0.6 ? '#2b2a29' : '#fff';
 };
 
-function Folder({ e, editing, r }: { e: El; editing: boolean; r: Rect }) {
+function Folder({ e, editing, r, chrome }: { e: El; editing: boolean; r: Rect; chrome?: React.ReactNode }) {
   const n = useStudio((s) => (e.open ? countIn(s.doc, e.open) : 0));
   const cover = useStore((s) => (e.cover && !s.items[e.cover]?.trashed ? s.items[e.cover] : undefined));
-  const color = e.color ?? '#d9cfc1';
+  const color = !e.color || e.color === FOLDER_COLORS[1] ? 'var(--s-folder)' : e.color;
   const Icon = e.icon ? ICONS[e.icon as IconName] : null;
   const name = editing
-    ? <Writing single value={e.text ?? ''} place="Name" className="text-center text-[13px] font-medium" onDone={(v) => { rename(e.id, v.trim() || 'Folder'); doneEditing(); }} />
-    : <div className="truncate text-[13px] font-medium">{e.text || 'Folder'}</div>;
-  const count = <div className="text-[11px] opacity-60">{n} {n === 1 ? 'element' : 'elements'}</div>;
+    ? <Writing single value={e.text ?? ''} place="Name" className="text-center text-body font-medium" onDone={(v) => { rename(e.id, v.trim() || 'Folder'); doneEditing(); }} />
+    : <div className="truncate text-body font-medium">{e.text || 'Folder'}</div>;
+  const count = <div className="text-label opacity-80">{n} {n === 1 ? 'element' : 'elements'}</div>;
   if (e.look === 'card') {
     // a plain card: its colour, or its picture, with the name on it
     const ink = cover ? '#fff' : inkOn(color);
     return (
-      <div className={`relative flex h-full flex-col items-center ${cover ? 'justify-end' : 'justify-center'} overflow-hidden rounded-[4px] px-3 text-center`} style={{ background: color, color: ink }}>
+      <div className={`relative flex h-full flex-col items-center ${cover ? 'justify-end' : 'justify-center'} overflow-hidden rounded-[inherit] px-3 text-center`} style={{ background: color, color: ink }}>
         {cover ? <img draggable={false} src={backend.url(cover.id, 'thumb')} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" /> : null}
         {cover ? <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" /> : null}
         <div className={`relative w-full ${cover ? 'pb-3' : ''}`}>
@@ -202,15 +209,14 @@ function Folder({ e, editing, r }: { e: El; editing: boolean; r: Rect }) {
   const size = Math.min(r.w * 0.5, r.h * 0.5, 96);
   return (
     <div className="flex h-full flex-col items-center justify-center px-2 text-center text-(--s-ink)">
-      {cover ? (
-        <img draggable={false} src={backend.url(cover.id, 'thumb')} alt="" className="pointer-events-none rounded-[6px] object-cover shadow-sm" style={{ width: size * 1.1, height: size * 0.85 }} />
-      ) : (
-        <div className="relative">
-          <FolderShape color={color} size={size} />
-          {Icon ? <Icon size={size * 0.32} strokeWidth={1.8} className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2" style={{ color: inkOn(color), opacity: 0.8 }} /> : null}
-        </div>
-      )}
-      <div className="mt-2 w-full">{name}<div className="text-(--s-muted)">{count}</div></div>
+      <div className="relative">
+        {cover ? (
+          <img draggable={false} src={backend.url(cover.id, 'thumb')} alt="" className="pointer-events-none object-cover shadow-sm" style={{ width: size * 1.1, height: size * 0.85, borderRadius: 'var(--s-corner)' }} />
+        ) : <FolderShape color={color} size={size} />}
+        {Icon && !cover ? <Icon size={size * 0.32} strokeWidth={1.8} className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2" style={{ color: inkOn(color), opacity: 0.8 }} /> : null}
+        {chrome}
+      </div>
+      <div className="mt-3 w-full">{name}<div className={`text-label ${e.in ? 'text-(--s-soft)' : 'text-(--s-muted)'}`}>{n} {n === 1 ? 'element' : 'elements'}</div></div>
     </div>
   );
 }
@@ -226,7 +232,7 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const k = useStudio((s) => s.cam.k), cropping = useStudio((s) => s.cropping === e.id);
   if (!item || item.trashed) {
     return (
-      <div className="grid h-full place-items-center bg-(--s-shade)/[0.06] p-3 text-center text-[12px] text-(--s-muted)">
+      <div className="grid h-full place-items-center bg-(--s-shade)/[0.06] p-3 text-center text-small text-(--s-muted)">
         {item?.trashed ? 'This picture is in the Bin in your library' : 'This picture is no longer in your library'}
       </div>
     );
@@ -237,8 +243,8 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   // a caption hangs under the picture, so its bottom corners stay square to meet it
   const under = !e.in && (!!e.caption || editing);
   return (
-    <div className="relative h-full w-full" style={{ borderRadius: under ? 'var(--r, 3px) var(--r, 3px) 0 0' : 'var(--r, 3px)' }}>
-      <div className={`relative h-full w-full ${cropping ? '' : 'overflow-hidden'}`} style={{ borderRadius: under ? 'var(--r, 3px) var(--r, 3px) 0 0' : 'var(--r, 3px)' }}>
+    <div className="relative h-full w-full" style={{ borderRadius: under ? 'var(--r, var(--s-corner)) var(--r, var(--s-corner)) 0 0' : 'var(--r, var(--s-corner))' }}>
+      <div className={`relative h-full w-full ${cropping ? '' : 'overflow-hidden'}`} style={{ borderRadius: under ? 'var(--r, var(--s-corner)) var(--r, var(--s-corner)) 0 0' : 'var(--r, var(--s-corner))' }}>
         {cropping ? <img draggable={false} src={backend.url(item.id, 'thumb')} alt="" className="pointer-events-none absolute max-w-none opacity-35" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} /> : null}
         <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
           <img draggable={false} src={backend.url(item.id, big || isGif(item) ? 'full' : 'thumb')} alt={item.name} className="pointer-events-none absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
@@ -246,23 +252,23 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
         {/* what it is, when it's more than a still: double-click plays it, or turns its pages */}
         {!cropping && (isVideo(item) || item.embed) ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
-            <span className="grid place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm" style={{ width: Math.min(56, r.w / 3), height: Math.min(56, r.w / 3) }}>
+            <span className="grid place-items-center rounded-full bg-black/45 text-white" style={{ width: Math.min(56, r.w / 3), height: Math.min(56, r.w / 3) }}>
               <svg viewBox="0 0 24 24" width="45%" height="45%" aria-hidden><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
             </span>
-            {item.duration ? <span className="absolute bottom-2 right-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] tabular-nums text-white">{clock(item.duration)}</span> : null}
+            {item.duration ? <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-1.5 py-0.5 text-label tabular-nums text-white">{clock(item.duration)}</span> : null}
           </div>
         ) : null}
-        {!cropping && isPdf(item) ? <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white">PDF{item.pages ? ` · ${item.pages} ${item.pages === 1 ? 'page' : 'pages'}` : ''}</span> : null}
+        {!cropping && isPdf(item) ? <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/55 px-1.5 py-0.5 text-label font-medium text-white">PDF{item.pages ? ` · ${item.pages} ${item.pages === 1 ? 'page' : 'pages'}` : ''}</span> : null}
         {cropping ? <div className="pointer-events-none absolute inset-0 outline outline-2 outline-white" style={{ outlineWidth: 2 / k }} /> : null}
       </div>
       {/* the caption: under a picture on the canvas, over the bottom of one in a grid */}
       {editing ? (
-        <div className={`caption-bar absolute inset-x-0 px-3 py-[7px] ${e.in ? 'bottom-0' : 'top-full'}`} style={{ borderRadius: '0 0 var(--r, 3px) var(--r, 3px)' }}>
-          <Writing single value={e.caption ?? ''} place="Caption" className="text-[12px] text-(--s-body) placeholder:text-(--s-muted)" onDone={(v) => { if (v !== (e.caption ?? '')) patch([e.id], { caption: v.trim() || undefined }); doneEditing(); }} />
+        <div className={`caption-bar absolute inset-x-0 px-3 py-[7px] ${e.in ? 'bottom-0' : 'top-full'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>
+          <Writing single value={e.caption ?? ''} place="Caption" className="text-small text-(--s-body) placeholder:text-(--s-muted)" onDone={(v) => { if (v !== (e.caption ?? '')) patch([e.id], { caption: v.trim() || undefined }); doneEditing(); }} />
         </div>
       ) : e.caption ? (
         // a quiet strip along the bottom, just off the canvas's own colour
-        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-[12px] leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, 3px) var(--r, 3px)' }}>{e.caption}</div>
+        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-small leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>{e.caption}</div>
       ) : null}
     </div>
   );
@@ -274,51 +280,52 @@ function Grid({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   return (
     <div className={`flex h-full w-full flex-col rounded-[3px] outline-offset-4 ${chosen ? 'outline-dashed outline-1 outline-(--s-shade)/25' : 'has-[[data-head]:hover]:outline-dashed has-[[data-head]:hover]:outline-1 has-[[data-head]:hover]:outline-(--s-select)/60'}`} style={{ minHeight: r.h, gap: gapOf(e) }}>
       {e.title != null ? (
-        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto grid shrink-0 cursor-grab place-items-center px-4 text-center" style={{ height: HEAD, background: e.headColor ?? 'var(--s-card)', color: e.headColor ? inkOn(e.headColor) : undefined, boxShadow: 'var(--s-edge)', borderRadius: `${Math.max(e.radius ?? 10, 4)}px ${Math.max(e.radius ?? 10, 4)}px ${e.radius ?? 0}px ${e.radius ?? 0}px` }}>
+        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto grid shrink-0 cursor-grab place-items-center px-4 text-center" style={{ height: HEAD, ...(e.headColor ? inOwn(e.headColor) : LIFT), boxShadow: 'var(--s-edge)', borderRadius: e.radius != null ? e.radius : 'var(--s-corner)' }}>
           {editing ? (
-            <Writing single value={e.title} place="Heading" className="text-center text-[16px] font-medium text-(--s-ink)" onDone={(v) => { if (v !== e.title) patch([e.id], { title: v }); doneEditing(); }} />
-          ) : <div className="w-full truncate text-[16px] font-medium" style={{ color: e.headColor ? inkOn(e.headColor) : 'var(--s-ink)' }}>{e.title || <span className="opacity-30">Heading</span>}</div>}
+            <Writing single value={e.title} place="Heading" className="text-center text-head font-medium text-(--s-ink)" onDone={(v) => { if (v !== e.title) patch([e.id], { title: v }); doneEditing(); }} />
+          ) : <div className="w-full truncate text-head font-medium" style={{ color: e.headColor ? inkOn(e.headColor) : 'var(--s-ink)' }}>{e.title || <span className="opacity-30">Heading</span>}</div>}
         </div>
       ) : null}
       {e.title == null ? (
         // no heading: a small tab above to take the whole grid by
-        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto absolute -top-6 left-0 flex h-5 cursor-grab items-center gap-1 rounded-[5px] px-1.5 text-[11px] text-(--s-muted) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)">⠿ Grid</div>
+        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto absolute -top-6 left-0 flex h-5 cursor-grab items-center gap-1 rounded-[5px] px-1.5 text-label text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">⠿ Grid</div>
       ) : null}
-      {empty ? <div className="pointer-events-auto grid flex-1 place-items-center border border-dashed border-(--s-shade)/20 text-[12px] text-(--s-shade)/35">Drop things into this grid</div> : null}
+      {empty ? <div className="pointer-events-auto grid flex-1 place-items-center border-[1.5px] border-dashed border-(--s-muted) bg-(--s-shade)/[0.05] text-small text-(--s-soft)" style={{ borderRadius: e.radius != null ? e.radius : 'var(--s-corner)' }}>Drop things into this grid</div> : null}
     </div>
   );
 }
 
 function Swatch({ e, r }: { e: El; r: Rect }) {
   const c = e.color ?? '#000000', hex = c.toUpperCase(), word = colourName(c), name = e.text || word[0].toUpperCase() + word.slice(1);
-  const label = (ink?: string) => (
+  // the words give way before the colour does: first the code, then the name
+  const words = (room: number, ink?: string) => (room < 24 ? null : (
     <div className="min-w-0 leading-tight" style={{ color: ink }}>
-      <div className="truncate text-[13px] font-medium" style={{ color: ink ?? 'var(--s-ink)' }}>{name}</div>
-      <div className="text-[11px] tabular-nums" style={{ color: ink ?? 'var(--s-muted)', opacity: ink ? 0.75 : 1 }}>{hex}</div>
+      <div className="truncate text-body font-medium" style={{ color: ink ?? 'var(--s-ink)' }}>{name}</div>
+      {room >= 44 ? <div className="truncate text-label tabular-nums" style={{ color: ink ?? 'var(--s-muted)', opacity: ink ? 0.8 : 1 }}>{hex}</div> : null}
     </div>
-  );
+  ));
   switch (e.chip) {
     case 'fill':
-      return <div className="flex h-full flex-col justify-end overflow-hidden p-3" style={{ background: c, borderRadius: 'var(--r, 4px)' }}>{label(inkOn(c))}</div>;
+      return <div className="flex h-full flex-col justify-end overflow-hidden px-3 py-2.5" style={{ background: c, borderRadius: 'var(--r, var(--s-corner))' }}>{words(r.h - 12, inkOn(c))}</div>;
     case 'circle':
       return (
         <div className="flex h-full flex-col items-center text-center">
           <div className="shrink-0 rounded-full" style={{ background: c, boxShadow: 'var(--s-edge)', width: Math.max(20, Math.min(r.w, r.h - 44)), height: Math.max(20, Math.min(r.w, r.h - 44)) }} />
-          <div className="mt-2 w-full">{label()}</div>
+          <div className="mt-2 w-full">{words(44)}</div>
         </div>
       );
     case 'wide':
       return (
-        <div className="flex h-full overflow-hidden" style={{ ...LIFT, borderRadius: 'var(--r, 4px)' }}>
+        <div className="flex h-full overflow-hidden" style={{ ...LIFT, borderRadius: 'var(--r, var(--s-corner))' }}>
           <div className="w-[42%] shrink-0" style={{ background: c }} />
-          <div className="flex min-w-0 flex-1 items-center px-3">{label()}</div>
+          <div className="flex min-w-0 flex-1 items-center px-3">{words(r.h - 4)}</div>
         </div>
       );
     default:
       return (
-        <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, 3px)' }}>
+        <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, var(--s-corner))' }}>
           <div className="min-h-0 flex-1" style={{ background: c }} />
-          <div className="shrink-0 px-3 py-2" style={LIFT}>{label()}</div>
+          {r.h >= 56 ? <div className="shrink-0 px-3 py-2" style={LIFT}>{words(r.h >= 92 ? 44 : 24)}</div> : null}
         </div>
       );
   }
@@ -380,8 +387,8 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
         {editing ? (
           <input value={title} placeholder="To-do list" onChange={(ev) => setTitle(ev.target.value)} onPointerDown={stop}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') setFocus(0); }}
-            className="mb-2 w-full bg-transparent text-[16px] font-medium outline-none placeholder:opacity-30" />
-        ) : e.title ? <div className="mb-2 break-words text-[16px] font-medium">{e.title}</div> : null /* no heading given: just the tasks */}
+            className="mb-2 w-full bg-transparent text-head font-medium outline-none placeholder:opacity-30" />
+        ) : e.title ? <div className="mb-2 break-words text-head font-medium">{e.title}</div> : null /* no heading given: just the tasks */}
       </div>
       <div ref={listRef} data-scroll className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         <div ref={inner} className="flex flex-col">
@@ -389,8 +396,8 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
           const due = t.due ? dueLabel(t.due) : null;
           return (
             <div key={t.id} data-task className="group/task relative flex items-start gap-2 py-[3px]" style={{ paddingLeft: (t.depth ?? 0) * 20 }}>
-              {dragging && dragging.to === i ? <div className="absolute -top-px left-0 right-0 h-0.5 rounded bg-(--s-select)" /> : null}
-              {dragging && i === list.length - 1 && dragging.to === list.length ? <div className="absolute -bottom-px left-0 right-0 h-0.5 rounded bg-(--s-select)" /> : null}
+              {dragging && dragging.to === i ? <div className="absolute -top-px left-0 right-0 h-0.5 rounded-[4px] bg-(--s-select)" /> : null}
+              {dragging && i === list.length - 1 && dragging.to === list.length ? <div className="absolute -bottom-px left-0 right-0 h-0.5 rounded-[4px] bg-(--s-select)" /> : null}
               <button aria-label={t.done ? 'Not done' : 'Done'} onPointerDown={stop} onDoubleClick={stop} onClick={() => toggle(t.id)}
                 className={`mt-[1px] grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px] ${t.done ? 'border-current bg-current' : 'border-current opacity-40'}`}>
                 {t.done ? <svg viewBox="0 0 12 12" className="size-3"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke={e.color ?? 'var(--s-lift)'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
@@ -408,23 +415,23 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
                     if (ev.key === 'ArrowDown' && !ev.shiftKey) setFocus(Math.min(tasks.length - 1, i + 1));
                     if (ev.key === 'Escape') (ev.target as HTMLTextAreaElement).blur();
                   }}
-                  className={`block w-full min-w-0 resize-none overflow-hidden bg-transparent text-[14px] leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
-              ) : <span className={`min-w-0 whitespace-pre-wrap break-words text-[14px] leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
-              {due ? <span className={`mt-0.5 text-[11.5px] font-medium leading-none ${t.done ? 'opacity-35' : due.late ? 'text-[#e0806f]' : 'text-(--s-select) opacity-90'}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
+                  className={`block w-full min-w-0 resize-none overflow-hidden bg-transparent text-title leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
+              ) : <span className={`min-w-0 whitespace-pre-wrap break-words text-title leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
+              {due ? <span className={`mt-0.5 text-small font-medium leading-none ${t.done ? 'opacity-50' : due.late ? 'text-danger' : 'text-(--s-select)'}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
               </div>
               {/* on hover: a due date, take it away, drag it into order */}
               <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100" onPointerDown={stop} onDoubleClick={stop}>
-                <button title={t.due ? 'Change the due date' : 'Due date'} onClick={(ev) => setPicking({ id: t.id, at: ev.currentTarget.getBoundingClientRect() })} className="grid size-6 place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100">
+                <button title={t.due ? 'Change the due date' : 'Due date'} onClick={(ev) => setPicking({ id: t.id, at: ev.currentTarget.getBoundingClientRect() })} className="grid size-6 place-items-center rounded-full opacity-60 hover:bg-(--s-shade)/[0.08] hover:opacity-100">
                   <CalendarDays size={13} />
                 </button>
-                <button title="Take it off the list" onClick={() => change(list.length > 1 ? list.filter((x) => x.id !== t.id) : [{ id: uid(), text: '', done: false }])} className="grid size-6 place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100"><Trash2 size={13} /></button>
-                <button title="Drag to put it in order" onPointerDown={(ev) => reorder(ev, i)} className="grid size-6 cursor-grab place-items-center rounded-md opacity-60 hover:bg-(--s-shade)/[0.07] hover:opacity-100"><GripVertical size={13} /></button>
+                <button title="Take it off the list" onClick={() => change(list.length > 1 ? list.filter((x) => x.id !== t.id) : [{ id: uid(), text: '', done: false }])} className="grid size-6 place-items-center rounded-full opacity-60 hover:bg-(--s-shade)/[0.08] hover:opacity-100"><Trash2 size={13} /></button>
+                <button title="Drag to put it in order" onPointerDown={(ev) => reorder(ev, i)} className="grid size-6 cursor-grab place-items-center rounded-full opacity-60 hover:bg-(--s-shade)/[0.08] hover:opacity-100"><GripVertical size={13} /></button>
               </div>
             </div>
           );
         })}
         {editing ? (
-          <button onPointerDown={stop} onClick={() => { setTasks([...tasks, { id: uid(), text: '', done: false }]); setFocus(tasks.length); }} className="mt-1.5 flex items-center gap-1.5 text-[12px] opacity-50 hover:opacity-100"><Plus size={13} />Add</button>
+          <button onPointerDown={stop} onClick={() => { setTasks([...tasks, { id: uid(), text: '', done: false }]); setFocus(tasks.length); }} className="mt-1.5 flex items-center gap-1.5 text-small opacity-50 hover:opacity-100"><Plus size={13} />Add</button>
         ) : null}
         </div>
       </div>
@@ -437,32 +444,35 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
 /** A page with lines on it: what a document looks like as an icon. */
 
 /** A document: a small page showing how it starts, with its name and length; or a big page. Double-click to write. */
-function Doc({ e, r }: { e: El; r: Rect }) {
+function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
   const words = wordsIn(e.html), paper = 'var(--s-doc)', ink = 'var(--s-doc-ink)'; // always the opposite of the canvas, so it stands out
   const label = (
     <div className="min-w-0 leading-tight">
-      <div className="truncate text-[13px] font-medium text-(--s-ink)">{e.text || 'Untitled'}</div>
-      <div className="text-[11px] text-(--s-muted)">{words} {words === 1 ? 'word' : 'words'}</div>
+      <div className="truncate text-body font-medium text-(--s-ink)">{e.text || 'Untitled'}</div>
+      <div className="text-label text-(--s-muted)">{words} {words === 1 ? 'word' : 'words'}</div>
     </div>
   );
   if (e.page) {
     return (
-      <div className="flex h-full flex-col overflow-hidden" style={{ background: paper, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' }}>
+      <div className="flex h-full flex-col overflow-hidden" style={{ background: paper, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' }}>
         <div className="doc-mini doc-page pointer-events-none min-h-0 flex-1 overflow-hidden px-5 pt-4" style={{ color: ink }} dangerouslySetInnerHTML={{ __html: e.html || '<p style="opacity:.3">Empty</p>' }} />
-        <div className="flex shrink-0 items-center gap-2 border-t border-(--s-shade)/10 px-3 py-2" style={{ background: 'var(--s-card)' }}>{label}</div>
+        <div className="flex shrink-0 items-center gap-2 border-t border-(--s-shade)/10 px-5 py-2.5" style={LIFT}>{label}</div>
       </div>
     );
   }
   // the icon: a little page, its corner folded; the writing only shows as a page
   const h = Math.max(40, Math.min(r.h - 44, (r.w - 16) / 0.78)), w = h * 0.78;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { background: 'var(--s-card)', boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' } : undefined}>
-      <div className="relative shrink-0 overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.08)]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
+    <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { background: 'color-mix(in srgb, var(--s-shade) 9%, var(--s-paper))', boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : undefined}>
+      <div className="relative shrink-0">
+      <div className="relative overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.08)]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
         <div className="absolute flex flex-col" style={{ left: w * 0.16, right: w * 0.24, top: h * 0.2, gap: h * 0.075, color: ink }}>
           <span className="font-semibold leading-none" style={{ fontSize: h * 0.2 }}>T</span>
           {[1, 0.85, 1, 0.6].map((f, i) => <span key={i} className="rounded-full bg-current opacity-35" style={{ height: Math.max(1.5, h * 0.03), width: `${f * 100}%` }} />)}
         </div>
         <div className="absolute right-0 top-0" style={{ width: w * 0.22, height: w * 0.22, background: 'linear-gradient(225deg, transparent 50%, rgb(0 0 0 / 0.12) 50%)' }} />
+      </div>
+      {chrome}
       </div>
       <div className="w-full px-1 text-center">{label}</div>
     </div>
@@ -485,15 +495,15 @@ function LinkCard({ e, editing }: { e: El; editing: boolean }) {
       <span className="w-[3px] shrink-0 self-stretch rounded-full" style={{ background: e.color ?? LINK_COLORS[0] }} />
       {editing ? (
         <div className="flex min-w-0 flex-1 flex-col gap-1" onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
-          <input autoFocus value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="Paste a web address" className={`${field} text-[13px] text-(--s-body)`}
+          <input autoFocus value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="Paste a web address" className={`${field} text-body text-(--s-body)`}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') (ev.currentTarget.nextSibling as HTMLInputElement)?.focus(); if (ev.key === 'Escape') done(); }} />
-          <input value={title} onChange={(ev) => setTitle(ev.target.value)} placeholder={asUrl(url) ? linkTitle(asUrl(url)) : 'Title (optional)'} className={`${field} text-[14px] font-medium text-(--s-ink)`}
+          <input value={title} onChange={(ev) => setTitle(ev.target.value)} placeholder={asUrl(url) ? linkTitle(asUrl(url)) : 'Title (optional)'} className={`${field} text-title font-medium text-(--s-ink)`}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') done(); }} />
         </div>
       ) : (
         <div className="min-w-0 flex-1 leading-snug">
-          <div className="truncate text-[14px] font-medium text-(--s-ink)">{e.text || linkTitle(e.url ?? '')}</div>
-          <div className="truncate text-[12px] text-(--s-muted)">{(e.url ?? '').replace(/^https?:\/\//, '')}</div>
+          <div className="truncate text-title font-medium text-(--s-ink)">{e.text || linkTitle(e.url ?? '')}</div>
+          <div className="truncate text-small text-(--s-muted)">{(e.url ?? '').replace(/^https?:\/\//, '')}</div>
         </div>
       )}
     </div>
@@ -507,7 +517,7 @@ function Quote({ e, editing }: { e: El; editing: boolean }) {
   const font = FONTS[e.font ?? 'serif'], size = e.size ?? 20;
   const done = () => { if (!text.trim() && !e.text) { remove([e.id]); return doneEditing(); } patch([e.id], { text: text.trim(), title: by.trim() }); doneEditing(); };
   return (
-    <div ref={ref} className="relative py-4 pl-12 pr-5" style={{ color: e.color && e.color !== INK[0] ? e.color : 'var(--s-ink)' }}>
+    <div ref={ref} className="relative py-4 pl-12 pr-5" style={{ color: inkVar(e.color) }}>
       <span aria-hidden className="absolute left-4 top-2 select-none leading-none opacity-30" style={{ fontFamily: FONTS.serif, fontSize: size * 2.6 }}>“</span>
       {editing ? (
         <div className="flex flex-col gap-2" onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
@@ -515,12 +525,12 @@ function Quote({ e, editing }: { e: El; editing: boolean }) {
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Escape') done(); }}
             className="w-full resize-none overflow-hidden bg-transparent italic leading-[1.35] outline-none placeholder:opacity-30" style={{ fontFamily: font, fontSize: size }} />
           <input value={by} onChange={(ev) => setBy(ev.target.value)} placeholder="Who said it (optional)" onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') done(); }}
-            className="w-full bg-transparent text-[13px] text-(--s-muted) outline-none placeholder:opacity-60" />
+            className="w-full bg-transparent text-body text-(--s-muted) outline-none placeholder:opacity-60" />
         </div>
       ) : (
         <>
           <div className="whitespace-pre-wrap break-words italic leading-[1.35]" style={{ fontFamily: font, fontSize: size }}>{e.text || <span className="opacity-30">Something worth keeping</span>}</div>
-          {e.title ? <div className="mt-2 text-[13px] text-(--s-muted)">— {e.title}</div> : null}
+          {e.title ? <div className="mt-2 text-body text-(--s-muted)">— {e.title}</div> : null}
         </>
       )}
     </div>
@@ -533,12 +543,12 @@ function SwatchEdit({ e }: { e: El }) {
   const hex = asHex(v);
   const done = (c = hex) => { if (c) patch([e.id], { color: c }); doneEditing(); };
   return (
-    <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, 4px)' }} onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
+    <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, var(--s-corner))' }} onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
       <div className="min-h-0 flex-1" style={{ background: hex || e.color }} />
       <div className="flex shrink-0 items-center gap-1.5 bg-(--s-card) px-2 py-1.5">
         <input autoFocus value={v} onChange={(ev) => setV(ev.target.value)} onFocus={(ev) => ev.currentTarget.select()} placeholder="#HEX" spellCheck={false}
           onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(); if (ev.key === 'Escape') doneEditing(); }}
-          className="min-w-0 flex-1 bg-transparent text-[12px] uppercase tabular-nums text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
+          className="min-w-0 flex-1 bg-transparent text-small uppercase tabular-nums text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
         <label title="Pick a colour" className="relative size-5 shrink-0 cursor-pointer rounded-full ring-1 ring-(--s-shade)/20" style={{ background: hex || e.color }}>
           <input type="color" value={hex || e.color || '#000000'} onChange={(ev) => setV(ev.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" />
         </label>
@@ -547,19 +557,25 @@ function SwatchEdit({ e }: { e: El }) {
   );
 }
 
+/** Drawn as an icon with its name under it: the box goes round the icon, not the space it stands in. */
+export const isIcon = (e: El) => !e.in && ((e.kind === 'folder' && e.look !== 'card') || (e.kind === 'doc' && !e.page));
 /** One element's insides. */
-export function Card({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
+export function Card({ e, r, editing, chrome }: { e: El; r: Rect; editing: boolean; chrome?: React.ReactNode }) {
   switch (e.kind) {
     case 'note': return <Note e={e} editing={editing} />;
     case 'text': return <Text e={e} editing={editing} />;
-    case 'folder': return <Folder e={e} editing={editing} r={r} />;
+    case 'folder': return <Folder e={e} editing={editing} r={r} chrome={chrome} />;
     case 'image': return <Picture e={e} r={r} editing={editing} />;
     case 'grid': return <Grid e={e} r={r} editing={editing} />;
     case 'swatch': return editing ? <SwatchEdit e={e} /> : <Swatch e={e} r={r} />;
     case 'todo': return <Todo e={e} editing={editing} />;
-    case 'doc': return <Doc e={e} r={r} />;
+    case 'doc': return <Doc e={e} r={r} chrome={chrome} />;
     case 'link': return <LinkCard e={e} editing={editing} />;
     case 'quote': return <Quote e={e} editing={editing} />;
+    case 'ink': return <Ink e={e} r={r} />;
+    case 'table': return <Table e={e} editing={editing} />;
+    case 'frame': return <Frame e={e} editing={editing} />;
+    case 'mind': return <MindMap e={e} editing={editing} />;
     case 'arrow': return null;
   }
 }
@@ -567,16 +583,19 @@ export function Card({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
 /** What's behind and around each kind. */
 export function skin(e: El): React.CSSProperties {
   switch (e.kind) {
-    case 'note': return !e.color || e.color === NOTE_COLORS[0] ? { ...LIFT, boxShadow: 'var(--s-edge)' } : { background: paper(e.color), boxShadow: 'var(--s-edge)' };
-    case 'todo': return e.color ? { background: e.color, color: inkOn(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' } : { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 3px)' };
-    case 'image': return { borderRadius: 'var(--r, 3px)', background: 'var(--s-hole)' };
-    case 'link': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 4px)' };
-    case 'quote': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, 4px)' };
-    case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: 'var(--s-edge)', borderRadius: e.chip === 'fill' || e.chip === 'wide' ? 4 : 0 };
-    case 'folder': return e.look === 'card' ? { borderRadius: 4, boxShadow: 'var(--s-edge)' } : e.in ? { boxShadow: 'var(--s-edge)', background: 'var(--s-card)' } : {};
+    case 'note': return !e.color || e.color === NOTE_COLORS[0] ? { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : { background: paper(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'todo': return e.color ? { ...inOwn(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'image': return { borderRadius: 'var(--r, var(--s-corner))', background: 'var(--s-hole)' };
+    case 'link': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'quote': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'table': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
+    case 'folder': return e.look === 'card' ? { borderRadius: 'var(--r, var(--s-corner))', boxShadow: 'var(--s-edge)' } : e.in ? { boxShadow: 'var(--s-edge)', background: tint(e.color === FOLDER_COLORS[1] ? undefined : e.color) } : {};
     default: return {};
   }
 }
 
+/** In a grid: a breath of its colour behind it, so its cell shows. */
+const tint = (c = 'var(--s-folder)') => `color-mix(in srgb, ${c} 30%, var(--s-card))`;
 /** A note's paper: in the dark, each colour has a deeper one of its own. */
 const paper = (c?: string) => { const i = NOTE_COLORS.indexOf(c ?? NOTE_COLORS[0]); return i < 0 ? c : `var(--s-note-${i})`; };

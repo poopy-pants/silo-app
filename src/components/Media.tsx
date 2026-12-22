@@ -1,6 +1,6 @@
 /** What PDFs, videos and GIFs have on top of a still image: pages to turn, and playing. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, FileText, FolderSearch, LayoutGrid, Pin, Play, TriangleAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, FolderSearch, LayoutGrid, Pin, Play, TriangleAlert, X } from '../icons';
 import { backend } from '../backend';
 import { clock, drawPage, isGif, isPdf, isVideo, tubeOf } from '../poster';
 import { boardIdOf, dropMissing, findFile, showPage, useStore } from '../store';
@@ -20,7 +20,7 @@ export function Badge({ item }: { item: Item }) {
   if (!isPdf(item) && !isVideo(item) && !tubeOf(item)) return null;
   const text = isPdf(item) ? String(item.pages || '') : item.duration ? clock(item.duration) : '';
   return (
-    <span data-badge className="pointer-events-none absolute left-1.5 top-1.5 flex h-[18px] items-center gap-1 rounded-full bg-[rgb(12_12_13/.66)] px-1.5 text-[10.5px] font-semibold tabular-nums leading-none text-white">
+    <span data-badge className="pointer-events-none absolute left-1.5 top-1.5 flex h-[18px] items-center gap-1 rounded-full bg-[rgb(12_12_13/.66)] px-1.5 text-label font-semibold tabular-nums leading-none text-white">
       {isPdf(item) ? <FileText size={10} strokeWidth={2.2} /> : <Play size={9} fill="currentColor" />}{text}
     </span>
   );
@@ -65,9 +65,9 @@ function Thumb({ id, n, now, pick }: { id: string; n: number; now: boolean; pick
     return () => { off = true; o.disconnect(); };
   }, [id, n]);
   return (
-    <button ref={ref} data-page-thumb={n} aria-label={`Page ${n}`} aria-current={now || undefined} onClick={pick} className="rounded-lg p-1.5 text-center hover:bg-[var(--pill-on)]">
+    <button ref={ref} data-page-thumb={n} aria-label={`Page ${n}`} aria-current={now || undefined} onClick={pick} className="rounded-item p-1.5 text-center hover:bg-[var(--pill-on)]">
       <span className="grid h-[112px] place-items-center"><canvas ref={canvas} width={80} height={112} className="max-h-full max-w-full rounded-[3px] bg-white" style={{ boxShadow: now ? '0 0 0 2px var(--ring)' : '0 0 0 1px rgb(0 0 0 / .14)' }} /></span>
-      <span className={`mt-1 block text-[11px] tabular-nums ${now ? 'font-semibold' : 'text-muted'}`}>{n}</span>
+      <span className={`mt-1 block text-label tabular-nums ${now ? 'font-semibold' : 'text-muted'}`}>{n}</span>
     </button>
   );
 }
@@ -75,7 +75,7 @@ function Thumb({ id, n, now, pick }: { id: string; n: number; now: boolean; pick
 function PagePicker({ item, now, pick }: { item: Item; now: number; pick: (n: number) => void }) {
   return (
     <div data-pages className="w-[300px]">
-      <div className="px-2 pb-1.5 pt-1 text-[12px] font-medium text-muted">Choose a page</div>
+      <div className="px-2 pb-1.5 pt-1 text-small font-medium text-muted">Choose a page</div>
       <div className="grid grid-cols-3 gap-0.5">
         {Array.from({ length: item.pages ?? 1 }, (_, i) => i + 1).map((n) => <Thumb key={n} id={item.id} n={n} now={n === now} pick={() => { useStore.setState({ menu: null }); pick(n); }} />)}
       </div>
@@ -95,7 +95,7 @@ export function Paging({ item, wide }: { item: Item; wide: boolean }) {
   const go = (by: number) => void showPage(item.id, ((now - 1 + by + pages) % pages) + 1);
   const arrow = 'grid h-full w-[19px] place-items-center hover:text-white';
   return (
-    <div data-paging {...own} className="pointer-events-auto absolute bottom-1.5 left-1/2 z-[1] flex h-[22px] -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-[rgb(12_12_13/.78)] px-0.5 text-[11px] font-medium tabular-nums text-white/85">
+    <div data-paging {...own} className="pointer-events-auto absolute bottom-1.5 left-1/2 z-[1] flex h-[22px] -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-[rgb(12_12_13/.78)] px-0.5 text-label font-medium tabular-nums text-white/85">
       {wide && <button title="Previous page" onClick={() => go(-1)} className={arrow}><ChevronLeft size={14} /></button>}
       <button title="Choose a page" onClick={(e) => choosePage(e, item, now, (n) => void showPage(item.id, n))} className="h-full px-1 hover:text-white">{now}/{pages}</button>
       {wide && <button title="Next page" onClick={() => go(1)} className={arrow}><ChevronRight size={14} /></button>}
@@ -158,16 +158,16 @@ export function Sheet({ id, n, w, h, zoom }: { id: string; n: number; w: number;
 /** About a file that isn't there any more, with what can be done. */
 export function MissingNote({ item }: { item: Item }) {
   const board = useStore((s) => !!boardIdOf(s.view)), trashed = item.trashed;
-  const button = `flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium`;
+  const button = `flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-body font-medium`;
   return (
-    <div data-missing-note {...own} className="glass flex w-max max-w-[calc(100vw-24px)] cursor-default items-center gap-4 rounded-2xl py-2.5 pl-4 pr-2.5">
+    <div data-missing-note {...own} className="glass flex w-max max-w-[calc(100vw-24px)] cursor-default items-center gap-4 rounded-panel py-2.5 pl-4 pr-2.5">
       <div className="flex min-w-0 gap-2.5">
         <TriangleAlert size={16} strokeWidth={2} className="mt-px shrink-0 text-[#ff8a1f]" />
-        <div className="min-w-0 text-[12.5px] leading-[17px]"><b className="block font-semibold">File missing</b><span className="text-muted">It was moved or deleted. Silo kept this small copy.</span></div>
+        <div className="min-w-0 text-body leading-[17px]"><b className="block font-semibold">File missing</b><span className="text-muted">It was moved or deleted. Silo kept this small copy.</span></div>
       </div>
       {!trashed && (
         <div className="flex shrink-0 gap-2">
-          <button onClick={() => void findFile(item.id)} className={`${button} bg-accent text-white hover:brightness-110`}><FolderSearch size={14} />Find file…</button>
+          <button onClick={() => void findFile(item.id)} className={`${button} bg-accent text-(--on-accent) hover:brightness-110`}><FolderSearch size={14} />Find file…</button>
           <button onClick={() => dropMissing(item.id)} className={`${button} bg-[var(--pill-on)] hover:brightness-125`}><X size={14} />{board ? 'Remove from board' : 'Move to Bin'}</button>
         </div>
       )}
@@ -180,7 +180,7 @@ export function PageBar({ item, n, go, x }: { item: Item; n: number; go: (n: num
   const pages = item.pages ?? 1, shown = n === item.page;
   const button = 'flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full hover:bg-[var(--pill-on)]';
   return (
-    <div data-page-bar {...own} className="glass absolute bottom-4 z-[2] flex h-9 -translate-x-1/2 cursor-default items-center gap-0.5 whitespace-nowrap rounded-full px-1 text-[13px] font-medium" style={{ left: x }}>
+    <div data-page-bar {...own} className="glass absolute bottom-4 z-[2] flex h-9 -translate-x-1/2 cursor-default items-center gap-0.5 whitespace-nowrap rounded-full px-1 text-body font-medium" style={{ left: x }}>
       <button title="Previous page (←)" disabled={n <= 1} onClick={() => go(n - 1)} className={`${button} disabled:opacity-30`}><ChevronLeft size={17} /></button>
       <button title="Choose a page" onClick={(e) => choosePage(e, item, n, go)} className={`${button} px-2.5 tabular-nums`}><LayoutGrid size={14} strokeWidth={1.9} />{n} / {pages}</button>
       <button title="Next page (→)" disabled={n >= pages} onClick={() => go(n + 1)} className={`${button} disabled:opacity-30`}><ChevronRight size={17} /></button>

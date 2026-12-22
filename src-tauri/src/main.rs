@@ -1014,6 +1014,19 @@ fn pick_folder(handle: AppHandle, title: String) -> Option<PathBuf> {
     handle.dialog().file().set_title(title).blocking_pick_folder().and_then(|p| p.into_path().ok())
 }
 
+/// A picture or PDF made from the canvas, in the body, saved where the person picks; None when they cancel.
+#[tauri::command(async)]
+fn save_export(handle: AppHandle, request: tauri::ipc::Request<'_>) -> Res<Option<String>> {
+    let head = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("There was nothing to save.".into()) };
+    let (name, ext) = (head("x-name"), head("x-ext"));
+    let kind = if ext == "pdf" { "PDF" } else { "PNG picture" };
+    let Some(picked) = handle.dialog().file().set_title("Export").set_file_name(&name).add_filter(kind, &[ext.as_str()]).blocking_save_file() else { return Ok(None) };
+    let path = picked.into_path().map_err(err)?;
+    fs::write(&path, bytes).map_err(err)?;
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
 /// Copies the chosen pictures to a folder the person picks; None when they cancel.
 #[tauri::command(async)]
 fn export_items(app: State<App>, handle: AppHandle, ids: Vec<String>) -> Res<Option<usize>> {
@@ -1229,7 +1242,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write
+            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write
         ])
         .setup(move |app| {
             let checking = launch.checking();

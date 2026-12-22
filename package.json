@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "html-to-image": "^2.2.2",
     "konva": "^10.14.0",
     "lucide-react": "^1.89.0",
     "pdfjs-dist": "^6.5.438",

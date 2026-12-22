@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from '../icons';
 import { backend } from '../backend';
 import { useStore, type MenuEntry } from '../store';
 
@@ -26,7 +26,7 @@ export function useSize() {
 export function IconButton({ title, onClick, on, disabled, children, className = '' }: { title: string; onClick?: (e: React.MouseEvent) => void; on?: boolean; disabled?: boolean; children: ReactNode; className?: string }) {
   return (
     <button title={title} aria-label={title} disabled={disabled} onClick={onClick}
-      className={`grid size-7 shrink-0 place-items-center rounded-full text-fg/85 transition-colors hover:bg-[var(--pill-on)] hover:text-fg disabled:opacity-30 ${on ? 'bg-[var(--pill-on)] text-fg' : ''} ${className}`}>
+      className={`grid size-7 shrink-0 place-items-center rounded-full text-fg/85 transition-colors hover:bg-[var(--pill-on)] hover:text-fg disabled:opacity-30 ${on ? '!bg-(--s-on) text-(--s-on-ink)' : ''} ${className}`}>
       {children}
     </button>
   );
@@ -42,7 +42,7 @@ function Rows({ entries, sub, close, over }: { entries: MenuEntry[]; sub?: numbe
       <button key={n} role="menuitem" disabled={e.disabled} aria-haspopup={more || undefined} aria-expanded={more ? sub === n : undefined}
         onPointerEnter={(p) => over?.(n, p.currentTarget, false)}
         onClick={(c) => { if (more) return over?.(n, c.currentTarget, true); close(); e.run?.(); }}
-        className={`flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-[var(--pill-on)] disabled:opacity-40 ${sub === n ? 'bg-[var(--pill-on)]' : ''} ${e.danger ? 'text-danger' : ''}`}>
+        className={`flex h-9 w-full items-center gap-2.5 rounded-item px-2.5 text-left hover:bg-[var(--pill-on)] disabled:opacity-40 ${sub === n ? 'bg-[var(--pill-on)]' : ''} ${e.danger ? 'text-danger' : ''}`}>
         {ticks && <span className="w-3.5">{e.checked && <Check size={14} />}</span>}
         {e.icon && <e.icon size={15} className="shrink-0 opacity-80" />}
         <span className="min-w-0 flex-1 truncate pr-3">{e.label}</span>
@@ -69,7 +69,7 @@ function SubMenu({ entry, row, box, close, stay }: { entry: MenuEntry; row: DOMR
     return () => o.disconnect();
   }, [row, box]);
   return (
-    <div ref={ref} role="menu" data-submenu onPointerEnter={stay} className="glass pop scroll absolute max-h-[80vh] min-w-44 max-w-80 overflow-y-auto rounded-xl p-1.5 text-[13px]" style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
+    <div ref={ref} role="menu" data-submenu onPointerEnter={stay} className="glass pop scroll absolute max-h-[80vh] min-w-44 max-w-80 overflow-y-auto rounded-panel p-1.5 text-body" style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
       {entry.panel ? entry.panel() : <Rows entries={entry.entries ?? []} close={close} />}
     </div>
   );
@@ -111,7 +111,7 @@ export function MenuHost() {
   };
   return (
     <div className="fixed inset-0 z-50" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }} onContextMenu={(e) => { e.preventDefault(); close(); }}>
-      <div ref={ref} role="menu" data-plain={menu.plain || undefined} className={`${menu.plain ? 'border border-[var(--row-line)] bg-[var(--side-solid)]' : 'glass min-w-44'} pop scroll absolute max-h-[70vh] max-w-80 overflow-y-auto rounded-xl p-1.5 text-[13px]`} style={{ ...(pos ?? { left: 0, top: 0, visibility: 'hidden' }), width: menu.width }}>
+      <div ref={ref} role="menu" data-plain={menu.plain || undefined} className={`glass ${menu.plain ? '' : 'min-w-44'} pop scroll absolute max-h-[70vh] max-w-80 overflow-y-auto rounded-panel p-1.5 text-body`} style={{ ...(pos ?? { left: 0, top: 0, visibility: 'hidden' }), width: menu.width }}>
         {menu.panel ? menu.panel() : <Rows entries={menu.entries} sub={sub?.n} close={close} over={over} />}
       </div>
       {sub && menu.entries[sub.n] && <SubMenu key={sub.n} entry={menu.entries[sub.n]} row={sub.row} box={sub.box} close={close} stay={stay} />}
@@ -129,16 +129,16 @@ export function Confirm() {
   const no = () => { const v = field.current?.value; close(); c.no?.(v); };
   const away = c.close ? close : no;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40" onPointerDown={(e) => e.target === e.currentTarget && away()} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); away(); } }}>
-      <div className="glass pop w-80 rounded-2xl p-5 text-center">
-        <p className="text-[15px] font-semibold">{c.title}</p>
-        {c.body && <p className="mt-2 break-words text-[13px] text-muted">{c.body}</p>}
+    <div className="fixed inset-0 z-50 grid place-items-center bg-(--s-veil)" onPointerDown={(e) => e.target === e.currentTarget && away()} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); away(); } }}>
+      <div className="glass pop w-[340px] rounded-dialog p-6">
+        <p className="text-head font-semibold">{c.title}</p>
+        {c.body && <p className="mt-2 break-words text-body text-muted">{c.body}</p>}
         {asks && <input ref={field} autoFocus defaultValue={c.input} placeholder={c.hint} maxLength={c.hint === 'https://' ? 4000 : 60} onFocus={(e) => e.target.select()}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') go(); if (e.key === 'Escape') away(); }}
-          className="mt-4 h-9 w-full rounded-lg bg-[var(--field)] px-3 text-left outline-none ring-1 ring-ring" />}
-        <div className="mt-5 flex gap-2">
-          <button className="h-9 flex-1 rounded-lg bg-[var(--pill-on)] font-medium" onClick={no}>{c.cancel ?? 'Cancel'}</button>
-          <button autoFocus={!asks} className={`h-9 flex-1 rounded-lg font-medium text-white ${asks || c.gentle ? 'bg-accent' : 'bg-[#e5484d]'}`} onClick={go}>{c.action}</button>
+          className="mt-4 h-9 w-full rounded-item bg-[var(--field)] px-3 text-left outline-none ring-1 ring-ring" />}
+        <div className="mt-6 flex justify-end gap-2">
+          <button className="h-9 rounded-full px-4 text-title font-medium text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)" onClick={no}>{c.cancel ?? 'Cancel'}</button>
+          <button autoFocus={!asks} className={`h-9 rounded-full px-5 text-title font-medium hover:brightness-110 ${asks || c.gentle ? 'bg-accent text-(--on-accent)' : 'bg-danger text-(--on-danger)'}`} onClick={go}>{c.action}</button>
         </div>
       </div>
     </div>
@@ -150,8 +150,8 @@ export interface Carried { x: number; y: number; n: number; id: string }
 export function Ghost({ x, y, n, id }: Carried) {
   return (
     <div className="pointer-events-none fixed z-50" style={{ left: x + 8, top: y + 8 }}>
-      <img src={backend.url(id, 'thumb')} alt="" className="max-h-20 max-w-28 rounded-md opacity-90 shadow-xl" />
-      {n > 1 && <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold text-white">{n}</span>}
+      <img src={backend.url(id, 'thumb')} alt="" className="max-h-20 max-w-28 rounded-item opacity-90 shadow-xl" />
+      {n > 1 && <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-label font-semibold text-(--on-accent)">{n}</span>}
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function Ghost({ x, y, n, id }: Carried) {
 export function Toast() {
   const t = useStore((s) => s.toast);
   if (!t) return null;
-  return <div className="glass pop pointer-events-none fixed bottom-20 left-1/2 z-50 max-w-[80vw] -translate-x-1/2 rounded-full px-4 py-2 text-[13px]">{t}</div>;
+  return <div className="glass pop pointer-events-none fixed bottom-20 left-1/2 z-50 max-w-[80vw] -translate-x-1/2 rounded-full px-4 py-2 text-body">{t}</div>;
 }
 
 /** Opens a menu hanging from a button. */

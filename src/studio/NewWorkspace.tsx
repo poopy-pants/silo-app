@@ -1,7 +1,7 @@
 /** Making a workspace: its name, and a choice of two cards: an empty canvas, or one with examples on it. */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { X } from 'lucide-react';
+import { X } from '../icons';
 import { useStore } from '../store';
 import { welcomePicks } from './starter';
 import { addWelcome, newWorkspace, useStudio, workspaces } from './state';
@@ -57,22 +57,22 @@ export function NewWorkspace() {
     if (examples) addWelcome(welcomePicks(useStore.getState().items), name);
     else newWorkspace(name);
   };
-  const card = 'group flex flex-1 flex-col items-center gap-3 rounded-[16px] border border-(--s-shade)/10 bg-(--s-shade)/[0.03] px-4 pb-4 pt-5 text-(--s-soft) transition-colors hover:border-(--s-select) hover:bg-(--s-select)/[0.08] hover:text-(--s-ink) focus-visible:border-(--s-select) focus-visible:outline-none';
+  const card = 'group flex flex-1 flex-col items-center gap-3 rounded-card border border-(--s-shade)/10 bg-(--s-shade)/[0.03] px-4 pb-4 pt-5 text-(--s-soft) transition-colors hover:border-(--s-select) hover:bg-(--s-select)/[0.08] hover:text-(--s-ink) focus-visible:border-(--s-select) focus-visible:outline-none';
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/45" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div role="dialog" aria-label="New workspace" className="pop relative w-[440px] rounded-[20px] bg-(--s-panel) p-6 text-(--s-ink) shadow-(--s-float)">
-        <button aria-label="Close" title="Close (Esc)" onClick={close} className="absolute right-4 top-4 grid size-7 place-items-center rounded-full text-(--s-muted) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)"><X size={15} strokeWidth={1.8} /></button>
-        <h2 className="text-[18px] font-semibold">New workspace</h2>
+    <div className="fixed inset-0 z-[70] grid place-items-center bg-(--s-veil)" onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-label="New workspace" className="pop relative w-[440px] rounded-dialog bg-(--s-panel) p-6 text-(--s-ink) shadow-(--s-float)">
+        <button aria-label="Close" title="Close (Esc)" onClick={close} className="absolute right-4 top-4 grid size-7 place-items-center rounded-full text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><X size={15} strokeWidth={1.8} /></button>
+        <h2 className="text-big font-semibold">New workspace</h2>
         <input ref={field} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') make(false); }}
-          className="mt-4 h-10 w-full rounded-[10px] bg-(--s-shade)/[0.05] px-3 text-[14px] outline-none ring-1 ring-(--s-shade)/10 focus:ring-(--s-select)" />
+          className="mt-4 h-10 w-full rounded-item bg-(--s-shade)/[0.05] px-3 text-title outline-none ring-1 ring-(--s-shade)/10 focus:ring-(--s-select)" />
         <div className="mt-4 flex gap-3">
           <button className={card} onClick={() => make(false)}>
             <BlankArt />
-            <span className="text-center"><span className="block text-[14px] font-medium text-(--s-ink)">Blank</span><span className="mt-0.5 block text-[12px] text-(--s-muted)">An empty canvas</span></span>
+            <span className="text-center"><span className="block text-title font-medium text-(--s-ink)">Blank</span><span className="mt-0.5 block text-small text-(--s-muted)">An empty canvas</span></span>
           </button>
           <button className={card} onClick={() => make(true)}>
             <ExamplesArt />
-            <span className="text-center"><span className="block text-[14px] font-medium text-(--s-ink)">With examples</span><span className="mt-0.5 block text-[12px] text-(--s-muted)">One of everything, to learn from</span></span>
+            <span className="text-center"><span className="block text-title font-medium text-(--s-ink)">With examples</span><span className="mt-0.5 block text-small text-(--s-muted)">One of everything, to learn from</span></span>
           </button>
         </div>
       </div>

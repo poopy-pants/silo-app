@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, Palette, PencilLine, Plus, Search, Sparkles, Tag, Trash2, Unlink, X } from 'lucide-react';
+import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Heart, Inbox, Palette, PencilLine, Plus, Search, Sparkles, Tag, Trash2, Unlink, X } from '../icons';
 import { useShallow } from 'zustand/react/shallow';
 import { SIDEBAR, SIDEBAR_EDGE, SIDEBAR_LINGER } from '../rules';
 import { archive, askRemoveBoard, family, foldBoard, inView, linkFolder, moveBoard, newBoard, removeSmart, renameBoard, renameSmart, saveSmart, searching, setView, tagBoard, tagCounts, toggleTag, unlinkFolder, useStore, type MenuEntry } from '../store';
@@ -47,7 +47,7 @@ function Row({ id, icon: Icon, label, count, hint, depth = 0, drop, folded, mark
       onClick={() => { if (!letGo) setView(id); }}
       onDoubleClick={() => (kind === 'board' || kind === 'smart') && useStore.setState({ renaming: id })}
       onContextMenu={(e) => { e.preventDefault(); onMenu?.(e); }}
-      className={`relative mx-2.5 flex h-[33px] items-center rounded-[10px] border pr-2 data-[over=true]:!border-accent data-[over=true]:bg-[var(--row)] ${mark === 'inside' ? '!border-accent bg-[var(--row)]' : ''} ${faint ? 'opacity-40' : ''} ${on ? 'border-[var(--row-line)] bg-[var(--row)]' : 'border-transparent hover:bg-[var(--row)]'}`}
+      className={`relative mx-2.5 flex h-[33px] items-center rounded-full border pr-2 data-[over=true]:!border-accent data-[over=true]:bg-[var(--row)] ${mark === 'inside' ? '!border-accent bg-[var(--row)]' : ''} ${faint ? 'opacity-40' : ''} ${on ? 'border-transparent bg-(--s-on) font-medium text-(--s-on-ink)' : 'border-transparent hover:bg-[var(--row)]'}`}
       style={{ paddingLeft: indent }}
     >
       {(mark === 'before' || mark === 'after') && <span className={`pointer-events-none absolute right-1 h-0.5 rounded-full bg-accent ${mark === 'before' ? '-top-0.5' : '-bottom-0.5'}`} style={{ left: indent }} />}
@@ -55,7 +55,7 @@ function Row({ id, icon: Icon, label, count, hint, depth = 0, drop, folded, mark
       {renaming ? (
         <input autoFocus defaultValue={label} onFocus={(e) => e.target.select()} onClick={(e) => e.stopPropagation()} onBlur={(e) => rename(e.target.value)}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = label; e.currentTarget.blur(); } }}
-          className="min-w-0 flex-1 rounded bg-[var(--field)] px-1 outline-none ring-1 ring-ring" />
+          className="min-w-0 flex-1 rounded-[4px] bg-[var(--field)] px-1 outline-none ring-1 ring-ring" />
       ) : <span className="min-w-0 flex-1 truncate">{label}</span>}
       {folded !== undefined && !renaming && (
         <button title={folded ? 'Expand' : 'Collapse'} aria-label={`${folded ? 'Expand' : 'Collapse'} ${label}`} aria-expanded={!folded} data-fold={rid} onClick={(e) => { e.stopPropagation(); foldBoard(rid); }} onDoubleClick={(e) => e.stopPropagation()}
@@ -64,10 +64,10 @@ function Row({ id, icon: Icon, label, count, hint, depth = 0, drop, folded, mark
         </button>
       )}
       {hint && keys.length > 0 ? (
-        <span className="flex gap-0.5 text-[10px] font-semibold text-[var(--faint)]">
-          {keys.map((k) => <kbd key={k} className="grid h-4 min-w-4 place-items-center rounded border border-[var(--line)] px-0.5 font-sans">{k}</kbd>)}
+        <span className="flex gap-0.5 text-small font-medium text-[var(--faint)]">
+          {keys.map((k) => <kbd key={k} className="grid h-4 min-w-4 place-items-center rounded-[4px] border border-[var(--line)] px-0.5 font-sans">{k}</kbd>)}
         </span>
-      ) : <span className={`grid h-[17px] min-w-[22px] place-items-center rounded-full px-[7px] text-[11px] font-semibold ${on ? 'bg-accent text-white' : 'bg-[var(--pill)] text-[var(--faint)]'}`}>{count}</span>}
+      ) : <span className={`grid h-[17px] min-w-[22px] place-items-center rounded-full px-[7px] text-small font-medium ${on ? 'text-(--s-on-ink)' : 'text-(--s-muted)'}`}>{count}</span>}
     </div>
   );
 }
@@ -83,7 +83,7 @@ function Clamp({ id, data, keep, children }: { id: string; data?: string; keep: 
         {cut ? children.slice(0, keep) : children}
       </div>
       {many && (
-        <button data-more={id} aria-expanded={all} onClick={() => foldBoard(`more:${id}`)} className="ml-5 mt-1.5 flex items-center gap-1 text-[11px] font-medium text-muted hover:text-fg">
+        <button data-more={id} aria-expanded={all} onClick={() => foldBoard(`more:${id}`)} className="ml-5 mt-1.5 flex items-center gap-1 text-label font-medium text-muted hover:text-fg">
           {all ? 'Show less' : `Show all ${children.length}`}
           <ChevronRight size={10} strokeWidth={2.6} className={`transition-transform ${all ? '-rotate-90' : 'rotate-90'}`} />
         </button>
@@ -97,17 +97,17 @@ function Section({ title, out, onAdd, addTitle, aside, fold, children }: { title
   return (
     <section className="mt-5">
       <header data-out={out || undefined} className="mb-1.5 flex h-5 items-center justify-between pl-5 pr-[18px]">
-        <span className="text-[11.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)]">
+        <span className="text-small font-medium text-(--s-muted)">
           {fold ? (
-            <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)} className="flex items-center gap-1 uppercase hover:text-fg">
+            <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)} className="flex items-center gap-1 hover:text-fg">
               {title}<ChevronRight size={11} strokeWidth={2.6} className={`transition-transform ${shut ? '' : 'rotate-90'}`} />
             </button>
           ) : title}
         </span>
         {!shut && aside}
         {onAdd && (
-          <button title={addTitle} onClick={onAdd} className="grid size-3.5 place-items-center rounded-full bg-[var(--faint)] text-[var(--side-solid)] hover:opacity-80">
-            <Plus size={10} strokeWidth={3} />
+          <button title={addTitle} onClick={onAdd} className="-mr-1.5 grid size-6 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
+            <Plus size={15} />
           </button>
         )}
       </header>
@@ -169,7 +169,7 @@ export function Sidebar({ hints }: { hints: boolean }) {
     const shut = s.closed.includes(fold);
     return (
       <button data-fold={fold} aria-expanded={!shut} title={shut ? 'Show' : 'Hide'} onClick={() => foldBoard(fold)}
-        className="mb-1.5 mt-2.5 flex items-center gap-1.5 px-5 text-[10.5px] font-semibold uppercase tracking-[0.01em] text-[var(--faint)] hover:text-fg">
+        className="mb-1.5 mt-2.5 flex items-center gap-1.5 px-5 text-small font-medium text-[var(--faint)] hover:text-fg">
         <Icon size={11} strokeWidth={2.2} />{label}<ChevronRight size={10} strokeWidth={2.6} className={`transition-transform ${shut ? '' : 'rotate-90'}`} />
       </button>
     );
@@ -182,7 +182,7 @@ export function Sidebar({ hints }: { hints: boolean }) {
         { label: s.tags.includes(t) ? 'Stop showing only these' : 'Show only these', icon: Eye, run: () => toggleTag(t) },
         { label: s.without.includes(t) ? 'Stop leaving these out' : 'Leave these out', icon: EyeOff, run: () => toggleTag(t, true) },
       ]); }}
-      className={`flex h-[22px] items-center gap-1 rounded-full px-2.5 text-[12px] ${s.tags.includes(t) ? 'bg-accent text-white' : s.without.includes(t) ? 'bg-[var(--pill)] text-fg/45 line-through' : 'bg-[var(--pill)] text-fg/75 hover:text-fg'}`}>{board && <BoardMark />}{hue ? <><span className="size-2 shrink-0 rounded-full ring-1 ring-fg/20" style={{ background: SWATCH[hue] }} />{hue}</> : t}</button>
+      className={`flex h-[22px] items-center gap-1 rounded-full px-2.5 text-small ${s.tags.includes(t) ? 'bg-accent text-(--on-accent)' : s.without.includes(t) ? 'bg-[var(--pill)] text-fg/45 line-through' : 'bg-[var(--pill)] text-fg/75 hover:text-fg'}`}>{board && <BoardMark />}{hue ? <><span className="size-2 shrink-0 rounded-full ring-1 ring-fg/20" style={{ background: SWATCH[hue] }} />{hue}</> : t}</button>
   );
   const menu = (e: React.MouseEvent, entries: MenuEntry[]) => useStore.setState({ menu: { x: e.clientX, y: e.clientY, entries } });
 
@@ -274,8 +274,8 @@ export function Sidebar({ hints }: { hints: boolean }) {
   return (
     <aside data-hud="sidebar" aria-hidden={!open} data-auto={s.auto || undefined} data-peek={peek || undefined} className="sidebar absolute bottom-3 left-3 top-[60px] z-30 flex flex-col overflow-hidden transition-transform duration-300 ease-out" style={{ width: SIDEBAR - 12, transform: open ? 'none' : `translateX(-${SIDEBAR + 8}px)` }}>
       <div className="relative h-11 shrink-0">
-        <span className="absolute left-[18px] top-[14px] text-[11px] font-semibold uppercase tracking-wide text-(--s-muted)">Library</span>
-        <button title="Add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openAddMenu({ x: r.left - 4, y: r.bottom + 4 }); }} className="absolute right-[12px] top-[10px] grid size-6 place-items-center rounded-md text-(--s-soft) hover:bg-(--s-shade)/[0.06] hover:text-(--s-ink)">
+        <span className="absolute left-[20px] top-[14px] text-small font-medium text-(--s-muted)">Library</span>
+        <button title="Add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openAddMenu({ x: r.left - 4, y: r.bottom + 4 }); }} className="absolute right-[12px] top-[10px] grid size-6 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
           <Plus size={17} />
         </button>
       </div>
@@ -292,8 +292,8 @@ export function Sidebar({ hints }: { hints: boolean }) {
 
         {shows('collections') && <Section title="Collections" fold="section:collections" out addTitle="New Board" onAdd={() => start(null)}>
           {tree(null, 0)}
-          {lifted?.parentId && <div data-out className={`mx-2.5 mt-1 grid h-[33px] place-items-center rounded-[10px] border border-dashed text-[12px] ${held?.spot?.id === null ? 'border-accent bg-[var(--row)]' : 'border-[var(--line)] text-muted'}`}>Drop here to move it out</div>}
-          {!s.boards.length && <button onClick={() => start(null)} className="ml-5 text-[13px] text-muted hover:text-fg">+ New Board</button>}
+          {lifted?.parentId && <div data-out className={`mx-2.5 mt-1 grid h-[33px] place-items-center rounded-full border border-dashed text-small ${held?.spot?.id === null ? 'border-accent bg-[var(--row)]' : 'border-[var(--line)] text-muted'}`}>Drop here to move it out</div>}
+          {!s.boards.length && <button onClick={() => start(null)} className="ml-5 text-body text-muted hover:text-fg">+ New Board</button>}
         </Section>}
         {shows('smart') && <Section title="Smart Folders" fold="section:smart" addTitle={s.filtering ? 'Save this search' : 'Search or filter first, then save it here'}
           onAdd={() => (s.filtering ? saveSmart('New Smart Folder') : useStore.setState({ toast: 'Search or filter first, then press + to keep it here.' }))}>
@@ -307,12 +307,12 @@ export function Sidebar({ hints }: { hints: boolean }) {
         </Section>}
         {shows('tags') && (tags.length > 0 || (shows('colours') && colours.length > 0)) && (
           <Section title="Tags" fold="section:tags" aside={(s.tags.length > 0 || s.without.length > 0) && (
-            <span className="flex items-center gap-1 text-[11px] text-muted">
+            <span className="flex items-center gap-1 text-label text-muted">
               {s.tags.length > 1 && <button data-match title={s.anyTag ? 'Showing images with any of these tags' : 'Showing images with all of these tags'} onClick={() => useStore.setState({ anyTag: !s.anyTag })} className="rounded-full bg-[var(--pill)] px-2 leading-[18px] hover:text-fg">Match {s.anyTag ? 'any' : 'all'}</button>}
               <button title="Show every tag again" onClick={() => useStore.setState({ tags: [], without: [] })} className="rounded-full px-1 leading-[18px] hover:text-fg">Clear</button>
             </span>
           )}>
-            <label className="mx-4 mb-1 flex h-7 items-center gap-1.5 rounded-lg bg-[var(--field)] px-2 text-[12.5px] ring-1 ring-[var(--line)] focus-within:ring-ring">
+            <label className="mx-4 mb-1 flex h-7 items-center gap-1.5 rounded-full bg-[var(--field)] px-2 text-body ring-1 ring-[var(--line)] focus-within:ring-ring">
               <Search size={13} className="shrink-0 text-muted" />
               <input data-tag-search value={find} placeholder="Find a tag" spellCheck={false} autoComplete="off" aria-label="Find a tag"
                 onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); } }}
@@ -331,16 +331,16 @@ export function Sidebar({ hints }: { hints: boolean }) {
               {subHead("section:boardtags", GalleryVerticalEnd, "Board tags")}
               {(q || !s.closed.includes("section:boardtags")) && <Clamp id="boardtags" data="board-tags" keep={q ? Infinity : 10}>{theirs.map((t) => tagChip(t, true))}</Clamp>}
             </>}
-            {q && !mine.length && !theirs.length && !(shows('colours') && hues.length) && <p data-no-tags className="px-5 pt-1.5 text-[12px] text-muted">No tags like “{find.trim()}”</p>}
+            {q && !mine.length && !theirs.length && !(shows('colours') && hues.length) && <p data-no-tags className="px-5 pt-1.5 text-small text-muted">No tags like “{find.trim()}”</p>}
           </Section>
         )}
       </nav>
       {lifted && createPortal(
-        <div ref={ghost} className="glass pointer-events-none fixed z-50 flex h-8 max-w-52 items-center gap-2 rounded-lg px-2.5 text-[13px]" style={{ left: hand.current.x + 10, top: hand.current.y + 6 }}>
+        <div ref={ghost} className="glass pointer-events-none fixed z-50 flex h-8 max-w-52 items-center gap-2 rounded-full px-2.5 text-body" style={{ left: hand.current.x + 10, top: hand.current.y + 6 }}>
           <GalleryVerticalEnd size={15} className="shrink-0 opacity-80" /><span className="truncate">{lifted.name}</span>
         </div>, document.body)}
       <div className="shrink-0 px-4 pb-[18px] pt-2">
-        <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openLibraryMenu({ x: r.left, y: r.top - 6, up: true, width: r.width, plain: true }); }} data-library title={s.info?.libraryPath} className="flex h-[33px] w-full items-center rounded-[9px] border border-[var(--row-line)] bg-[var(--row)] pl-[13px] pr-2.5">
+        <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openLibraryMenu({ x: r.left, y: r.top - 6, up: true, width: r.width, plain: true }); }} data-library title={s.info?.libraryPath} className="flex h-[33px] w-full items-center rounded-full bg-[var(--pill)] pl-[13px] hover:bg-[var(--pill-on)] pr-2.5">
           <GalleryHorizontal size={15} strokeWidth={1.6} className="mr-3" />
           <span className="flex-1 truncate text-left">{s.info?.libraryName}</span>
           <span className="grid h-3.5 w-6 place-items-center rounded-full bg-[var(--pill)] text-muted"><ChevronUp size={12} /></span>

@@ -1,6 +1,6 @@
 /** One picture, full screen, on the same background as the view it came from. Click anywhere to go back. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Maximize, Scan } from 'lucide-react';
+import { Maximize, Scan } from '../icons';
 import { backend, native } from '../backend';
 import { listenWheel } from '../camera';
 import { land, setAloft } from '../flight';
@@ -280,7 +280,7 @@ function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () 
         {!film && <SketchTools sketch={sketch} />}
         {Math.abs(whole / actual - 1) > 0.02 && (
         <button data-fit {...own} aria-label={real ? 'Fit to screen' : 'Actual size'} onClick={(e) => { e.stopPropagation(); go(real ? whole : actual, 0, 0); }}
-          className="group glass flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-[13px] font-medium">
+          className="group glass flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-body font-medium">
           {real ? <Maximize size={15} strokeWidth={1.9} /> : <Scan size={15} strokeWidth={1.9} />}
           {/* the words only under the mouse */}
           <span className="max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity,margin] duration-200 ease-out group-hover:ml-2 group-hover:max-w-[120px] group-hover:opacity-100">{real ? 'Fit to screen' : 'Actual size'}</span>

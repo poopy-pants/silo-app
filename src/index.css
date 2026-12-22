@@ -4,81 +4,21 @@
 :root {
   --accent: #3b82f6; /* see look.ts */
   --ring: #5b9bff;
-  --bg: #21252c;
-  --side-solid: #292e36;
-  --row: rgb(255 255 255 / 0.05);
-  --row-line: rgb(255 255 255 / 0.12);
-  --fg: #e9ebef;
-  --muted: #868c96;
-  --faint: rgb(255 255 255 / 0.42);
-  --line: rgb(255 255 255 / 0.13);
-  --glass: rgb(41 46 54 / 0.94);
-  --switch: rgb(70 70 71 / 0.44);
-  --switch-on: rgb(255 255 255 / 0.13);
-  --pill: rgb(255 255 255 / 0.055);
-  --pill-on: rgb(255 255 255 / 0.14);
-  --field: rgb(255 255 255 / 0.06);
-  --edge: inset 0 0 0 1px rgb(255 255 255 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.07);
-  --edge-strong: inset 0 0 0 1px rgb(255 255 255 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(255 255 255 / 0.16);
-  --drop: 0 8px 28px rgb(0 0 0 / 0.32);
   /* Settings */
-  --card: #2a2f37;
-  --nav: #262b32;
-  --page: #1f2329;
-  --key: rgb(0 0 0 / 0.25);
-  --bar-on: var(--accent);
-  --bar-thumb: #fff;
-  --bar-off: rgb(255 255 255 / 0.14);
   --danger: #ff6961;
-  --linked: #7fabff;
   --copied: #4cc38a;
   --veil: 8 8 9;
-  --here: var(--ring); /* where you are, in the sidebar */
   color-scheme: dark;
 }
 /* Settings › Appearance › Theme: pure black, which an OLED screen leaves dark */
 :root[data-theme='oled'] {
-  --bg: #000;
-  --side-solid: #141414;
-  --row: rgb(255 255 255 / 0.06);
-  --glass: rgb(20 20 21 / 0.88);
-  --switch: rgb(36 36 38 / 0.5);
-  --card: #0e0e10;
-  --nav: #070708;
-  --page: #000;
   --veil: 0 0 0;
 }
 /* Settings › Appearance › Theme */
 :root[data-theme='light'] {
-  --bg: #f4f3f1;
-  --side-solid: #fff;
-  --row: rgb(0 0 0 / 0.055);
-  --row-line: rgb(0 0 0 / 0.1);
-  --fg: #2b2a29;
-  --muted: #8a867f;
-  --faint: rgb(0 0 0 / 0.46);
-  --line: rgb(0 0 0 / 0.13);
-  --glass: rgb(255 255 255 / 0.92);
-  --switch: rgb(226 227 231 / 0.46);
-  --switch-on: rgb(255 255 255 / 0.95);
-  --pill: rgb(0 0 0 / 0.06);
-  --pill-on: rgb(0 0 0 / 0.09);
-  --field: rgb(0 0 0 / 0.055);
-  --edge: inset 0 0 0 1px rgb(0 0 0 / 0.09);
-  --edge-strong: inset 0 0 0 1px rgb(0 0 0 / 0.1);
-  --drop: 0 8px 28px rgb(0 0 0 / 0.14);
-  --card: #fff;
-  --nav: #e8e9ec;
-  --page: #f4f4f5;
-  --key: rgb(0 0 0 / 0.04);
-  --bar-on: var(--accent);
-  --bar-thumb: #fff;
-  --bar-off: rgb(0 0 0 / 0.1);
   --danger: #d3222a;
-  --linked: #2460c4;
   --copied: #18794a;
   --veil: 255 255 255;
-  --here: var(--accent);
   color-scheme: light;
 }
 @theme inline {
@@ -88,6 +28,20 @@
   --color-accent: var(--accent);
   --color-ring: var(--ring);
   --color-danger: var(--danger);
+  /* Silo's design system, after Material 3. Corners: every button, chip and bar is fully round; the rest is one of these. */
+  --radius-tile: 8px;
+  --radius-item: 12px;   /* rows in a menu, boxes to write in */
+  --radius-card: 16px;   /* cards and groups */
+  --radius-panel: 20px;  /* menus and pop-ups */
+  --radius-dialog: 28px; /* windows over the app */
+  /* Type: six sizes, and nothing between them. */
+  --text-label: 11px;
+  --text-small: 12px;
+  --text-body: 13px;
+  --text-title: 14px;
+  --text-head: 16px;
+  --text-big: 20px;
+  --text-display: 26px;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', system-ui, sans-serif;
 }
 
@@ -104,19 +58,30 @@ body {
   cursor: default;
   overscroll-behavior: none;
 }
+::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+/* a box to tick, and a list to choose from: the same everywhere, not the system's own */
+input[type='checkbox'] { appearance: none; width: 16px; height: 16px; flex-shrink: 0; border: 1.5px solid var(--s-muted); border-radius: 5px; position: relative; }
+input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
+input[type='checkbox']:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+select { appearance: none; padding-left: 12px !important; padding-right: 26px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23868c96'%3E%3Cpath d='M480-362q-8 0-15-2.500t-13-8.500L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.500t-15 2.500Z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; background-size: 16px; }
 input, textarea { user-select: text; -webkit-user-select: text; }
 button { cursor: default; }
 button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 img { -webkit-user-drag: none; }
 
-.glass {
-  background: var(--glass);
-  box-shadow: var(--s-float) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  backdrop-filter: blur(22px) saturate(1.5);
-  box-shadow: var(--edge), var(--drop);
-}
-.sidebar { background: var(--s-panel); box-shadow: var(--s-float); border-radius: 14px; }
+/* anything that floats: a bar, a menu, a window */
+.glass { background: var(--s-panel); box-shadow: var(--s-float); }
+/*
+ * Frosted: what goes behind a bar shows through, softly. The blur is a layer of its own (see Frost in PlaceSwitch.tsx),
+ * wider than the bar and trimmed to its shape, because a browser lets the sharp picture through near a blur's own edges;
+ * and there are two of them, so whatever slips past the first is caught by the second.
+ */
+.frost { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.frost::before, .frost::after { content: ''; position: absolute; inset: -48px; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.frost::after { background: color-mix(in srgb, var(--s-panel) 80%, transparent); }
+/* the pill of a switch, on a frosted bar: a shade clearer than the bar, so it reads over anything */
+.well { background: color-mix(in srgb, var(--s-panel) 50%, rgb(from var(--s-shade) r g b / 0.12)); box-shadow: inset 0 0 0 1px rgb(from var(--s-shade) r g b / 0.07); }
+.sidebar { background: var(--s-panel); box-shadow: var(--s-float); border-radius: var(--radius-panel); }
 /* the solid bar along the top: its buttons sit flat in it, like the canvas's */
 [data-hud='actions'][data-flat] .glass { background: transparent; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-hud='actions'][data-flat] [data-search-open] { width: 28px; height: 28px; margin-top: 4px; border-radius: 9999px; }
@@ -128,9 +93,9 @@ img { -webkit-user-drag: none; }
 /* blurring what's under it, over a canvas that redraws, flickers in WebKit when the window fills the screen */
 .topstrip[data-flat] { -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-bar='gradient'] .topstrip { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(rgb(var(--veil) / 0.8), transparent); }
-/* the thick sliders of Settings: white up to where they're set */
-input[type='range'].bar { height: 20px; border-radius: 10px; overflow: hidden; background: linear-gradient(var(--bar-on), var(--bar-on)) 0 / calc(10px + (100% - 20px) * var(--part)) 100% no-repeat, var(--bar-off); }
-input[type='range'].bar::-webkit-slider-thumb { width: 20px; height: 20px; border-radius: 10px; background: var(--bar-thumb); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 1px 4px rgb(0 0 0 / 0.45); }
+/* the thicker sliders of Settings */
+input[type='range'].bar { height: 12px; border-radius: 6px; }
+input[type='range'].bar::-webkit-slider-thumb { height: 24px; }
 /* a veil that's gone by its bottom edge */
 .topstrip {
   background: linear-gradient(rgb(var(--veil) / 0.58), transparent);
@@ -139,15 +104,18 @@ input[type='range'].bar::-webkit-slider-thumb { width: 20px; height: 20px; borde
 }
 .overpic { text-shadow: 0 0 2px var(--bg), 0 0 8px var(--bg), 0 1px 12px var(--bg); }
 
-input[type='range'] { appearance: none; height: 3px; border-radius: 2px; background: var(--line); outline: none; }
-input[type='range']::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
-
+/* a slider: filled up to an upright handle */
+input[type='range'] { appearance: none; height: 6px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent)) 0 / calc(2px + (100% - 4px) * var(--part, 0)) 100% no-repeat, var(--bar-off); outline: none; }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height: 18px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 3px var(--s-panel); }
 .scroll { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .scroll::-webkit-scrollbar { width: 8px; }
 .scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 
 @keyframes pop { from { opacity: 0; transform: scale(0.97); } }
 .pop { animation: pop 0.18s cubic-bezier(0.22, 0.8, 0.2, 1); }
+/* a tooltip: a fade, with the smallest step away from what it's about */
+@keyframes tip { from { opacity: 0; transform: translateY(var(--from, -2px)); } }
+.tip { animation: tip 0.2s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 .fade { animation: fade 0.2s ease-out; }
 @keyframes welcome { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
@@ -155,27 +123,61 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 13px; heigh
 @keyframes slide { from { transform: translateX(100%); } }
 .slide { animation: slide 0.3s cubic-bezier(0.22, 0.8, 0.2, 1); }
 
-/* Silo: paper in the light, charcoal in the dark. The library takes its colours from these too. */
-:root {
-  --s-select: var(--accent);
+/*
+ * Silo's colours: charcoal in the dark, paper in the light. The library takes its colours from these too.
+ * What's put on the canvas is always the other way round (the --s-lift colours): light on dark, dark on light.
+ * data-on is for things lying on a frame, whose own colour decides which set reads on it.
+ */
+:root, [data-on='dark'] {
+  --s-on: #434a56; --s-on-ink: #f1f3f6; /* what's switched on or chosen */
   --s-paper: #21252c; --s-panel: #292e36; --s-card: #2f343d; --s-hole: #363c46;
   --s-ink: #e9ebef; --s-body: #c5c9d0; --s-soft: #adb2bb; --s-muted: #868c96; --s-shade: #fff; --s-guide: #f0705c;
   --s-edge: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 3px rgb(0 0 0 / 0.3);
-  --s-float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 28px rgb(0 0 0 / 0.35);
+  --s-float: 0 0 0 1px rgb(255 255 255 / 0.07), 0 6px 20px rgb(0 0 0 / 0.3);
+  --s-window: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 60px rgb(0 0 0 / 0.45);
+  --s-bar: 0 4px 14px -6px rgb(0 0 0 / 0.35); --s-veil: rgb(0 0 0 / 0.5);
+  --on-danger: #23262c;
   --s-doc: #e9ebef; --s-doc-ink: #23262c;
-  --s-lift: #e9ebef; --s-lift-ink: #23262c; --s-lift-body: #3d424b; --s-lift-muted: #6b717c;
+  --s-lift: #e9ebef; --s-lift-ink: #23262c; --s-lift-body: #3d424b; --s-lift-muted: #636974; --s-lift-shade: #000; --s-lift-danger: #c02a2a;
+  --s-folder: #d9cfc1; --s-marker: 0.45;
+  --s-ink-1: #a7adb7; --s-ink-2: #f08a76; --s-ink-3: #7cc9a0; --s-ink-4: #86b4f0;
+  --s-inv-1: #5f5f5f; --s-inv-2: #b3412e; --s-inv-3: #2f6b4f; --s-inv-4: #2c5aa0;
   --s-note-0: #e9ebef; --s-note-1: #d6c37f; --s-note-2: #d6a08f; --s-note-3: #a3bf95; --s-note-4: #95b4d6; --s-note-5: #b4a5d4;
 }
-:root[data-theme='oled'] { --s-paper: #000; --s-panel: #141414; --s-card: #1a1a1a; --s-hole: #222; }
-:root[data-theme='light'] {
+:root[data-theme='oled'] { --s-on: #35363a; --s-paper: #000; --s-panel: #141414; --s-card: #1a1a1a; --s-hole: #222; }
+:root[data-theme='light'], [data-on='light'] {
+  --s-on: #e0ddd8; --s-on-ink: #2b2a29;
   --s-doc: #2f2e2c; --s-doc-ink: #f4f3f1;
-  --s-lift: #fff; --s-lift-ink: #2b2a29; --s-lift-body: #4a4845; --s-lift-muted: #8a867f;
+  --s-lift: #2f2e2c; --s-lift-ink: #f4f3f1; --s-lift-body: #d6d3cd; --s-lift-muted: #a5a19a; --s-lift-shade: #fff; --s-lift-danger: #ff8f88;
+  --s-folder: #a08a6c; --s-marker: 0.85;
+  --s-ink-1: #5f5f5f; --s-ink-2: #b3412e; --s-ink-3: #2f6b4f; --s-ink-4: #2c5aa0;
+  --s-inv-1: #b5b2ac; --s-inv-2: #f08a76; --s-inv-3: #7cc9a0; --s-inv-4: #86b4f0;
   --s-paper: #f4f3f1; --s-panel: #fff; --s-card: #fff; --s-hole: #e9e6e1;
-  --s-ink: #2b2a29; --s-body: #4a4845; --s-soft: #5d5a55; --s-muted: #8a867f; --s-shade: #000; --s-guide: #e0533d;
+  --s-ink: #2b2a29; --s-body: #4a4845; --s-soft: #5d5a55; --s-muted: #79756e; --s-shade: #000; --s-guide: #e0533d;
   --s-edge: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
-  --s-float: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 24px rgb(0 0 0 / 0.07);
-  --s-note-0: #fff; --s-note-1: #f9ecb4; --s-note-2: #f8d5c8; --s-note-3: #d4eac9; --s-note-4: #cfe2f7; --s-note-5: #e3d7f6;
+  --s-float: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.09);
+  --s-window: 0 0 0 1px rgb(0 0 0 / 0.06), 0 20px 60px rgb(0 0 0 / 0.2);
+  --s-bar: 0 4px 14px -6px rgb(0 0 0 / 0.14); --s-veil: rgb(0 0 0 / 0.3);
+  --on-danger: #fff;
+  --s-note-0: #2f2e2c; --s-note-1: #f0d872; --s-note-2: #efb29d; --s-note-3: #aed39a; --s-note-4: #a0c5ee; --s-note-5: #c6b0ea;
 }
+/* the neutral highlight is the ink of whatever it's on */
+:root[data-plain] [data-on='light'] { --accent: #3a3937; --ring: #3a3937; --on-accent: #fff; }
+:root[data-plain] [data-on='dark'] { --accent: #dfe2e7; --ring: #dfe2e7; --on-accent: #23262c; }
+:root, [data-on] {
+  /* the library's own names for the same things: every one of them comes from the colours above, so the two halves can't drift apart */
+  --bg: var(--s-paper); --page: var(--s-paper); --side-solid: var(--s-panel); --nav: var(--s-panel); --glass: var(--s-panel); --card: var(--s-card);
+  --fg: var(--s-ink); --muted: var(--s-muted); --faint: var(--s-muted); --linked: var(--s-soft); --here: var(--s-on-ink);
+  --row: rgb(from var(--s-shade) r g b / 0.08); --row-line: rgb(from var(--s-shade) r g b / 0.12); --line: rgb(from var(--s-shade) r g b / 0.1);
+  --pill: rgb(from var(--s-shade) r g b / 0.07); --pill-on: rgb(from var(--s-shade) r g b / 0.12); --field: rgb(from var(--s-shade) r g b / 0.06); --key: rgb(from var(--s-shade) r g b / 0.06); --bar-off: rgb(from var(--s-shade) r g b / 0.14);
+  --s-select: var(--accent);
+  --s-outline: var(--accent); /* round what's chosen on the canvas: drawn on what's behind the thing, not on it */
+  --s-lift-accent: color-mix(in srgb, var(--accent) 65%, var(--s-lift-ink));
+}
+:root[data-plain], :root[data-plain] [data-on] { --s-lift-accent: var(--s-lift-ink); }
+[data-on] { color: var(--s-ink); }
+/* a frame saved as a picture goes right to its corners */
+[data-exporting] [data-frame-paper] { border-radius: 0 !important; box-shadow: none !important; }
 
 /* a document's start, small, on its page card */
 .doc-mini { font-size: 7px; line-height: 1.45; }
@@ -189,7 +191,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 13px; heigh
 .doc-page h1 { margin-bottom: 6px; } .doc-page h2 { margin: 9px 0 4px; } .doc-page p, .doc-page li { margin-bottom: 5px; }
 .doc-page ul, .doc-page ol { padding-left: 15px; } .doc-page blockquote { border-left-width: 2px; padding-left: 8px; }
 /* a picture's caption: a strip just off the canvas's colour, so it's there without shouting */
-.caption-bar { background: color-mix(in srgb, var(--s-paper) 88%, var(--s-shade) 6%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.caption-bar { background: color-mix(in srgb, var(--s-paper) 88%, var(--s-shade) 6%); }
 /* writing a document */
 .doc-write { font-size: 16px; line-height: 1.65; outline: none; }
 .doc-write h1 { font-size: 26px; font-weight: 600; line-height: 1.25; margin: 0.4em 0 0.35em; }
@@ -217,3 +219,6 @@ li[data-done='true'] > .tick { background: currentColor; opacity: .9; }
 .md pre code, .doc-write pre code { background: none; padding: 0; }
 .md a { text-decoration: underline; }
 .md hr, .doc-write hr { border: 0; border-top: 1px solid currentColor; opacity: .2; margin: .6em 0; }
+
+/* the button that sends a picture to the canvas makes way for drawing and for Find, which need the same spot */
+body:has([data-sketch-tools]) [data-send], body:has([data-spot-done]) [data-send] { display: none; }

@@ -2,7 +2,7 @@
  * Writing a document. Markdown works as you type: "# " makes a heading, "- " a list, "1. " a numbered one,
  * "[ ] " a tick box, "> " a quote, and **bold**, *italic*, `code` turn into what they say. Pasted Markdown comes in formatted.
  */
-import { Bold, Code, Copy, Italic, Maximize2, PanelRight, Link, List, ListChecks, ListOrdered, Quote, Redo2, RemoveFormatting, Strikethrough, Underline, Undo2, X } from 'lucide-react';
+import { Bold, Code, Copy, Italic, Maximize2, PanelRight, Link, List, ListChecks, ListOrdered, Quote, Redo2, RemoveFormatting, Strikethrough, Underline, Undo2, X } from '../icons';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { htmlToMd, inline, looksLikeMd, mdToHtml } from './markdown';
@@ -114,21 +114,21 @@ export function DocEditor() {
   };
 
   const T = ({ title: t, on, children }: { title: string; on: () => void; children: React.ReactNode }) => (
-    <button title={t} onMouseDown={(e) => e.preventDefault()} onClick={() => { on(); keep(); page.current?.focus(); }} className="grid size-8 place-items-center rounded-lg text-(--s-soft) hover:bg-(--s-shade)/[0.07] hover:text-(--s-ink)">{children}</button>
+    <button title={t} onMouseDown={(e) => e.preventDefault()} onClick={() => { on(); keep(); page.current?.focus(); }} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">{children}</button>
   );
   const S = 16;
   return (
-    <div className={docked ? 'pointer-events-none fixed bottom-3 right-3 top-[60px] z-[21] flex w-[460px]' : 'fixed inset-0 z-[44] grid place-items-center bg-black/30 p-8 backdrop-blur-[2px]'} onPointerDown={(e) => { if (!docked && e.target === e.currentTarget) close(); }}>
-      <div className={`pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-[18px] bg-(--s-panel) shadow-(--s-float) ${docked ? '' : 'max-w-[820px]'}`}>
+    <div className={docked ? 'pointer-events-none fixed bottom-3 right-3 top-[60px] z-[21] flex w-[460px]' : 'fixed inset-0 z-[44] grid place-items-center bg-(--s-veil) p-8 backdrop-blur-[2px]'} onPointerDown={(e) => { if (!docked && e.target === e.currentTarget) close(); }}>
+      <div className={`pointer-events-auto flex max-h-full w-full flex-col overflow-hidden bg-(--s-panel) shadow-(--s-float) ${docked ? 'rounded-panel' : 'rounded-dialog'} ${docked ? '' : 'max-w-[820px]'}`}>
         <div className="flex items-center gap-2 px-6 pb-2 pt-5">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Untitled" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') page.current?.focus(); }}
-            className="min-w-0 flex-1 bg-transparent text-[20px] font-medium text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
-          <button title="Copy as Markdown" onClick={() => { void navigator.clipboard.writeText(htmlToMd(page.current?.innerHTML ?? '')).catch(() => {}); useStore.setState({ toast: 'Copied as Markdown' }); }} className="grid size-8 place-items-center rounded-lg text-(--s-soft) hover:bg-(--s-shade)/[0.07]"><Copy size={16} /></button>
-          <button title={docked ? 'Open it in the middle' : 'Keep it at the side, so you can work on the board while you write'} onClick={() => toggleDocked()} className="grid size-8 place-items-center rounded-lg text-(--s-soft) hover:bg-(--s-shade)/[0.07]">{docked ? <Maximize2 size={15} /> : <PanelRight size={16} />}</button>
-          <button title="Close (Esc)" onClick={close} className="grid size-8 place-items-center rounded-lg text-(--s-soft) hover:bg-(--s-shade)/[0.07]"><X size={18} /></button>
+            className="min-w-0 flex-1 bg-transparent text-big font-medium text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
+          <button title="Copy as Markdown" onClick={() => { void navigator.clipboard.writeText(htmlToMd(page.current?.innerHTML ?? '')).catch(() => {}); useStore.setState({ toast: 'Copied as Markdown' }); }} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08]"><Copy size={16} /></button>
+          <button title={docked ? 'Open it in the middle' : 'Keep it at the side, so you can work on the board while you write'} onClick={() => toggleDocked()} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08]">{docked ? <Maximize2 size={15} /> : <PanelRight size={16} />}</button>
+          <button title="Close (Esc)" onClick={close} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08]"><X size={18} /></button>
         </div>
-        <div className="mx-5 flex flex-wrap items-center gap-0.5 rounded-xl bg-(--s-shade)/[0.05] px-2 py-1">
-          <select title="Text style" onMouseDown={(e) => e.stopPropagation()} onChange={(e) => { run('formatBlock', e.target.value); e.target.value = ''; keep(); page.current?.focus(); }} value="" className="h-8 rounded-lg bg-transparent px-1.5 text-[13px] text-(--s-soft) outline-none">
+        <div className="mx-5 flex flex-wrap items-center gap-0.5 rounded-panel bg-(--s-shade)/[0.05] px-2 py-1">
+          <select title="Text style" onMouseDown={(e) => e.stopPropagation()} onChange={(e) => { run('formatBlock', e.target.value); e.target.value = ''; keep(); page.current?.focus(); }} value="" className="h-8 rounded-full bg-transparent px-1.5 text-body text-(--s-soft) outline-none">
             <option value="" disabled>Style</option><option value="h1">Heading</option><option value="h2">Subheading</option><option value="p">Text</option><option value="pre">Code</option>
           </select>
           <span className="mx-1 h-5 w-px bg-(--s-shade)/10" />
@@ -147,7 +147,7 @@ export function DocEditor() {
           <span className="mx-1 h-5 w-px bg-(--s-shade)/10" />
           <T title="Undo (⌘Z)" on={() => run('undo')}><Undo2 size={S} /></T>
           <T title="Redo (⇧⌘Z)" on={() => run('redo')}><Redo2 size={S} /></T>
-          <span className="ml-auto pr-2 text-[12px] tabular-nums text-(--s-muted)">{words} {words === 1 ? 'word' : 'words'}</span>
+          <span className="ml-auto pr-2 text-small tabular-nums text-(--s-muted)">{words} {words === 1 ? 'word' : 'words'}</span>
         </div>
         <div className={`overflow-y-auto pb-10 pt-5 ${docked ? 'min-h-0 flex-1 px-6' : 'min-h-[50vh] px-8'}`} data-scroll>
           <div ref={page} contentEditable suppressContentEditableWarning spellCheck className="doc-write select-text text-(--s-ink)"

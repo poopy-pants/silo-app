@@ -38,9 +38,9 @@ function Welcome() {
       <div className="welcome flex flex-col items-center px-8 text-center">
         <img src={logo} alt="" draggable={false} className="size-[148px]" />
         <h1 className="mt-5 text-[32px] font-bold tracking-[-0.01em]">Welcome to Silo</h1>
-        <p className="mt-2 text-[15px] text-muted">A home for the images that inspire you.</p>
-        <button autoFocus onClick={tour} className="mt-9 h-10 w-52 rounded-xl bg-accent text-[14.5px] font-medium text-white hover:brightness-110">Take a tour</button>
-        <button onClick={skip} className="mt-2.5 h-10 w-52 rounded-xl text-[14.5px] text-muted hover:bg-[var(--pill)] hover:text-fg">Skip and start</button>
+        <p className="mt-2 text-head text-muted">A home for the images that inspire you.</p>
+        <button autoFocus onClick={tour} className="mt-9 h-10 w-52 rounded-full bg-accent text-title font-medium text-(--on-accent) hover:brightness-110">Take a tour</button>
+        <button onClick={skip} className="mt-2.5 h-10 w-52 rounded-full text-title text-muted hover:bg-[var(--pill)] hover:text-fg">Skip and start</button>
       </div>
     </div>
   );
@@ -97,18 +97,18 @@ function Coach({ n }: { n: number }) {
 
   return (
     <div data-tour={n} className="fixed inset-0 z-[49]">
-      <div className="pointer-events-none absolute rounded-2xl transition-all duration-300 ease-out" style={spot
+      <div className="pointer-events-none absolute rounded-panel transition-all duration-300 ease-out" style={spot
         ? { left: spot.x, top: spot.y, width: spot.w, height: spot.h, boxShadow: '0 0 0 2px var(--ring), 0 0 0 9999px rgb(0 0 0 / .6)' }
         : { left: size.w / 2, top: size.h / 2, width: 0, height: 0, boxShadow: '0 0 0 9999px rgb(0 0 0 / .6)' }} />
-      <div ref={card} role="dialog" aria-label="Tutorial" className="pop absolute rounded-2xl border border-fg/10 bg-[var(--card)] p-5 shadow-[0_16px_50px_rgb(0_0_0/0.5)] transition-[left,top] duration-300 ease-out" style={{ left: x, top: y, width: CARD }}>
-        <h2 className="text-[17px] font-semibold">{step.title}</h2>
-        <p className="mt-1.5 text-[13.5px] leading-[19px] text-fg/75">{step.text.split(/\b(Grid|Canvas|Infinity)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
-        <div className="mt-5 flex items-center gap-2 text-[13px]">
+      <div ref={card} role="dialog" aria-label="Tutorial" className="pop absolute rounded-panel bg-(--s-panel) p-5 shadow-(--s-window) transition-[left,top] duration-300 ease-out" style={{ left: x, top: y, width: CARD }}>
+        <h2 className="text-head font-semibold">{step.title}</h2>
+        <p className="mt-1.5 text-title leading-[19px] text-fg/75">{step.text.split(/\b(Grid|Canvas|Infinity)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
+        <div className="mt-5 flex items-center gap-2 text-body">
           <span className="flex flex-1 gap-1.5" aria-label={`${n + 1} of ${TOUR.length}`}>
             {TOUR.map((t, i) => <i key={t.title} className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} />)}
           </span>
-          {!last && <button onClick={endTour} className="h-8 rounded-lg px-3 text-muted hover:text-fg">Skip</button>}
-          <button ref={next} onClick={() => go(n + 1)} className="h-8 rounded-lg bg-accent px-4 font-medium text-white hover:brightness-110">{last ? 'Done' : 'Next'}</button>
+          {!last && <button onClick={endTour} className="h-8 rounded-full px-3 text-muted hover:text-fg">Skip</button>}
+          <button ref={next} onClick={() => go(n + 1)} className="h-8 rounded-full bg-accent px-4 font-medium text-(--on-accent) hover:brightness-110">{last ? 'Done' : 'Next'}</button>
         </div>
       </div>
     </div>

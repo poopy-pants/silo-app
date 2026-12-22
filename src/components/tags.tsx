@@ -1,6 +1,6 @@
 /** Tags: suggestions while typing one, and the part of the right-click menu that puts them on images. */
 import { useMemo, useState } from 'react';
-import { Check, GalleryVerticalEnd, Minus, Plus } from 'lucide-react';
+import { Check, GalleryVerticalEnd, Minus, Plus } from '../icons';
 import { useShallow } from 'zustand/react/shallow';
 import { addToBoard, newBoard, tagCounts, tagItems, takeOffBoard, useStore } from '../store';
 
@@ -67,12 +67,12 @@ export function TagMenu({ ids }: { ids: string[] }) {
     }
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); if (found[at]) toggle(found[at]); else add(); }
   };
-  const row = 'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-[var(--pill-on)]';
+  const row = 'flex h-9 w-full items-center gap-2.5 rounded-item px-2.5 text-left hover:bg-[var(--pill-on)]';
   return (
     <div data-tagmenu className="w-56">
       <input autoFocus aria-label="Add a tag" spellCheck={false} autoComplete="off" value={text} placeholder={images.length > 1 ? `Tag ${images.length} images…` : 'Type a tag…'}
         onChange={(e) => { setText(e.target.value); setAt(-1); }} onKeyDown={key}
-        className="mb-1 h-8 w-full rounded-lg bg-[var(--field)] px-2.5 outline-none ring-1 ring-[var(--line)] placeholder:text-muted focus:ring-ring" />
+        className="mb-1 h-8 w-full rounded-full bg-[var(--field)] px-2.5 outline-none ring-1 ring-[var(--line)] placeholder:text-muted focus:ring-ring" />
       {typed && !counts.has(typed) && (
         <button onClick={add} className={`${row} ${at < 0 ? 'bg-[var(--pill-on)]' : ''}`}><Plus size={14} className="shrink-0" /><span className="truncate">Add “{typed}”</span></button>
       )}
@@ -89,7 +89,7 @@ export function TagMenu({ ids }: { ids: string[] }) {
           );
         })}
       </div>
-      {!found.length && !typed && <p className="px-2 py-1.5 text-[12px] text-muted">No tags yet. Type one and press Enter.</p>}
+      {!found.length && !typed && <p className="px-2 py-1.5 text-small text-muted">No tags yet. Type one and press Enter.</p>}
     </div>
   );
 }
@@ -113,12 +113,12 @@ export function BoardMenu({ ids }: { ids: string[] }) {
     }
     if (e.key === 'Enter') { e.preventDefault(); if (found[at]) toggle(found[at].id); else if (found.length === 1 && typed) toggle(found[0].id); else add(); }
   };
-  const row = 'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-[var(--pill-on)]';
+  const row = 'flex h-9 w-full items-center gap-2.5 rounded-item px-2.5 text-left hover:bg-[var(--pill-on)]';
   return (
     <div data-boardmenu className="w-56">
       <input autoFocus aria-label="Find a board" spellCheck={false} autoComplete="off" value={text} placeholder="Find a board…"
         onChange={(e) => { setText(e.target.value); setAt(-1); }} onKeyDown={key}
-        className="mb-1 h-8 w-full rounded-lg bg-[var(--field)] px-2.5 outline-none ring-1 ring-[var(--line)] placeholder:text-muted focus:ring-ring" />
+        className="mb-1 h-8 w-full rounded-full bg-[var(--field)] px-2.5 outline-none ring-1 ring-[var(--line)] placeholder:text-muted focus:ring-ring" />
       {typed && !boards.some((b) => b.name.toLowerCase() === typed) && (
         <button data-new-board onClick={add} className={`${row} ${at < 0 && found.length !== 1 ? 'bg-[var(--pill-on)]' : ''}`}><Plus size={14} className="shrink-0" /><span className="truncate">New board “{text.trim()}”</span></button>
       )}
@@ -134,7 +134,7 @@ export function BoardMenu({ ids }: { ids: string[] }) {
           );
         })}
       </div>
-      {!found.length && !typed && <p className="px-2 py-1.5 text-[12px] text-muted">No boards yet. Type a name and press Enter.</p>}
+      {!found.length && !typed && <p className="px-2 py-1.5 text-small text-muted">No boards yet. Type a name and press Enter.</p>}
     </div>
   );
 }

@@ -33,25 +33,33 @@ interface S {
   past: Doc[];
   future: Doc[];
   canvas: CanvasPrefs;
+  /** the pen in hand: its colour and thickness, a highlighter, or rubbing out */
+  pen: Pen;
+  /** everything in this workspace, laid out together */
+  overview: boolean;
 }
+export interface Pen { color: string; size: number; marker: boolean; erase: boolean }
 
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('silo-studio.prefs') ?? '{}'); } catch { return {}; } })();
-const keepPrefs = () => { const s = useStudio.getState(); try { localStorage.setItem('silo-studio.prefs', JSON.stringify({ ...prefs, magnet: s.magnet, open: s.open, drawer: s.drawer, docked: s.docked, space: s.space, ...s.canvas })); } catch { /* */ } };
+const keepPrefs = () => { const s = useStudio.getState(); try { localStorage.setItem('silo-studio.prefs', JSON.stringify({ ...prefs, magnet: s.magnet, open: s.open, drawer: s.drawer, docked: s.docked, space: s.space, pen: s.pen, ...s.canvas })); } catch { /* */ } };
 
 /** The canvas's own settings, in Settings › Canvas. */
 export interface CanvasPrefs {
   /** which half opens first: where you were, or always the same one */
   opensOn: 'last' | 'canvas' | 'library';
   /** new notes; new grids' spacing and corners */
-  noteColor: string; gridGap: number; gridRadius: number;
+  noteColor: string; gridGap: number;
+  /** how round everything on the canvas is; a grid can have its own */
+  corners: number;
 }
-export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, gridRadius: 0 };
+export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8 };
 
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [],
+  pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
 const get = useStudio.getState, set = useStudio.setState;
 
@@ -112,6 +120,7 @@ const fixSpace = () => { if (!get().doc.spaces[get().space]) set({ space: HOME }
 
 export const topZ = (doc: Doc, space: string) => Math.max(0, ...Object.values(doc.els).filter((e) => e.space === space).map((e) => e.z)) + 1;
 export const setTool = (tool: Tool) => set({ tool, editing: null });
+export const setPen = (p: Partial<Pen>) => { set({ pen: { ...get().pen, ...p } }); keepPrefs(); };
 export const setCanvas = (patch: Partial<CanvasPrefs>) => { set({ canvas: { ...get().canvas, ...patch } }); keepPrefs(); };
 export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
 export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on }); keepPrefs(); };
@@ -133,11 +142,14 @@ export const onAdd = (f: (d: Doc, id: string) => Doc) => { besideHook = f; };
 
 export function add(kind: Kind, x: number, y: number, extra: Partial<El> = {}) {
   const s = get(), c = s.canvas;
-  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}), ...(c.gridRadius ? { radius: c.gridRadius } : {}) } : {};
-  const e = { ...fresh(kind, s.space, x, y, topZ(s.doc, s.space)), ...mine, ...extra };
+  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}) } : {};
+  // a frame lies under everything, so what's put on it stays on top
+  const z = kind === 'frame' ? Math.min(0, ...Object.values(s.doc.els).filter((o) => o.space === s.space).map((o) => o.z)) - 1 : topZ(s.doc, s.space);
+  const e = { ...fresh(kind, s.space, x, y, z), ...mine, ...extra };
+  if (kind === 'frame') e.text = `Frame ${Object.values(s.doc.els).filter((o) => o.space === s.space && o.kind === 'frame').length + 1}`;
   const doc = { ...s.doc, els: { ...s.doc.els, [e.id]: e }, spaces: { ...s.doc.spaces } };
   if (kind === 'folder') { const sp = uid(); e.open = sp; doc.spaces[sp] = { id: sp, name: e.text ?? 'Folder', parent: s.space }; }
-  commit(besideHook ? besideHook(doc, e.id) : doc, { selection: [e.id], tool: 'select', editing: ['note', 'text', 'folder', 'grid', 'todo', 'link', 'quote', 'swatch'].includes(kind) ? e.id : null, ...(kind === 'doc' ? { writing: e.id } : {}) });
+  commit(besideHook && kind !== 'frame' ? besideHook(doc, e.id) : doc, { selection: [e.id], tool: 'select', editing: ['note', 'text', 'folder', 'grid', 'todo', 'link', 'quote', 'swatch', 'table', 'mind'].includes(kind) ? e.id : null, ...(kind === 'doc' ? { writing: e.id } : {}) });
   return e;
 }
 
@@ -195,7 +207,7 @@ export function enter(space: string) {
   const s = get();
   if (!s.doc.spaces[space]) return;
   const spaces = { ...s.doc.spaces, [s.space]: { ...s.doc.spaces[s.space], cam: s.cam } };
-  set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select' });
+  set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select', overview: false });
   save(); keepPrefs();
 }
 
@@ -266,7 +278,8 @@ export function outOfGrids(els: Record<string, El>, ids: string[]) {
     if (!e?.in || !els[e.in]) continue;
     grids.add(e.in);
     els[e.in] = { ...els[e.in], order: (els[e.in].order ?? []).filter((x) => x !== id) };
-    els[id] = { ...e, in: undefined, gc: undefined, gr: undefined, gw: undefined, gh: undefined };
+    // a colour is all colour in a grid, and a chip with its name again outside it
+    els[id] = { ...e, in: undefined, gc: undefined, gr: undefined, gw: undefined, gh: undefined, ...(e.kind === 'swatch' && e.chip === 'fill' ? { chip: 'chip' as const } : {}) };
   }
   for (const g of grids) settleGrid(els, g);
 }
@@ -291,7 +304,8 @@ export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
   let c = at.mode === 'row' ? 0 : at.c;
   for (const id of ids) {
     if (!els[id]) continue;
-    els[id] = { ...els[id], in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
+    const fresh = els[id].in !== grid;
+    els[id] = { ...els[id], ...(fresh && els[id].kind === 'swatch' ? { chip: 'fill' as const } : {}), in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
     c += sizes[id].w;
     order.push(id);
   }

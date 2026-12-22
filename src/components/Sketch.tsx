@@ -1,7 +1,7 @@
 /** Drawing over an image in full screen, for pointing something out. Nothing is kept: stopping, another image or
  *  leaving full screen wipes it. Lines are held as fractions of the image, so they zoom and pan with it. */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Eraser, Pencil } from 'lucide-react';
+import { Eraser, Pencil } from '../icons';
 import { own } from './Media';
 
 export type Line = { ink: string; pts: number[] }; // x, y, x, y… as fractions of the image
@@ -80,7 +80,7 @@ export function SketchTools({ sketch }: { sketch: Sketch }) {
         </div>
       )}
       <button data-draw {...own} aria-pressed={sketch.drawing} aria-label={sketch.drawing ? 'Stop drawing' : 'Draw'} onClick={(e) => { e.stopPropagation(); sketch.toggle(); }}
-        className={`group glass flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-[13px] font-medium ${sketch.drawing ? '!bg-accent text-white' : ''}`}>
+        className={`group glass flex h-9 cursor-default items-center whitespace-nowrap rounded-full px-[10.5px] text-body font-medium ${sketch.drawing ? '!bg-accent text-(--on-accent)' : ''}`}>
         <Pencil size={15} strokeWidth={1.9} />
         {/* the words only under the mouse */}
         <span className="max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity,margin] duration-200 ease-out group-hover:ml-2 group-hover:max-w-[160px] group-hover:opacity-100">{sketch.drawing ? 'Stop and wipe' : 'Draw'}</span>

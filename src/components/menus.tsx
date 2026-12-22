@@ -1,4 +1,4 @@
-import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from 'lucide-react';
+import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from '../icons';
 import { backend, native } from '../backend';
 import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, createLibraryIn, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
 import { addresses } from '../incoming';

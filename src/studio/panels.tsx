@@ -1,5 +1,5 @@
 /** The smaller panels that open from the bar over what's chosen. */
-import { AlignCenter, AlignLeft, AlignRight, Bold, Captions, Check, Crop, ImageUpscale, Italic, Minus, Plus, SlidersHorizontal, Strikethrough, Tag, Underline } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Caption, Check, Crop, ImageUpscale, Italic, Minus, Plus, SlidersHorizontal, Strikethrough, Tag, Underline } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBoard, takeOffBoard, useStore } from '../store';
@@ -7,9 +7,9 @@ import { TagField } from '../components/TagField';
 import { cellOf, gapOf, gridLayout, headsOf, settleGrid, type El, type Head } from './model';
 import { commit, patch, quiet, setGridColumns, useStudio } from './state';
 
-export const chip = 'h-9 rounded-[11px] px-2.5 text-[13px] text-(--s-soft) hover:bg-(--s-shade)/[0.05]';
-const on = 'bg-(--s-shade)/[0.08] text-(--s-ink)';
-const icon = 'grid size-9 shrink-0 place-items-center rounded-[11px] text-(--s-soft) hover:bg-(--s-shade)/[0.05] hover:text-(--s-ink)';
+export const chip = 'h-9 rounded-full px-2.5 text-body text-(--s-soft) hover:bg-(--s-shade)/[0.08]';
+const on = 'bg-(--s-on) text-(--s-on-ink)';
+const icon = 'grid size-9 shrink-0 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)';
 
 /** A button in the bar with a panel under it; closes when you click elsewhere. */
 /**
@@ -36,7 +36,7 @@ export function Float({ className = '', children }: { className?: string; childr
     <>
       <span ref={spot} hidden />
       {at ? createPortal(
-        <div data-float className={`fixed z-[60] rounded-[16px] bg-(--s-panel) text-(--s-ink) shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_12px_36px_rgb(0_0_0/0.45)] [transform:translate3d(-50%,0,0)] ${className}`}
+        <div data-float className={`fixed z-[60] rounded-panel bg-(--s-panel) text-(--s-ink) shadow-(--s-float) [transform:translate3d(-50%,0,0)] ${className}`}
           style={{ left: Math.min(Math.max(at.x, 150), innerWidth - 150), ...(at.up ? { bottom: innerHeight - at.y + 8 } : { top: at.y + 8 }) }}
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           {children}
@@ -56,20 +56,20 @@ export function Pop({ label, title, children, wide }: { label: React.ReactNode; 
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button title={title} className={`${chip} ${open ? on : ''} flex items-center gap-1`} onClick={() => setOpen(!open)}>{label}</button>
+      <button title={title} className={`${chip} ${open ? '!bg-(--s-on) !text-(--s-on-ink)' : ''} flex items-center gap-1`} onClick={() => setOpen(!open)}>{label}</button>
       {open ? (
         <Float className={`p-4 text-left ${wide ? 'w-[300px]' : 'w-[260px]'}`}>{children}</Float>
       ) : null}
     </div>
   );
 }
-const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-2 text-[12px] font-semibold text-(--s-soft)">{children}</p>;
+const Label = ({ children }: { children: React.ReactNode }) => <p className="mb-2 text-small font-semibold text-(--s-soft)">{children}</p>;
 
 /** Colours to pick from, with "none" first when there can be none. */
 export function Swatches({ colors, now, pick, none }: { colors: string[]; now?: string; pick: (c: string | undefined) => void; none?: boolean }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {none ? <button title="None" onClick={() => pick(undefined)} className={`grid size-6 place-items-center rounded-full text-[11px] text-(--s-muted) ring-1 ring-(--s-shade)/20 ${!now ? 'outline outline-2 outline-offset-1 outline-(--s-ink)' : ''}`}>–</button> : null}
+      {none ? <button title="None" onClick={() => pick(undefined)} className={`grid size-6 place-items-center rounded-full text-label text-(--s-muted) ring-1 ring-(--s-shade)/20 ${!now ? 'outline outline-2 outline-offset-1 outline-(--s-ink)' : ''}`}>–</button> : null}
       {colors.map((c) => <button key={c} title={c} onClick={() => pick(c)} className={`size-6 rounded-full ring-1 ring-(--s-shade)/15 ${now === c ? 'outline outline-2 outline-offset-1 outline-(--s-ink)' : ''}`} style={{ background: c }} />)}
       <label title="Any colour" className="relative size-6 cursor-pointer rounded-full ring-1 ring-(--s-shade)/15" style={{ background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' }}>
         <input type="color" value={now ?? '#888888'} onChange={(e) => pick(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
@@ -100,8 +100,8 @@ export function ImageTools({ e }: { e: El }) {
     const c = e.crop ?? { x: 0.5, y: 0.5, s: 1 };
     return (
       <>
-        <span className="px-1.5 text-[12px] text-(--s-muted)">Drag to move · scroll to zoom</span>
-        <input type="range" min={1} max={6} step={0.01} value={c.s} onChange={(ev) => quiet(e.id, { crop: { ...c, s: +ev.target.value } })} className="mx-1 w-24 accent-(--s-select)" />
+        <span className="px-1.5 text-small text-(--s-muted)">Drag to move · scroll to zoom</span>
+        <input type="range" min={1} max={6} step={0.01} value={c.s} onChange={(ev) => quiet(e.id, { crop: { ...c, s: +ev.target.value } })} className="mx-1 w-24" style={{ '--part': (c.s - 1) / 5 } as React.CSSProperties} />
         <button className={chip} title="The whole picture again, in its own shape" onClick={() => { original(); useStudio.setState({ cropping: null }); }}>Reset</button>
         <button className={`${chip} flex items-center gap-1 text-(--s-ink)`} onClick={() => useStudio.setState({ cropping: null })}><Check size={16} />Done</button>
         <span className="mx-0.5 h-4 w-px bg-(--s-shade)/10" />
@@ -112,7 +112,7 @@ export function ImageTools({ e }: { e: El }) {
     <>
       <button className={icon} title="Crop: move and zoom the picture inside its shape" aria-label="Crop" onClick={() => useStudio.setState({ cropping: e.id })}><Crop size={16} strokeWidth={1.7} /></button>
       {e.in ? <button className={icon} title="Original: back to the picture's own shape, uncropped" aria-label="Original" onClick={original}><ImageUpscale size={16} strokeWidth={1.7} /></button> : null}
-      <button className={icon} title="Caption" aria-label="Caption" onClick={() => useStudio.setState({ editing: e.id })}><Captions size={16} strokeWidth={1.7} /></button>
+      <button className={icon} title="Caption" aria-label="Caption" onClick={() => useStudio.setState({ editing: e.id })}><Caption size={16} strokeWidth={1.7} /></button>
     </>
   );
 }
@@ -121,13 +121,13 @@ export function ImageTools({ e }: { e: El }) {
 function Columns({ e }: { e: El }) {
   const els = useStudio((s) => s.doc.els);
   const n = Math.max(1, gridLayout(e, els).cols);
-  const b = 'grid h-9 w-12 place-items-center rounded-[8px] bg-(--s-shade)/[0.08] text-(--s-ink) hover:bg-(--s-shade)/[0.14] active:scale-95 disabled:opacity-30';
+  const b = 'grid h-9 w-12 place-items-center rounded-full bg-(--s-shade)/[0.08] text-(--s-ink) hover:bg-(--s-shade)/[0.14] active:scale-95 disabled:opacity-30';
   return (
     <>
       <Label>Columns</Label>
-      <div className="flex items-center justify-center gap-3 rounded-[10px] bg-(--s-shade)/[0.05] p-1.5">
+      <div className="flex items-center justify-center gap-3 rounded-item bg-(--s-shade)/[0.05] p-1.5">
         <button className={b} aria-label="One column fewer" title="One column fewer: what's in the grid is squeezed to fit" disabled={n <= 1} onClick={() => setGridColumns(e.id, n - 1)}><Minus size={16} strokeWidth={2} /></button>
-        <span className="w-10 text-center text-[17px] font-semibold tabular-nums text-(--s-ink)">{n}</span>
+        <span className="w-10 text-center text-head font-semibold tabular-nums text-(--s-ink)">{n}</span>
         <button className={b} aria-label="One column more" title="One column more: what's in the grid is spread out" disabled={n >= 12} onClick={() => setGridColumns(e.id, n + 1)}><Plus size={16} strokeWidth={2} /></button>
       </div>
     </>
@@ -136,15 +136,16 @@ function Columns({ e }: { e: El }) {
 
 /** A grid: its heading's colour, the space between things, how round their corners are. */
 export function GridTools({ e }: { e: El }) {
+  const corners = useStudio((x) => x.canvas.corners), radius = e.radius ?? corners;
   return (
     <>
-      {e.title != null ? <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: e.headColor ?? 'var(--s-card)' }} />} title="Heading colour"><Label>Heading</Label><Swatches none colors={PAINTS} now={e.headColor} pick={(c) => patch([e.id], { headColor: c })} /></Pop> : null}
+      {e.title != null ? <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: e.headColor ?? 'var(--s-lift)' }} />} title="Heading colour"><Label>Heading</Label><Swatches none colors={PAINTS} now={e.headColor} pick={(c) => patch([e.id], { headColor: c })} /></Pop> : null}
       <Pop label={<><SlidersHorizontal size={16} strokeWidth={1.7} />Layout</>} title="Spacing and corners of what's in the grid">
         <Columns e={e} />
         <div className="mt-3"><Label>Spacing · {gapOf(e)}px</Label></div>
-        <input type="range" min={0} max={32} value={gapOf(e)} onChange={(ev) => quiet(e.id, { gap: +ev.target.value })} onPointerUp={() => patch([e.id], { gap: gapOf(useStudio.getState().doc.els[e.id]) })} className="w-full accent-(--s-select)" />
-        <div className="mt-3"><Label>Corners · {e.radius ?? 3}px</Label></div>
-        <input type="range" min={0} max={32} value={e.radius ?? 3} onChange={(ev) => quiet(e.id, { radius: +ev.target.value })} onPointerUp={() => patch([e.id], { radius: useStudio.getState().doc.els[e.id].radius })} className="w-full accent-(--s-select)" />
+        <input type="range" min={0} max={32} value={gapOf(e)} onChange={(ev) => quiet(e.id, { gap: +ev.target.value })} onPointerUp={() => patch([e.id], { gap: gapOf(useStudio.getState().doc.els[e.id]) })} className="w-full" style={{ '--part': gapOf(e) / 32 } as React.CSSProperties} />
+        <div className="mt-3"><Label>Corners · {radius}px</Label></div>
+        <input type="range" min={0} max={32} value={radius} onChange={(ev) => quiet(e.id, { radius: +ev.target.value })} onPointerUp={() => patch([e.id], { radius: useStudio.getState().doc.els[e.id].radius })} className="w-full" style={{ '--part': (radius) / 32 } as React.CSSProperties} />
       </Pop>
     </>
   );
@@ -163,7 +164,7 @@ export function HeadsPop({ e }: { e: El }) {
   const row = (which: 'headStart' | 'headEnd', now: Head) => (
     <div className="flex gap-1">
       {HEADS.map((h) => (
-        <button key={h.id} title={h.label} onClick={() => patch([e.id], { [which]: h.id, heads: undefined })} className={`grid h-8 flex-1 place-items-center rounded-lg ${now === h.id ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>
+        <button key={h.id} title={h.label} onClick={() => patch([e.id], { [which]: h.id, heads: undefined })} className={`grid h-8 flex-1 place-items-center rounded-full ${now === h.id ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
           <svg width="24" height="16" viewBox="0 0 24 16" style={{ transform: which === 'headStart' ? 'scaleX(-1)' : undefined }}><path d={h.d} fill={h.fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       ))}
@@ -180,10 +181,10 @@ export function HeadsPop({ e }: { e: El }) {
 /** A text: bold, italic, underline, struck through, and which way it lines up. */
 export function TextStyle({ e }: { e: El }) {
   const T = ({ k, title, children }: { k: 'bold' | 'italic' | 'underline' | 'strike'; title: string; children: React.ReactNode }) => (
-    <button title={title} onClick={() => patch([e.id], { [k]: !e[k] })} className={`grid size-9 place-items-center rounded-[10px] ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
+    <button title={title} onClick={() => patch([e.id], { [k]: !e[k] })} className={`grid size-9 place-items-center rounded-full ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
   );
   const A = ({ a, children }: { a: 'left' | 'center' | 'right'; children: React.ReactNode }) => (
-    <button title={`Line up ${a}`} onClick={() => patch([e.id], { align: a })} className={`grid size-9 place-items-center rounded-[10px] ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.05]'}`}>{children}</button>
+    <button title={`Line up ${a}`} onClick={() => patch([e.id], { align: a })} className={`grid size-9 place-items-center rounded-full ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
   );
   return (
     <>
@@ -203,19 +204,19 @@ function PictureTags({ item: id }: { item: string }) {
   const on = (b: string) => (members[b] ?? []).includes(item.id);
   const n = item.tags.length;
   return (
-    <Pop label={<><Tag size={16} strokeWidth={1.7} />{n ? <span className="text-[11px] tabular-nums">{n}</span> : null}</>} title="Tags and boards: the same as in the library" wide>
+    <Pop label={<><Tag size={16} strokeWidth={1.7} />{n ? <span className="text-label tabular-nums">{n}</span> : null}</>} title="Tags and boards: the same as in the library" wide>
       <Label>Tags</Label>
-      <div className="rounded-lg bg-(--s-shade)/[0.04] p-1.5 text-[13px]"><TagField ids={[item.id]} /></div>
+      <div className="rounded-item bg-(--s-shade)/[0.04] p-1.5 text-body"><TagField ids={[item.id]} /></div>
       <div className="mt-3"><Label>Boards</Label></div>
       <div data-scroll className="max-h-44 overflow-y-auto">
         {boards.length ? boards.map((b) => (
-          <label key={b.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[13px] text-(--s-ink) hover:bg-(--s-shade)/[0.05]">
-            <input type="checkbox" checked={on(b.id)} onChange={() => (on(b.id) ? takeOffBoard([item.id], b.id) : addToBoard([item.id], b.id))} className="accent-(--s-select)" />
+          <label key={b.id} className="flex cursor-pointer items-center gap-2 rounded-item px-1 py-1 text-body text-(--s-ink) hover:bg-(--s-shade)/[0.08]">
+            <input type="checkbox" checked={on(b.id)} onChange={() => (on(b.id) ? takeOffBoard([item.id], b.id) : addToBoard([item.id], b.id))} />
             <span className="truncate">{b.name}</span>
           </label>
-        )) : <p className="text-[12px] text-(--s-muted)">No boards yet</p>}
+        )) : <p className="text-small text-(--s-muted)">No boards yet</p>}
       </div>
-      <p className="mt-2 text-[11px] leading-snug text-(--s-muted)">The same tags and boards the picture has in the library.</p>
+      <p className="mt-2 text-label leading-snug text-(--s-muted)">The same tags and boards the picture has in the library.</p>
     </Pop>
   );
 }
@@ -227,19 +228,19 @@ export function TagsPop({ e }: { e: El }) {
   if (e.kind === 'image' && e.item) return <PictureTags item={e.item} />;
   const addTag = (t: string) => { const v = t.trim(); if (v && !(e.tags ?? []).includes(v)) patch([e.id], { tags: [...(e.tags ?? []), v] }); setText(''); };
   return (
-    <Pop label={<><Tag size={16} strokeWidth={1.7} />{e.tags?.length ? <span className="text-[11px] tabular-nums">{e.tags.length}</span> : null}</>} title="Tags" wide>
+    <Pop label={<><Tag size={16} strokeWidth={1.7} />{e.tags?.length ? <span className="text-label tabular-nums">{e.tags.length}</span> : null}</>} title="Tags" wide>
       <Label>Tags</Label>
       <div className="flex flex-wrap gap-1">
         {(e.tags ?? []).map((t) => (
-          <span key={t} className="flex items-center gap-1 rounded-md bg-(--s-shade)/[0.07] px-1.5 py-0.5 text-[12px] text-(--s-ink)">
+          <span key={t} className="flex items-center gap-1 rounded-item bg-(--s-shade)/[0.07] px-1.5 py-0.5 text-small text-(--s-ink)">
             {t}<button title="Take off" onClick={() => patch([e.id], { tags: (e.tags ?? []).filter((x) => x !== t) })} className="text-(--s-muted) hover:text-(--s-ink)">×</button>
           </span>
         ))}
         <input value={text} autoFocus placeholder="Add a tag" onChange={(ev) => setText(ev.target.value)}
           onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === ',') { ev.preventDefault(); addTag(text); } if (ev.key === 'Backspace' && !text && e.tags?.length) patch([e.id], { tags: e.tags.slice(0, -1) }); }}
-          className="min-w-20 flex-1 bg-transparent px-1 text-[12px] text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
+          className="min-w-20 flex-1 bg-transparent px-1 text-small text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
       </div>
-      {known.length ? <div className="mt-2 flex flex-wrap gap-1">{known.map((t) => <button key={t} onClick={() => addTag(t)} className="rounded-md px-1.5 py-0.5 text-[12px] text-(--s-muted) ring-1 ring-(--s-shade)/15 hover:text-(--s-ink)">{t}</button>)}</div> : null}
+      {known.length ? <div className="mt-2 flex flex-wrap gap-1">{known.map((t) => <button key={t} onClick={() => addTag(t)} className="rounded-item px-1.5 py-0.5 text-small text-(--s-muted) ring-1 ring-(--s-shade)/15 hover:text-(--s-ink)">{t}</button>)}</div> : null}
     </Pop>
   );
 }

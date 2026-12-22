@@ -1,5 +1,5 @@
 /** The icons a folder can wear. */
-import { Bookmark, Briefcase, Camera, Clapperboard, Coffee, Gem, Heart, Home, Lightbulb, Music, Palette, PenTool, Plane, ShoppingBag, Sparkles, Star, Type, Users } from 'lucide-react';
+import { Bookmark, Briefcase, Camera, Clapperboard, Coffee, Gem, Heart, Home, Lightbulb, Music, Palette, PenTool, Plane, ShoppingBag, Sparkles, Star, Type, Users } from '../icons';
 
 export const ICONS = {
   star: Star, heart: Heart, bookmark: Bookmark, sparkles: Sparkles, lightbulb: Lightbulb, palette: Palette,

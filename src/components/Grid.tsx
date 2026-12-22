@@ -1,6 +1,6 @@
 /** Grid view: only the pictures near the window are in the page, so thousands stay quick. */
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileText, Film as FilmIcon, Heart } from 'lucide-react';
+import { FileText, Film as FilmIcon, Heart } from '../icons';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
 import { stage, wheelZoom, zooms } from '../camera';
@@ -37,7 +37,7 @@ const Tile = memo(function Tile({ item, r, picked, held, square, round, set }: {
       {r.w >= (item.missing ? 28 : 56) && <Badge item={item} />}
       {isPdf(item) && !item.missing && over && !held && <Paging item={item} wide={r.w >= 76} />}
       {words.length > 0 && (
-        <div data-caption className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-6 text-[11px] leading-[14px] text-white transition-transform duration-200 ease-out group-hover:scale-[1.024]" style={{ borderRadius: `0 0 ${round}px ${round}px`, paddingRight: item.favorite && set.likes ? 24 : undefined }}>
+        <div data-caption className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-6 text-label leading-[14px] text-white transition-transform duration-200 ease-out group-hover:scale-[1.024]" style={{ borderRadius: `0 0 ${round}px ${round}px`, paddingRight: item.favorite && set.likes ? 24 : undefined }}>
           {words.map((w, n) => <div key={n} className={`truncate ${n || !set.names ? 'opacity-75' : 'font-medium'}`}>{w}</div>)}
         </div>
       )}
