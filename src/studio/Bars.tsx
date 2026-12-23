@@ -2,7 +2,7 @@
 import {
   BringFront, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
-} from '../icons';
+  Globe, Share } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
@@ -11,14 +11,16 @@ import { ICONS, type IconName } from './icons';
 import { FindChips } from './Search';
 import { Float, GridTools, HeadsPop, ImageTools, PAINTS, Pop, Swatches, TagsPop, TextStyle } from './panels';
 import { reshape } from './extra';
+import { showPicture } from './links';
+import { chooseBoard, shareBoard, sharePdf, sharePicture, shareWebPage, useWork } from './sharing';
 import { allFrames, chosenArea, exportAreas } from './exporting';
 import { fit, openPicture, placeImage, zoomAt } from './Canvas';
 import { importPictures } from './Drawer';
-import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, type El, type Font } from './model';
+import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
 import { askNewWorkspace } from './NewWorkspace';
 import { openLibraryMenu } from '../components/menus';
 import { Frost, PlaceSwitch } from '../components/PlaceSwitch';
-import { colourWorkspace, dotOf, commit, duplicate, enter, newWorkspace, removeWorkspace, renameWorkspace, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, useStudio, type Tool } from './state';
+import { colourWorkspace, dotOf, commit, duplicate, enter, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, useStudio, type Tool } from './state';
 
 const panel = 'rounded-panel bg-(--s-panel) shadow-(--s-float)';
 const isMac = /Mac/.test(navigator.platform);
@@ -301,6 +303,7 @@ export function TopBar() {
       <div className="-mr-1 flex items-center">
       <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
       <Btn tight title="Everything in this workspace, side by side (O)" on={overview} onClick={() => useStudio.setState({ overview: !overview, selection: [], editing: null })}><LayoutDashboard size={16} strokeWidth={2} /></Btn>
+      <button title="Share this board, or open one" aria-label="Share" aria-haspopup="menu" onClick={shareMenu} className="grid size-7 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Share size={16} strokeWidth={2} /></button>
       <Btn tight title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={2} className={past ? '' : 'opacity-30'} /></Btn>
       <Btn tight title={`Redo (⇧${mod}Z)`} onClick={redo}><Redo2 size={16} strokeWidth={2} className={future ? '' : 'opacity-30'} /></Btn>
       <button title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
@@ -310,6 +313,43 @@ export function TopBar() {
       </div>
     </div>
   );
+}
+
+/** Sending this board to someone, and opening one they sent. */
+function shareMenu(e: React.MouseEvent) {
+  const r = e.currentTarget.getBoundingClientRect();
+  useStore.setState({ menu: { x: r.right, y: r.bottom + 6, right: true, width: 308, entries: [], panel: () => <SharePanel /> } });
+}
+function SharePanel() {
+  const { name, folders } = useStudio(useShallow((s) => { const root = rootOf(s.doc, s.space); return { name: s.doc.spaces[root]?.name ?? 'Board', folders: within(s.doc, root).spaces.length - 1 }; }));
+  const row = (Icon: typeof Image, label: string, hint: string, run: () => void) => (
+    <button role="menuitem" onClick={() => { useStore.setState({ menu: null }); run(); }} className="flex w-full items-start gap-3 rounded-item px-2.5 py-2 text-left hover:bg-[var(--pill-on)]">
+      <Icon size={18} strokeWidth={1.6} className="mt-px shrink-0 text-(--s-soft)" />
+      <span className="min-w-0"><span className="block text-title text-(--s-ink)">{label}</span><span className="mt-0.5 block text-small leading-[16px] text-muted">{hint}</span></span>
+    </button>
+  );
+  const inside = folders ? (folders === 1 ? ', with a page for its folder' : ', with a page for each folder') : '';
+  return (
+    <div data-share>
+      <p className="truncate px-2.5 pb-1.5 pt-1 text-small font-medium text-muted">Share “{name}”</p>
+      {row(FileText, 'PDF', `The whole board${inside}`, () => void sharePdf())}
+      {row(Image, 'Picture', 'The whole board as one PNG', () => void sharePicture())}
+      {row(Globe, 'Web page', 'To look around in any browser. They don’t need Silo', () => void shareWebPage())}
+      {row(LayoutDashboard, 'Silo board', 'To open and change in their own Silo, pictures included', () => void shareBoard())}
+      <div className="mx-2 my-1.5 h-px bg-[var(--line)]" />
+      {row(FolderOpen, 'Open a board…', 'A .silo file someone sent you. You can also drop it here', chooseBoard)}
+    </div>
+  );
+}
+
+/** Over everything while a board is drawn, packed or opened. */
+export function Working() {
+  const doing = useWork((s) => s.doing);
+  return doing ? (
+    <div role="status" className="fixed inset-0 z-[80] grid place-items-center bg-(--s-paper)">
+      <div className="flex items-center gap-3 text-title text-(--s-ink)"><span className="size-4 animate-spin rounded-full border-2 border-(--s-shade)/20 border-t-(--s-ink)" />{doing}</div>
+    </div>
+  ) : null;
 }
 
 /** Bottom right: how things behave and how close you are; the tools themselves are on the left. */
@@ -502,6 +542,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       {one?.kind === 'link' ? (
         <>
           <Btn title="Open it in your browser (Enter)" word="Open" onClick={() => one.url && void backend.openWeb(one.url).catch(() => {})}><ExternalLink size={16} strokeWidth={1.7} /></Btn>
+          <Btn title={one.pic !== false ? "Without the website's picture" : "Show the website's picture"} on={one.pic !== false} onClick={() => showPicture(one.id, one.pic === false)}><Image size={16} strokeWidth={1.7} /></Btn>
           <Btn title="Change the address or title" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
           <Dots colors={LINK_COLORS} now={one.color} onPick={(c) => patch(ids, { color: c })} />
           <Sep />

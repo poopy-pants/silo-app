@@ -23,7 +23,8 @@ import { Sampler } from './eyedropper';
 import { Tips } from './components/Tips';
 import { NewWorkspace } from './studio/NewWorkspace';
 import { Studio } from './studio/Studio';
-import { BackToStudio } from './studio/Bars';
+import { BackToStudio, Working } from './studio/Bars';
+import { isBoardFile, openBoardFile } from './studio/sharing';
 import { useStudio } from './studio/state';
 
 /** Silo's cards, faint: what's above the words in an empty place. */
@@ -72,6 +73,8 @@ function useDrops() {
       depth = 0;
       setOver(false);
       if (!e.dataTransfer) return;
+      const board = [...e.dataTransfer.files].find(isBoardFile);
+      if (board) return void openBoardFile(board);
       const load = unload(e.dataTransfer, true);
       const s = useStore.getState();
       const at = s.mode !== 'grid' && stage.cam && !isWall(s) ? stage.cam.toWorld(e.clientX, e.clientY) : undefined;
@@ -108,6 +111,7 @@ export function App() {
         <SettingsWindow />
         <Confirm />
         <Toast />
+      <Working />
         <UpdateBar />
         <Sampler />
         <MenuHost />
@@ -135,6 +139,7 @@ export function App() {
       <Confirm />
       <FromBrowser />
       <Toast />
+      <Working />
       <UpdateBar />
       <Spotlight />
       <Sampler />

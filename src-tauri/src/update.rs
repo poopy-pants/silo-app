@@ -1,4 +1,4 @@
-//! New versions: asks the GitHub repository for its latest release, picks the file for this computer, and puts it
+//! New versions: asks the GitHub repository for its releases, picks the file for this computer, and puts it
 //! in place with one click: the Mac app swaps itself and opens again, Windows runs the installer, a Linux AppImage
 //! swaps itself; a .deb opens in the system's installer.
 use serde::Serialize;
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
-const LATEST: &str = "https://api.github.com/repos/poopy-pants/silo-app/releases/latest";
+const RELEASES: &str = "https://api.github.com/repos/poopy-pants/silo-app/releases?per_page=15";
 const AGENT: &str = "Silo-updater";
 
 #[derive(Serialize, Clone, Debug)]
@@ -51,10 +51,39 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(10))).build().into()
 }
 
-/// The latest release, if it's newer than this one and has a file for this computer.
+/// The newest release that's newer than this one and has a file for this computer. A release is on GitHub from the moment
+/// its first file is built, so the very newest may not have this computer's yet, or ever, if its build was stopped: then
+/// it's the one before it. When there's something newer but nothing for this computer, it says so.
+pub fn choose(releases: &serde_json::Value, current: &str, os: &str, appimage: bool) -> Result<Option<Update>, String> {
+    let mut all: Vec<(&serde_json::Value, String)> = releases.as_array().into_iter().flatten()
+        .filter(|r| !r["draft"].as_bool().unwrap_or(false) && !r["prerelease"].as_bool().unwrap_or(false))
+        .map(|r| (r, r["tag_name"].as_str().unwrap_or_default().trim_start_matches('v').to_string()))
+        .filter(|(_, v)| newer(v, current))
+        .collect();
+    all.sort_by_key(|(_, v)| std::cmp::Reverse(parse(v)));
+    for (r, version) in &all {
+        let assets = r["assets"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let names: Vec<&str> = assets.iter().filter_map(|a| a["name"].as_str()).collect();
+        let Some(name) = pick(&names, os, appimage) else { continue };
+        let Some(a) = assets.iter().find(|a| a["name"].as_str() == Some(name)) else { continue };
+        return Ok(Some(Update {
+            version: version.clone(),
+            name: name.to_string(),
+            url: a["browser_download_url"].as_str().unwrap_or_default().to_string(),
+            size: a["size"].as_u64().unwrap_or(0),
+            page: r["html_url"].as_str().unwrap_or_default().to_string(),
+        }));
+    }
+    match all.first() {
+        Some((_, v)) => Err(format!("Silo {v} is out, but the file for this computer isn't ready yet. Try again a little later.")),
+        None => Ok(None),
+    }
+}
+
+/// Asks GitHub what's out.
 pub fn check(current: &str) -> Result<Option<Update>, String> {
     let mut resp = agent()
-        .get(LATEST)
+        .get(RELEASES)
         .header("User-Agent", AGENT)
         .header("Accept", "application/vnd.github+json")
         .config()
@@ -68,21 +97,7 @@ pub fn check(current: &str) -> Result<Option<Update>, String> {
         })?;
     let text = resp.body_mut().with_config().limit(5 << 20).read_to_string().map_err(|_| "GitHub's answer didn't arrive.".to_string())?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| "GitHub's answer didn't make sense.".to_string())?;
-    let version = v["tag_name"].as_str().unwrap_or_default().trim_start_matches('v').to_string();
-    if !newer(&version, current) {
-        return Ok(None);
-    }
-    let assets = v["assets"].as_array().cloned().unwrap_or_default();
-    let names: Vec<&str> = assets.iter().filter_map(|a| a["name"].as_str()).collect();
-    let Some(name) = pick(&names, std::env::consts::OS, std::env::var_os("APPIMAGE").is_some()) else { return Ok(None) };
-    let a = assets.iter().find(|a| a["name"].as_str() == Some(name)).unwrap();
-    Ok(Some(Update {
-        version,
-        name: name.to_string(),
-        url: a["browser_download_url"].as_str().unwrap_or_default().to_string(),
-        size: a["size"].as_u64().unwrap_or(0),
-        page: v["html_url"].as_str().unwrap_or_default().to_string(),
-    }))
+    choose(&v, current, std::env::consts::OS, std::env::var_os("APPIMAGE").is_some())
 }
 
 /// Downloads the file, telling the window how far it's got.

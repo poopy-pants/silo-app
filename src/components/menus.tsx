@@ -1,8 +1,9 @@
-import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from '../icons';
+import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, Palette, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from '../icons';
 import { backend, native } from '../backend';
 import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, createLibraryIn, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
 import { addresses } from '../incoming';
 import { isMac } from './bits';
+import { themeFrom } from './Theme';
 import { BoardMenu, TagMenu } from './tags';
 
 const open = (menu: MenuState) => useStore.setState({ menu });
@@ -41,6 +42,7 @@ export function openItemMenu(x: number, y: number, chosen = useStore.getState().
     { label: liked ? 'Remove from favourites' : 'Add to favourites', icon: liked ? HeartOff : Heart, run: () => setFavorite(ids, !liked) },
     { label: 'Add tag', icon: Tag, panel: () => <TagMenu ids={ids} /> },
     ...(canAutoTag() ? [{ label: 'Tag automatically', icon: Sparkles, run: () => void autoTag(ids) }] : []),
+    ...(ids.length === 1 && !lost ? [{ label: 'Colour Silo to match', icon: Palette, run: () => void themeFrom(s.items[ids[0]]) }] : []),
     ...(native && ids.length === 1 && !lost ? [{ label: revealLabel, icon: FolderOpen, run: () => void backend.reveal(ids[0]) }] : []),
     { sep: true },
     ...boardEntries(ids, board),

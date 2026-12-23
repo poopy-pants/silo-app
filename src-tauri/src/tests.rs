@@ -180,6 +180,13 @@ fn libraries_are_remembered() {
 }
 
 #[test]
+fn only_boards_are_opened() {
+    for (p, yes) in [("/a/My board.silo", true), ("/a/B.SILO", true), ("/a/silo", false), ("/a/x.silo.app", false), ("/etc/hosts", false)] {
+        assert_eq!(crate::is_board(Path::new(p)), yes, "{p}");
+    }
+}
+
+#[test]
 fn pictures_come_off_the_web() {
     use crate::{check, web};
     let at = format!("http://127.0.0.1:{}", check::site().unwrap());
@@ -200,6 +207,17 @@ fn pictures_come_off_the_web() {
     assert_eq!(best("https://a.com/_next/image?url=%2Fb.png&w=64"), "https://a.com/b.png");
     assert_eq!(web::name_of("https://a.com/x/My%20photo.jpg?w=2"), "My photo.jpg");
     assert!(!web::name_of("https://a.com/..%2F..%2Fx").is_empty());
+    // a link card: the page's title and picture; just the title when it has no picture; the picture when that's the address
+    let card = |p: &str| web::preview(&format!("{at}{p}")).map(|c| (c.title, c.picture.map(|i| (i.width(), i.height()))));
+    assert_eq!(card("/page").unwrap(), ("Tea & café".into(), Some((90, 60))));
+    assert_eq!(card("/empty").unwrap(), ("Just words".into(), None));
+    assert_eq!(card("/pic.png").unwrap(), (String::new(), Some((90, 60))));
+    assert!(card("/gone").is_err() && web::preview("file:///etc/hosts").is_err());
+    assert_eq!(web::title_of("<head><svg><title>x</title>"), "x");
+    assert_eq!(web::title_of("<title>a &bogus; b & c &#x1F600;"), "a &bogus; b & c \u{1F600}");
+    let (w, h, bytes, ext) = crate::media::small(image::DynamicImage::new_rgb8(3000, 1500), 1000).unwrap();
+    assert_eq!((w, h, ext, crate::media::sniff(&bytes)), (1000, 500, "jpg", Some("jpg")));
+    assert_eq!(crate::media::small(image::DynamicImage::new_rgba8(50, 50), 1000).unwrap().3, "png");
 }
 
 #[cfg(target_os = "macos")]
@@ -358,6 +376,14 @@ fn knows_a_newer_version_and_its_file() {
         assert_eq!(update::pick(&names, "windows", false), Some("Silo_0.19.0_x64-setup.exe"));
     }
     assert_eq!(update::pick(&names[..1], "macos", false), None);
+    // a newest release without this computer's file (still building, or stopped) doesn't hide the one before it
+    let out = |tag: &str, files: &[&str]| serde_json::json!({ "tag_name": tag, "assets": files.iter().map(|f| serde_json::json!({ "name": f, "size": 1 })).collect::<Vec<_>>() });
+    let mac = "Silo_universal.app.tar.gz";
+    let found = |list: Vec<serde_json::Value>| update::choose(&serde_json::Value::Array(list), "0.22.2", "macos", false);
+    assert_eq!(found(vec![out("v0.22.4", &["a.deb", "b.AppImage"]), out("v0.22.3", &[mac]), out("v0.22.2", &[mac])]).unwrap().unwrap().version, "0.22.3");
+    assert_eq!(found(vec![out("v0.22.3", &[mac]), out("v0.22.10", &[mac])]).unwrap().unwrap().version, "0.22.10");
+    assert!(found(vec![out("v0.22.3", &["a.deb"]), out("v0.22.2", &[mac])]).is_err());
+    assert!(found(vec![out("v0.22.2", &[mac])]).unwrap().is_none());
 }
 
 #[test]

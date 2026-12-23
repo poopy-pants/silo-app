@@ -9,6 +9,7 @@ import { useFits } from './Search';
 import { arrowBox, curveOf, endAt, endShape, thingAt } from './arrows';
 import { cellOf, fresh, gapOf, gridLayout, headsOf, inkVar, leastOf, LOOSE, overlap, placed, ratioOf, settleGrid, startCells, union, uid, type Doc, type El, type Rect } from './model';
 import { inkPath, penInk } from './extra';
+import { isBoardFile, openBoardFile } from './sharing';
 import { settle, snapMove, type Guide } from './snap';
 import { SelectionBar } from './Bars';
 import { add, onAdd, commit, enter, intoGrid, live, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
@@ -523,7 +524,8 @@ export function Canvas() {
       const { next, id: made } = placeImage(items[id], at);
       return commit(next, { selection: [made] });
     }
-    const files = [...e.dataTransfer.files];
+    const files = [...e.dataTransfer.files], board = files.find(isBoardFile);
+    if (board) return void openBoardFile(board);
     const uri = e.dataTransfer.getData('text/uri-list').split('\n').map((x) => x.trim()).filter((x) => /^https?:/.test(x));
     useStore.setState({ toast: 'Adding to your library…' });
     let got: Item[] = [];
@@ -557,7 +559,7 @@ export function Canvas() {
   const onAt = (x: number, y: number): 'light' | 'dark' | undefined => {
     const f = frames.find((q) => { const b = shown(q); return b && inRect({ x, y }, b); });
     if (!f) return undefined;
-    const isLight = f.color ? inkOn(f.color) !== '#fff' : !light;
+    const isLight = f.color ? inkOn(f.color) !== '#fff' : true; // without a colour of its own a frame is light, in either theme
     return isLight === light ? undefined : isLight ? 'light' : 'dark';
   };
   const chosenBox = union(selection.map((id) => (doc.els[id]?.kind === 'arrow' ? arrowBox(doc.els[id], rects) : doc.els[id] ? shown(doc.els[id]) : null)).filter(Boolean) as Rect[]);

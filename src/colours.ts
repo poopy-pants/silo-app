@@ -1,5 +1,6 @@
 /** Colour tags: every picture gets one for its main colour, worked out from its palette, never stored.
  *  The second most used colour is tagged too, for looser filtering. */
+import { toLch } from './look';
 import type { Item } from './types';
 
 /** How colour tags are written among the tags being looked for, so they never mix up with a tag of the same word. */
@@ -53,4 +54,58 @@ export function colourCounts(items: Record<string, Item>): [string, number][] {
   const out = new Map<string, number>();
   for (const i of Object.values(items)) if (!i.trashed) for (const c of colourTags(i)) out.set(c, (out.get(c) ?? 0) + 1);
   return Object.keys(SWATCH).filter((c) => out.has(c)).map((c) => [c, out.get(c)!]);
+}
+
+/** The main colours of a picture, when the library hasn't worked them out. */
+async function pixels(src: string, n: number) {
+  const img = new window.Image();
+  img.crossOrigin = 'anonymous';
+  img.src = src;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = n; c.height = Math.min(n * 3, Math.max(1, Math.round((n * img.naturalHeight) / Math.max(1, img.naturalWidth))));
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return g.getImageData(0, 0, c.width, c.height).data;
+}
+export async function paletteOf(src: string): Promise<string[]> {
+  const d = await pixels(src, 48), count = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4), v = count.get(key) ?? [0, 0, 0, 0];
+    v[0] += d[i]; v[1] += d[i + 1]; v[2] += d[i + 2]; v[3]++;
+    count.set(key, v);
+  }
+  const all = [...count.values()].sort((a, b) => b[3] - a[3]).map(([r, gg, b, k]) => [r / k, gg / k, b / k]);
+  const out: number[][] = [];
+  for (const col of all) {
+    if (out.every((o) => Math.hypot(o[0] - col[0], o[1] - col[1], o[2] - col[2]) > 48)) out.push(col);
+    if (out.length === 6) break;
+  }
+  return out.map((o) => '#' + o.map((x) => Math.round(x).toString(16).padStart(2, '0')).join(''));
+}
+
+/** The colour that stands out in a picture, even when there's only a little of it; nothing when it's all greys. */
+export async function standout(src: string): Promise<string | undefined> {
+  const d = await pixels(src, 96), hues = Array.from({ length: 24 }, () => ({ n: 0, w: 0, r: 0, g: 0, b: 0, c: 0 }));
+  let seen = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    seen++;
+    const [l, c, h] = toLch(hexOf(d[i], d[i + 1], d[i + 2]));
+    if (c < 0.05 || l < 0.3 || l > 0.92) continue;
+    const bin = hues[Math.floor(((h / (2 * Math.PI) + 1) % 1) * 24) % 24], w = c * c; // the purest of a hue counts most, not its edges
+    bin.n++; bin.w += w; bin.r += d[i] * w; bin.g += d[i + 1] * w; bin.b += d[i + 2] * w; bin.c += c * w;
+  }
+  const best = hues.filter((x) => x.n > seen * 0.0015).map((x) => ({ x, s: Math.min(x.c / x.w, 0.18) + Math.min(x.n / seen, 0.3) * 0.25 })).sort((a, b) => b.s - a.s)[0]?.x;
+  return best && hexOf(best.r / best.w, best.g / best.w, best.b / best.w);
+}
+/** Whether two colours look all but the same. */
+export const alike = (a: string, b: string) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) < 20);
+const hexOf = (...rgb: number[]) => '#' + rgb.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+
+/** Which of a picture's colours would make the best colour for the app: lively, not nearly black or white, and plenty of it. */
+export function liveliest(colors: string[]): string | undefined {
+  const score = (hex: string, n: number) => { const [l, c] = toLch(hex); return Math.min(c, 0.17) * (l > 0.35 && l < 0.88 ? 1 : l < 0.94 ? 0.45 : 0.1) * (1 - n * 0.07); };
+  return colors.map((hex, n) => ({ hex, s: score(hex, n) })).sort((a, b) => b.s - a.s)[0]?.hex;
 }

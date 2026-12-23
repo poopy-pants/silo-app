@@ -933,7 +933,7 @@ export async function runSelfTest() {
     // the highlight colour
     useStore.setState({ configuring: 'appearance' });
     await frames(4);
-    const dots = document.querySelectorAll<HTMLElement>('[data-setting="Highlight colour"] button'), colours = dots.length;
+    const dots = document.querySelectorAll<HTMLElement>('[data-setting="App colour"] button'), colours = dots.length;
     const shade = () => document.documentElement.style.getPropertyValue('--accent');
     const blue = shade();
     dots[3]?.click();

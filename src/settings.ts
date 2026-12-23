@@ -7,6 +7,10 @@ import { RULES } from './rules';
 export interface Settings {
   /** `oled`: black, which those screens don't light up at all */
   theme: 'dark' | 'light' | 'oled';
+  /** the backgrounds take a tint of the app's colour too, not only the highlights */
+  tint: boolean;
+  /** the colours of the picture the app's colour was last taken from */
+  palette: string[];
   /** one click opens an image; otherwise a click chooses it and two open it */
   oneClick: boolean;
   openAt: 'fit' | 'shrink' | 'actual';
@@ -48,7 +52,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  theme: 'dark',
+  theme: 'dark', tint: true, palette: [],
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
   corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
   hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, binOriginals: true, updates: true, browserBoard: 'ask', keys: {},
@@ -64,6 +68,8 @@ export function applySettings(s: Settings) {
   });
   Object.assign(document.documentElement.dataset, { calm: String(s.calm), bar: s.bar, theme: s.theme });
   look.light = s.theme === 'light';
+  look.black = s.theme === 'oled';
+  look.tint = s.tint;
   applyAccent();
   backend.setTheme(s.theme === 'light' ? 'light' : 'dark');
 }

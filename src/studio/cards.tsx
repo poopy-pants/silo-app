@@ -8,9 +8,10 @@ import { colourName } from '../colours';
 import { ICONS, type IconName } from './icons';
 import { mdToHtml } from './markdown';
 import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, FOLDER_COLORS, HEAD, inkVar, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
-import { look } from '../look';
+import { look as theme } from '../look';
 import { DatePicker } from './DatePicker';
 import { Frame, Ink, MindMap, Table } from './extra';
+import { look, lost, pictureOf, useLooking } from './links';
 import { fitInGrid, patch, quiet, remove, rename, useStudio } from './state';
 
 /** A lighter card for words: its own colours for the words on it. */
@@ -108,7 +109,7 @@ function NoteFormat({ ta, set }: { ta: React.MutableRefObject<HTMLTextAreaElemen
     <button title={t} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={on} className="grid size-7 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">{children}</button>
   );
   return (
-    <div data-on={look.light ? 'light' : 'dark'} className="absolute -top-11 left-0 z-10 flex items-center rounded-item bg-(--s-panel) p-0.5 shadow-(--s-float)" onPointerDown={stop} onMouseDown={(e) => e.preventDefault()}>
+    <div data-on={theme.light ? 'light' : 'dark'} className="absolute -top-11 left-0 z-10 flex items-center rounded-item bg-(--s-panel) p-0.5 shadow-(--s-float)" onPointerDown={stop} onMouseDown={(e) => e.preventDefault()}>
       <B t="Bold (**)" on={() => wrap('**')}><Bold size={14} /></B>
       <B t="Italic (*)" on={() => wrap('*')}><Italic size={14} /></B>
       <B t="Strikethrough (~~)" on={() => wrap('~~')}><Strikethrough size={14} /></B>
@@ -417,7 +418,7 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
                   }}
                   className={`block w-full min-w-0 resize-none overflow-hidden bg-transparent text-title leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
               ) : <span className={`min-w-0 whitespace-pre-wrap break-words text-title leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
-              {due ? <span className={`mt-0.5 text-small font-medium leading-none ${t.done ? 'opacity-50' : due.late ? 'text-danger' : 'text-(--s-select)'}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
+              {due ? <span data-due className={`mt-1 flex items-center gap-1 text-label leading-none ${due.late && !t.done ? 'font-medium text-danger' : 'text-(--s-muted)'} ${t.done ? 'opacity-60' : ''}`}><CalendarDays size={12} strokeWidth={1.7} className="shrink-0" />{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
               </div>
               {/* on hover: a due date, take it away, drag it into order */}
               <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100" onPointerDown={stop} onDoubleClick={stop}>
@@ -445,7 +446,7 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
 
 /** A document: a small page showing how it starts, with its name and length; or a big page. Double-click to write. */
 function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
-  const words = wordsIn(e.html), paper = 'var(--s-doc)', ink = 'var(--s-doc-ink)'; // always the opposite of the canvas, so it stands out
+  const words = wordsIn(e.html), paper = 'var(--s-doc)', ink = 'var(--s-doc-ink)'; // a light page in dark and in light
   const label = (
     <div className="min-w-0 leading-tight">
       <div className="truncate text-body font-medium text-(--s-ink)">{e.text || 'Untitled'}</div>
@@ -490,24 +491,48 @@ function LinkCard({ e, editing }: { e: El; editing: boolean }) {
     doneEditing();
   };
   const field = 'w-full bg-transparent outline-none placeholder:text-(--s-muted)';
-  return (
-    <div ref={ref} className="flex gap-3 py-3 pl-3 pr-4">
+  // the website's own picture on top, when it's switched on
+  useEffect(() => { if (!editing) void look(e.id); }, [e.id, e.url, e.pic, e.site?.url, editing]);
+  const busy = useLooking((s) => !!(e.pic !== false && e.url && s.busy[e.url])), pic = editing ? null : pictureOf(e);
+  const own = e.site?.url === e.url ? e.site?.title : '';
+  // as wide as the card and in its own shape, but never a sliver or a tower; a small logo sits in the middle instead of being blown up
+  const logo = !!pic && pic.w < 260 && pic.h < 260;
+  const shape = logo ? 2.4 : pic ? Math.min(2.6, Math.max(1.25, pic.w / Math.max(1, pic.h))) : 1;
+  const words = (
+    <div className="flex gap-3 py-3 pl-3 pr-4">
       <span className="w-[3px] shrink-0 self-stretch rounded-full" style={{ background: e.color ?? LINK_COLORS[0] }} />
       {editing ? (
         <div className="flex min-w-0 flex-1 flex-col gap-1" onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
           <input autoFocus value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="Paste a web address" className={`${field} text-body text-(--s-body)`}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') (ev.currentTarget.nextSibling as HTMLInputElement)?.focus(); if (ev.key === 'Escape') done(); }} />
-          <input value={title} onChange={(ev) => setTitle(ev.target.value)} placeholder={asUrl(url) ? linkTitle(asUrl(url)) : 'Title (optional)'} className={`${field} text-title font-medium text-(--s-ink)`}
+          <input value={title} onChange={(ev) => setTitle(ev.target.value)} placeholder={own && asUrl(url) === e.url ? own : asUrl(url) ? linkTitle(asUrl(url)) : 'Title (optional)'} className={`${field} text-title font-medium text-(--s-ink)`}
             onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') done(); }} />
         </div>
       ) : (
         <div className="min-w-0 flex-1 leading-snug">
-          <div className="truncate text-title font-medium text-(--s-ink)">{e.text || linkTitle(e.url ?? '')}</div>
-          <div className="truncate text-small text-(--s-muted)">{(e.url ?? '').replace(/^https?:\/\//, '')}</div>
+          <div className={`text-title font-medium text-(--s-ink) ${pic ? 'line-clamp-2' : 'truncate'}`}>{e.text || own || linkTitle(e.url ?? '')}</div>
+          <div className="truncate text-small text-(--s-muted)">{busy ? 'Getting its picture…' : (e.url ?? '').replace(/^https?:\/\//, '')}</div>
         </div>
       )}
     </div>
   );
+  const picture = (box: string, style: React.CSSProperties) => pic ? (
+    <div className={`relative w-full overflow-hidden bg-(--s-shade)/[0.06] ${box}`} style={{ borderRadius: 'var(--r, var(--s-corner)) var(--r, var(--s-corner)) 0 0', ...style }}>
+      <img data-link-pic draggable={false} src={backend.linkPic(pic.pic)} alt="" className={`pointer-events-none absolute inset-0 h-full w-full ${logo ? 'object-contain p-4' : 'object-cover'}`}
+        onError={() => lost(e)} />
+    </div>
+  ) : null;
+  // in a grid it takes whole rows, which is often more than it needs: a wide picture stays whole, and the words sit in the middle of what's left.
+  // A tall one is trimmed anyway, and a logo has plain space around it: those fill what's left themselves.
+  // An unseen copy at its own height is what says how many rows that is
+  const fills = !!pic && (logo || pic.w / Math.max(1, pic.h) < 1.6);
+  if (pic && e.in) return (
+    <>
+      <div ref={ref} aria-hidden className="pointer-events-none invisible"><div style={{ aspectRatio: Math.max(shape, 1.6) }} />{words}</div>
+      <div className="absolute inset-0 flex flex-col">{picture(fills ? 'min-h-0 flex-1' : 'shrink-0', fills ? {} : { aspectRatio: shape })}<div className={fills ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col justify-center'}>{words}</div></div>
+    </>
+  );
+  return <div ref={ref}>{picture('', { aspectRatio: shape })}{words}</div>;
 }
 
 /** A quote: the words, large and quiet, and who said them. */

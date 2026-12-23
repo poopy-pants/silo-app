@@ -10,6 +10,7 @@ import { applySettings, DEFAULTS } from './settings';
 import { absorb, checkMissing, configure, flushSaves, loadLibrary, refreshItems, startSomewhere, takeBrowserSends, startWhereLeft, useStore } from './store';
 import './index.css';
 import { flushStudio } from './studio/state';
+import { takeOpened } from './studio/sharing';
 
 async function start() {
   applySettings(useStore.getState().settings); // light or dark, before anything shows
@@ -34,6 +35,11 @@ async function start() {
   if (info.mode === 'normal' && backend.onBrowserSend) {
     backend.onBrowserSend(() => void takeBrowserSends());
     void takeBrowserSends();
+  }
+  // boards someone sent, opened from the desktop
+  if (info.mode === 'normal' && backend.onOpened) {
+    backend.onOpened(() => void takeOpened());
+    void takeOpened();
   }
   backend.onOutside(() => void absorb());
   if (info.mode === 'normal') {

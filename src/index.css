@@ -125,7 +125,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 
 /*
  * Silo's colours: charcoal in the dark, paper in the light. The library takes its colours from these too.
- * What's put on the canvas is always the other way round (the --s-lift colours): light on dark, dark on light.
+ * What's put on the canvas (the --s-lift colours) is light in either: on the dark it stands out by itself, on the light by its edge.
  * data-on is for things lying on a frame, whose own colour decides which set reads on it.
  */
 :root, [data-on='dark'] {
@@ -139,7 +139,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --on-danger: #23262c;
   --s-doc: #e9ebef; --s-doc-ink: #23262c;
   --s-lift: #e9ebef; --s-lift-ink: #23262c; --s-lift-body: #3d424b; --s-lift-muted: #636974; --s-lift-shade: #000; --s-lift-danger: #c02a2a;
-  --s-folder: #d9cfc1; --s-marker: 0.45;
+  --s-frame: #e9ebef; --s-folder: #d9cfc1; --s-marker: 0.45;
   --s-ink-1: #a7adb7; --s-ink-2: #f08a76; --s-ink-3: #7cc9a0; --s-ink-4: #86b4f0;
   --s-inv-1: #5f5f5f; --s-inv-2: #b3412e; --s-inv-3: #2f6b4f; --s-inv-4: #2c5aa0;
   --s-note-0: #e9ebef; --s-note-1: #d6c37f; --s-note-2: #d6a08f; --s-note-3: #a3bf95; --s-note-4: #95b4d6; --s-note-5: #b4a5d4;
@@ -149,7 +149,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --s-on: #e0ddd8; --s-on-ink: #2b2a29;
   --s-doc: #2f2e2c; --s-doc-ink: #f4f3f1;
   --s-lift: #2f2e2c; --s-lift-ink: #f4f3f1; --s-lift-body: #d6d3cd; --s-lift-muted: #a5a19a; --s-lift-shade: #fff; --s-lift-danger: #ff8f88;
-  --s-folder: #a08a6c; --s-marker: 0.85;
+  --s-frame: #e9e6e1; --s-folder: #a08a6c; --s-marker: 0.85;
   --s-ink-1: #5f5f5f; --s-ink-2: #b3412e; --s-ink-3: #2f6b4f; --s-ink-4: #2c5aa0;
   --s-inv-1: #b5b2ac; --s-inv-2: #f08a76; --s-inv-3: #7cc9a0; --s-inv-4: #86b4f0;
   --s-paper: #f4f3f1; --s-panel: #fff; --s-card: #fff; --s-hole: #e9e6e1;
@@ -161,6 +161,13 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --on-danger: #fff;
   --s-note-0: #2f2e2c; --s-note-1: #f0d872; --s-note-2: #efb29d; --s-note-3: #aed39a; --s-note-4: #a0c5ee; --s-note-5: #c6b0ea;
 }
+/* light mode stays light: white cards, a shade off the paper, with an edge to tell them by. (On a light frame in dark mode they stay dark.) */
+:root[data-theme='light'], :root[data-theme='light'] [data-on] {
+  --s-lift: #fff; --s-lift-ink: #2b2a29; --s-lift-body: #4a4845; --s-lift-muted: #79756e; --s-lift-shade: #000; --s-lift-danger: #c02a2a;
+  --s-doc: #fff; --s-doc-ink: #2b2a29; --s-note-0: #fff; --s-folder: #cdbda4;
+  --s-inv-1: #5f5f5f; --s-inv-2: #b3412e; --s-inv-3: #2f6b4f; --s-inv-4: #2c5aa0;
+  --s-edge: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 12px -4px rgb(0 0 0 / 0.08);
+}
 /* the neutral highlight is the ink of whatever it's on */
 :root[data-plain] [data-on='light'] { --accent: #3a3937; --ring: #3a3937; --on-accent: #fff; }
 :root[data-plain] [data-on='dark'] { --accent: #dfe2e7; --ring: #dfe2e7; --on-accent: #23262c; }
@@ -171,9 +178,11 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --row: rgb(from var(--s-shade) r g b / 0.08); --row-line: rgb(from var(--s-shade) r g b / 0.12); --line: rgb(from var(--s-shade) r g b / 0.1);
   --pill: rgb(from var(--s-shade) r g b / 0.07); --pill-on: rgb(from var(--s-shade) r g b / 0.12); --field: rgb(from var(--s-shade) r g b / 0.06); --key: rgb(from var(--s-shade) r g b / 0.06); --bar-off: rgb(from var(--s-shade) r g b / 0.14);
   --s-select: var(--accent);
+  --picked: 0 0 0 2px var(--s-card), 0 0 0 4px var(--s-ink); /* round a colour that's the chosen one */
   --s-outline: var(--accent); /* round what's chosen on the canvas: drawn on what's behind the thing, not on it */
   --s-lift-accent: color-mix(in srgb, var(--accent) 65%, var(--s-lift-ink));
 }
+/* with a colour chosen, look.ts writes the colours above over again in shades of it */
 :root[data-plain], :root[data-plain] [data-on] { --s-lift-accent: var(--s-lift-ink); }
 [data-on] { color: var(--s-ink); }
 /* a frame saved as a picture goes right to its corners */

@@ -25,6 +25,7 @@ export const native = inApp && !new URLSearchParams(location.search).has('web');
 /** What AI assistants may do, and whether the Claude app is here and knows of Silo. */
 export interface Assistants { on: boolean; change: boolean; guide: string; claude: 'none' | 'ready' | 'connected'; program: string; adrift: boolean }
 
+export interface LinkPreview { title: string; pic: string; w: number; h: number }
 export interface Backend {
   init(): Promise<Init>;
   /** everything again, after something else changed it */
@@ -54,6 +55,15 @@ export interface Backend {
   /** The canvas's workspaces, as text: kept with the library */
   studioRead(): Promise<string>;
   studioWrite(text: string): Promise<void>;
+  /** What a link card shows of its page: its title, and its picture's file name ('' when it has none). */
+  linkPreview(url: string): Promise<LinkPreview>;
+  linkPic(name: string): string;
+  /** Keeps a link's picture that came with a shared board; gives back what it's called here. */
+  keepLinkPic(bytes: Uint8Array): Promise<string>;
+  /** Boards (.silo files) opened from the desktop, waiting to be read, and what's in one (desktop only) */
+  takeOpened?(): Promise<string[]>;
+  readOpened?(path: string): Promise<ArrayBuffer>;
+  onOpened?(cb: () => void): void;
   /** what a browser put on the drag that was just dropped */
   dragged(): Promise<{ html: string; url: string; text: string; page: string } | null>;
   pickImages(): Promise<Item[]>;
@@ -92,7 +102,7 @@ export interface Backend {
   openWeb(url: string): Promise<void>;
   exportItems(ids: string[]): Promise<number | null>;
   /** A picture or PDF made on the canvas, saved where the person picks; null when they cancel. */
-  saveExport(name: string, ext: 'png' | 'pdf', bytes: Uint8Array): Promise<string | null>;
+  saveExport(name: string, ext: 'png' | 'pdf' | 'silo' | 'html', bytes: Uint8Array): Promise<string | null>;
   /** `full`: a picture of it, as large as it goes; `file`: the file itself */
   url(id: string, size: 'thumb' | 'full' | 'file'): string;
   onProgress(cb: (done: number, total: number) => void): void;
@@ -203,13 +213,19 @@ const desktop: Backend = {
   reveal: (id) => invoke('reveal', { id }),
   openWeb: (url) => invoke('open_web', { url }),
   exportItems: (ids) => invoke('export_items', { ids }),
-  saveExport: (name, ext, bytes) => invoke<string | null>('save_export', bytes, { headers: { 'x-name': name.replace(/[^\x20-\x7e]/g, '').trim() || 'Silo', 'x-ext': ext } }),
+  saveExport: (name, ext, bytes) => invoke<string | null>('save_export', bytes, { headers: { 'x-name': encodeURIComponent(name), 'x-ext': ext } }),
   url: (id, size) => convertFileSrc(size === 'file' ? `o-${id}` : `${size === 'thumb' ? 't' : 'f'}-${id}${crops.has(id) ? `~${crops.get(id)}` : ''}${renewed.has(id) ? `~n${renewed.get(id)}` : ''}`, 'media'),
   onProgress: (cb) => void listen<[number, number]>('import-progress', (e) => cb(...e.payload)),
   onChanged: (cb) => void listen('library-changed', () => cb()),
   takeBrowserSends: () => invoke('take_browser_sends'),
   studioRead: () => invoke('studio_read'),
   studioWrite: (text) => invoke('studio_write', { text }),
+  linkPreview: (url) => invoke('link_preview', { url }),
+  linkPic: (name) => convertFileSrc(`l-${name}`, 'media'),
+  keepLinkPic: (bytes) => invoke('keep_link_pic', bytes),
+  takeOpened: () => invoke('take_opened'),
+  readOpened: (path) => invoke('read_opened', { path }),
+  onOpened: (cb) => void listen('board-opened', () => cb()),
   onBrowserSend: (cb) => void listen('browser-send', () => cb()),
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
@@ -497,12 +513,15 @@ function browser(): Backend {
     upsertSmart: async (s) => upsert(data.smart, s),
     async deleteSmart(id) { data.smart = data.smart.filter((s) => s.id !== id); save(); },
     reveal: async () => {},
+    linkPreview: async () => { throw new Error('Only the app can look at other websites.'); },
+    linkPic: (name) => name,
+    keepLinkPic: async (bytes) => URL.createObjectURL(new Blob([bytes as BlobPart])),
     studioRead: async () => localStorage.getItem('silo-studio.spaces') ?? '',
     studioWrite: async (text) => { try { localStorage.setItem('silo-studio.spaces', text); } catch { /* full */ } },
     async openWeb(url) { window.open(url, '_blank', 'noopener,noreferrer'); },
     async saveExport(name, ext, bytes) {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: ext === 'pdf' ? 'application/pdf' : 'image/png' }));
+      a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: { pdf: 'application/pdf', png: 'image/png', html: 'text/html', silo: 'application/x-silo-board' }[ext] }));
       a.download = name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       return name;

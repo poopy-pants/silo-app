@@ -84,6 +84,26 @@ pub fn is_page(bytes: &[u8]) -> bool {
     head.contains("<html") || head.contains("<!doctype html") || head.contains("<head")
 }
 
+/// A picture made no wider or taller than `most`, as a small file: JPEG, or PNG when you can see through it.
+pub fn small(img: image::DynamicImage, most: u32) -> Option<(u32, u32, Vec<u8>, &'static str)> {
+    let img = if img.width().max(img.height()) > most { img.resize(most, most, image::imageops::FilterType::CatmullRom) } else { img };
+    let clear = img.color().has_alpha() && img.to_rgba8().pixels().any(|p| p[3] < 250);
+    let mut out = std::io::Cursor::new(vec![]);
+    if clear {
+        img.to_rgba8().write_to(&mut out, image::ImageFormat::Png).ok()?;
+    } else {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 84).encode_image(&img.to_rgb8()).ok()?;
+    }
+    Some((img.width(), img.height(), out.into_inner(), if clear { "png" } else { "jpg" }))
+}
+/// A short name for these bytes: the same ones always get the same.
+pub fn print_of(bytes: &[u8]) -> String {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    bytes.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
 /// Newer kinds of picture that this computer can turn into one the app reads.
 pub fn convertible(b: &[u8]) -> bool {
     cfg!(target_os = "macos")

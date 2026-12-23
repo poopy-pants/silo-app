@@ -32,6 +32,7 @@ export function useCanvasCards(): { title?: string; note?: string; rows: RowDef[
           {NOTE_COLORS.map((n, i) => <button key={n} title={n} aria-label={`Notes in ${n}`} aria-pressed={c.noteColor === n} onClick={() => setCanvas({ noteColor: n })} className="size-5 rounded-full" style={{ background: `var(--s-note-${i})`, boxShadow: c.noteColor === n ? '0 0 0 2px var(--card), 0 0 0 4px var(--ring)' : 'inset 0 0 0 1px rgb(0 0 0 / .15)' }} />)}
         </span>
       ) },
+      { label: 'Pictures on link cards', hint: 'A new link shows the picture and title its website offers. Silo visits the page to get them.', words: 'link thumbnail website preview image card', reset: back('linkPics'), control: <Toggle label="Pictures on link cards" on={c.linkPics} set={(linkPics) => setCanvas({ linkPics })} /> },
       { label: 'Spacing in new grids', words: 'gap grid', reset: back('gridGap'), control: <Slider label="Spacing in new grids" value={c.gridGap} most={24} set={(gridGap) => setCanvas({ gridGap })} /> },
     ], note: `A grid you already have keeps its own spacing; change that on the grid itself. New grids start at ${GG} pt spacing.` },
   ];

@@ -38,7 +38,7 @@ export function wordsOf(e: El, items: Record<string, Item>) {
     : e.kind === 'todo' ? (e.title || 'To-do list') : e.kind === 'grid' ? (e.title || 'Grid')
     : e.kind === 'mind' ? (e.node?.text || 'Mind map') : e.kind === 'table' ? (e.rows?.[0]?.filter(Boolean).join(' · ') || 'Table')
     : (e.text || e.title || NAME[e.kind] || '').split('\n')[0].replace(/^#+\s*/, '');
-  const all = [label, e.text, e.title, e.caption, (e.html ?? '').replace(/<[^>]+>/g, ' '), ...(e.tasks ?? []).map((t) => t.text), ...(e.rows ?? []).flat(), ...(e.node ? topicsOf(e.node) : []), e.url, ...(e.tags ?? []), item?.name, ...(item?.tags ?? []), item?.notes].filter(Boolean).join(' ').toLowerCase();
+  const all = [label, e.text, e.title, e.caption, (e.html ?? '').replace(/<[^>]+>/g, ' '), ...(e.tasks ?? []).map((t) => t.text), ...(e.rows ?? []).flat(), ...(e.node ? topicsOf(e.node) : []), e.url, e.site?.title, ...(e.tags ?? []), item?.name, ...(item?.tags ?? []), item?.notes].filter(Boolean).join(' ').toLowerCase();
   return { label, all };
 }
 

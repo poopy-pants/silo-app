@@ -5,12 +5,15 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { fit } from './Canvas';
 import { FONTS, linkTitle, NOTE_COLORS, within, wordsIn, type Doc, type El } from './model';
+import { pictureOf } from './links';
 import { dotOf, enter, rootOf, select, useStudio } from './state';
 
 type Show = 'all' | 'pictures' | 'words' | 'colours' | 'links';
 const KINDS: Record<Exclude<Show, 'all'>, El['kind'][]> = { pictures: ['image'], words: ['note', 'text', 'quote', 'todo', 'doc', 'table', 'mind'], colours: ['swatch'], links: ['link'] };
 const NAMES: Record<Show, string> = { all: 'Everything', pictures: 'Pictures', words: 'Text', colours: 'Colours', links: 'Links' };
 const SHOWN = new Set(Object.values(KINDS).flat());
+
+const overviewShape = (p: { w: number; h: number }) => Math.min(2.6, Math.max(1.25, p.w / Math.max(1, p.h)));
 
 /** Goes to a thing, wherever it is, and chooses it. */
 function goTo(id: string) {
@@ -44,7 +47,10 @@ function Tile({ e, doc }: { e: El; doc: Doc }) {
     case 'note': { const i = NOTE_COLORS.indexOf(e.color ?? NOTE_COLORS[0]); return <button {...props} className={card} style={i ? { background: i < 0 ? e.color : `var(--s-note-${i})`, color: '#2b2a29' } : undefined}>{e.title ? <span className="mb-1 block font-semibold">{e.title}</span> : null}<span className="line-clamp-[10] whitespace-pre-wrap">{e.text}</span></button>; }
     case 'text': return <button {...props} className={card}><span className="line-clamp-5 whitespace-pre-wrap text-head text-(--s-lift-ink)" style={{ fontFamily: FONTS[e.font ?? 'sans'] }}>{e.text}</span>{from}</button>;
     case 'quote': return <button {...props} className={card}><span className="block text-head italic text-(--s-lift-ink)" style={{ fontFamily: FONTS.serif }}>{e.text}</span>{e.title ? <span className="mt-1.5 block text-small text-(--s-lift-muted)">— {e.title}</span> : null}{from}</button>;
-    case 'link': return <button {...props} className={card}>{label(Link2, e.text || linkTitle(e.url ?? ''))}{from}</button>;
+    case 'link': {
+      const pic = pictureOf(e), name = e.text || (e.site?.url === e.url && e.site?.title) || linkTitle(e.url ?? '');
+      return <button {...props} className={pic ? `${box} bg-(--s-lift) text-body text-(--s-lift-body)` : card}>{pic ? <><img src={backend.linkPic(pic.pic)} alt="" draggable={false} loading="lazy" className="block w-full object-cover" style={{ aspectRatio: overviewShape(pic) }} /><span className="block p-3.5">{label(Link2, name)}{from}</span></> : <>{label(Link2, name)}{from}</>}</button>;
+    }
     case 'doc': return <button {...props} className={card}>{label(FileText, e.text || 'Untitled')}<span className="mt-1 block text-small text-(--s-lift-muted)">{wordsIn(e.html)} words</span>{from}</button>;
     case 'todo': { const t = e.tasks ?? [], left = t.filter((x) => !x.done); return <button {...props} className={card}>{label(ListTodo, e.title || 'To-do list')}<span className="mt-1.5 block whitespace-pre-wrap">{left.slice(0, 5).map((x) => `•  ${x.text}`).join('\n')}</span><span className="mt-1 block text-small text-(--s-lift-muted)">{t.length - left.length} of {t.length} done</span>{from}</button>; }
     case 'table': return <button {...props} className={card}>{label(Table, e.rows?.[0]?.filter(Boolean).join(' · ') || 'Table')}<span className="mt-1 block text-small text-(--s-lift-muted)">{e.rows?.length ?? 0} rows</span>{from}</button>;
@@ -62,6 +68,7 @@ function tallness(e: El, w: number, ratio: number) {
     case 'note': return 28 + (e.title ? 23 : 0) + 19 * Math.min(10, lines(e.text));
     case 'text': case 'quote': return 28 + 25 * Math.min(5, lines(e.text, w / 9)) + (e.title ? 24 : 0);
     case 'todo': return 74 + (e.tasks ?? []).filter((t) => !t.done).slice(0, 5).reduce((n, t) => n + 19 * lines(t.text), 0);
+    case 'link': { const p = pictureOf(e); return 66 + (p ? w / overviewShape(p) : 0); }
     default: return 66;
   }
 }

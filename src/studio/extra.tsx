@@ -119,7 +119,7 @@ export function Frame({ e, editing }: { e: El; editing: boolean }) {
   const ratio = RATIOS.find((x) => x.id === (e.ratio ?? 'free'));
   return (
     <>
-      <div data-frame-paper className="absolute inset-0" style={{ background: e.color ?? 'var(--s-lift)', boxShadow: 'var(--s-edge)', borderRadius: 'var(--s-corner)' }} />
+      <div data-frame-paper className="absolute inset-0" style={{ background: e.color ?? 'var(--s-frame)', boxShadow: 'var(--s-edge)', borderRadius: 'var(--s-corner)' }} />
       {/* its name, above it at the same size however far you zoom; it's what you take hold of */}
       <div data-frame-label className="pointer-events-auto absolute bottom-full left-0 flex max-w-full items-baseline gap-2 whitespace-nowrap" style={{ fontSize: 12 / k, paddingBottom: 6 / k, cursor: 'move' }}>
         {editing ? (
@@ -185,8 +185,8 @@ export function MindMap({ e, editing }: { e: El; editing: boolean }) {
   const [focus, setFocus] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!editing) { setTree(saved); setFocus(null); } else setFocus(wantTopic && findIn(saved, wantTopic) ? wantTopic : saved.id); }, [editing, e.node]);
-  // one colour, always the opposite of what it lies on (a frame underneath changes these; see data-on)
-  const fill = 'var(--s-ink)', words = 'var(--s-paper)';
+  // one colour, that of every card on the canvas (a frame underneath changes these; see data-on)
+  const fill = 'var(--s-lift)', words = 'var(--s-lift-ink)';
   const shown = editing ? tree : saved;
   const lay = useMemo(() => mindLayout(shown), [shown]);
   // the element is as big as its map; the middle topic stays where it is as branches come and go
@@ -241,12 +241,12 @@ export function MindMap({ e, editing }: { e: El; editing: boolean }) {
       <svg className="pointer-events-none absolute inset-0 overflow-visible" width={lay.w} height={lay.h}>
         {lay.boxes.filter((b) => b.from).map((b) => {
           const a = b.from!, x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, m = (x2 - x1) / 2;
-          return <path key={b.t.id} d={`M${x1} ${y1}C${x1 + m} ${y1} ${x2 - m} ${y2} ${x2} ${y2}`} fill="none" stroke={fill} strokeOpacity={0.55} strokeWidth={b.depth === 1 ? 2.25 : 1.75} strokeLinecap="round" />;
+          return <path key={b.t.id} d={`M${x1} ${y1}C${x1 + m} ${y1} ${x2 - m} ${y2} ${x2} ${y2}`} fill="none" stroke="var(--s-ink)" strokeOpacity={0.55} strokeWidth={b.depth === 1 ? 2.25 : 1.75} strokeLinecap="round" />;
         })}
       </svg>
       {lay.boxes.map((b) => {
         const root = !b.depth;
-        const look: React.CSSProperties = { left: b.x, top: b.y, width: b.w, height: b.h, background: fill, color: words };
+        const look: React.CSSProperties = { left: b.x, top: b.y, width: b.w, height: b.h, background: fill, color: words, boxShadow: 'var(--s-edge)' };
         const cls = `absolute flex items-center justify-center rounded-full px-3.5 ${root ? 'text-head font-semibold' : 'text-body font-medium'}`;
         return editing ? (
           <div key={b.t.id} className={cls} style={look}>

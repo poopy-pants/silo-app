@@ -67,8 +67,8 @@ pub fn site() -> std::io::Result<u16> {
                 "/pic.png" => (200, "image/png", pic.clone()),
                 "/fussy.png" if nice => (200, "image/png", pic.clone()),
                 "/fussy.png" => (403, "text/plain", vec![]),
-                "/page" => (200, "text/html", page("<meta content='/pic.png?a=1&amp;b=2' property=\"og:image\">")),
-                "/empty" => (200, "text/html", page("")),
+                "/page" => (200, "text/html", page("<title>Not this</title><meta content='/pic.png?a=1&amp;b=2' property=\"og:image\"><meta property=\"og:title\" content=\"Tea &amp; caf&#233;\">")),
+                "/empty" => (200, "text/html", page("<title>\n Just   words </title>")),
                 _ => (404, "text/plain", vec![]),
             };
             let _ = write!(s, "HTTP/1.1 {code} -\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());

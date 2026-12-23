@@ -72,8 +72,10 @@ export interface El {
   caption?: string;
   crop?: { x: number; y: number; s: number };
   frame?: string;
-  /** a link card's web address */
+  /** a link card's web address; `pic: false` when it shouldn't show the website's picture, and what was found there: the page's own title, its picture and that picture's size, and the address they came from */
   url?: string;
+  pic?: boolean;
+  site?: { url: string; title: string; pic: string; w: number; h: number };
   /** a grid: the space between its cells, how round their corners are, its heading's colour */
   gap?: number;
   radius?: number;

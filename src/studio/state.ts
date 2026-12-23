@@ -51,8 +51,10 @@ export interface CanvasPrefs {
   noteColor: string; gridGap: number;
   /** how round everything on the canvas is; a grid can have its own */
   corners: number;
+  /** new link cards show the website's picture */
+  linkPics: boolean;
 }
-export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8 };
+export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8, linkPics: true };
 
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
@@ -142,7 +144,7 @@ export const onAdd = (f: (d: Doc, id: string) => Doc) => { besideHook = f; };
 
 export function add(kind: Kind, x: number, y: number, extra: Partial<El> = {}) {
   const s = get(), c = s.canvas;
-  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}) } : {};
+  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}) } : kind === 'link' && !c.linkPics ? { pic: false } : {};
   // a frame lies under everything, so what's put on it stays on top
   const z = kind === 'frame' ? Math.min(0, ...Object.values(s.doc.els).filter((o) => o.space === s.space).map((o) => o.z)) - 1 : topZ(s.doc, s.space);
   const e = { ...fresh(kind, s.space, x, y, z), ...mine, ...extra };

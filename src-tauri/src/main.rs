@@ -727,7 +727,44 @@ fn studio_file(app: &App) -> Res<PathBuf> {
 }
 #[tauri::command(async)]
 fn studio_read(app: State<App>) -> Res<String> {
-    Ok(fs::read_to_string(studio_file(&app)?).unwrap_or_default())
+    let file = studio_file(&app)?;
+    let text = fs::read_to_string(&file).unwrap_or_default();
+    if !text.is_empty() {
+        drop_old_previews(&file.with_file_name("links"), &text);
+    }
+    Ok(text)
+}
+/// The pictures of links that are no longer on any canvas go, once they're a week old: until then an undo, or another
+/// computer that shares this library, may still want them.
+fn drop_old_previews(dir: &Path, spaces: &str) {
+    let week = std::time::Duration::from_secs(7 * 24 * 3600);
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|t| t > week);
+        if old && !spaces.contains(&*e.file_name().to_string_lossy()) {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
+/// What a link card shows of its page. The picture is kept small, beside the canvas's own file.
+#[derive(Serialize)]
+struct LinkPreview {
+    title: String,
+    /// the picture's file name, or nothing when the page has none
+    pic: String,
+    w: u32,
+    h: u32,
+}
+#[tauri::command(async)]
+fn link_preview(app: State<App>, url: String) -> Res<LinkPreview> {
+    let dir = studio_file(&app)?.with_file_name("links"); // of the library that's open now, even if it's another by the time this is done
+    let found = web::preview(&url)?;
+    let Some(img) = found.picture else { return Ok(LinkPreview { title: found.title, pic: String::new(), w: 0, h: 0 }) };
+    let (w, h, bytes, ext) = media::small(img, 1000).ok_or("That page's picture couldn't be read.")?;
+    let pic = format!("{}.{ext}", media::print_of(&bytes));
+    fs::create_dir_all(&dir).map_err(err)?;
+    fs::write(dir.join(&pic), bytes).map_err(err)?;
+    Ok(LinkPreview { title: found.title, pic, w, h })
 }
 #[tauri::command(async)]
 fn studio_write(app: State<App>, text: String) -> Res<()> {
@@ -1019,8 +1056,14 @@ fn pick_folder(handle: AppHandle, title: String) -> Option<PathBuf> {
 fn save_export(handle: AppHandle, request: tauri::ipc::Request<'_>) -> Res<Option<String>> {
     let head = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("There was nothing to save.".into()) };
-    let (name, ext) = (head("x-name"), head("x-ext"));
-    let kind = if ext == "pdf" { "PDF" } else { "PNG picture" };
+    let (name, ext) = (percent_decode_str(&head("x-name")).decode_utf8_lossy().to_string(), head("x-ext"));
+    let kind = match ext.as_str() {
+        "pdf" => "PDF",
+        "silo" => "Silo board",
+        "html" => "Web page",
+        "png" => "PNG picture",
+        _ => return Err("That can't be saved.".into()),
+    };
     let Some(picked) = handle.dialog().file().set_title("Export").set_file_name(&name).add_filter(kind, &[ext.as_str()]).blocking_save_file() else { return Ok(None) };
     let path = picked.into_path().map_err(err)?;
     fs::write(&path, bytes).map_err(err)?;
@@ -1151,6 +1194,19 @@ fn media_response(handle: &AppHandle, uri_path: &str, range: Option<&str>) -> Op
     let (kind, id) = key.split_once('-')?;
     let id = id.split('~').next()?; // what follows only tells one crop from another
     let app = handle.state::<App>();
+    if kind == "l" {
+        // a link card's picture: only ever a plain name, in its own folder
+        if id.contains("..") || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '.') {
+            return None;
+        }
+        let file = studio_file(&app).ok()?.with_file_name("links").join(id);
+        return Response::builder()
+            .header(header::CONTENT_TYPE, media::mime(&media::ext_of(&file)))
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::CACHE_CONTROL, "max-age=31536000, immutable")
+            .body(fs::read(&file).ok()?)
+            .ok();
+    }
     let (path, thumb, ext, cropped) = {
         let l = app.lib.lock().ok()?;
         let (path, thumb, ext, _) = db::item_files(&l.db, id).ok()??;
@@ -1181,6 +1237,54 @@ fn media_response(handle: &AppHandle, uri_path: &str, range: Option<&str>) -> Op
 /// silo:// links from the browser extension that the window hasn't picked up yet.
 #[derive(Default)]
 struct Sends(Mutex<Vec<String>>);
+
+/// Boards (.silo files) opened from the desktop that the window hasn't picked up yet.
+#[derive(Default)]
+struct Opened(Mutex<Vec<PathBuf>>);
+
+fn is_board(p: &Path) -> bool {
+    media::ext_of(p) == "silo"
+}
+/// Someone double-clicked a board, or dropped it on Silo's icon: keep it for the window, and tell the window.
+fn board_opened(handle: &AppHandle, files: impl Iterator<Item = PathBuf>) {
+    let boards: Vec<PathBuf> = files.filter(|p| is_board(p) && p.is_file()).collect();
+    if boards.is_empty() {
+        return;
+    }
+    if let Ok(mut list) = handle.state::<Opened>().0.lock() {
+        list.extend(boards);
+    }
+    let _ = handle.emit("board-opened", ());
+    if let Some(win) = handle.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+#[tauri::command]
+fn take_opened(opened: State<Opened>) -> Vec<PathBuf> {
+    opened.0.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default()
+}
+/// What's in one of them. Only ever a board, and not one that would fill the memory.
+#[tauri::command(async)]
+fn read_opened(path: PathBuf) -> Res<tauri::ipc::Response> {
+    if !is_board(&path) || fs::metadata(&path).map_err(err)?.len() > 700 * 1024 * 1024 {
+        return Err("That file can't be opened.".into());
+    }
+    Ok(tauri::ipc::Response::new(fs::read(&path).map_err(err)?))
+}
+/// A link's picture that came with a shared board: read and written again as our own, whatever it was.
+#[tauri::command(async)]
+fn keep_link_pic(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("There was nothing to keep.".into()) };
+    let img = image::load_from_memory(bytes).map_err(err)?;
+    let (_, _, bytes, ext) = media::small(img, 1000).ok_or("That picture couldn't be read.")?;
+    let dir = studio_file(&app)?.with_file_name("links");
+    let name = format!("{}.{ext}", media::print_of(&bytes));
+    fs::create_dir_all(&dir).map_err(err)?;
+    fs::write(dir.join(&name), bytes).map_err(err)?;
+    Ok(name)
+}
 
 /// A silo:// link arrived: keep it for the window, tell the window, and bring Silo forward.
 fn browser_send(handle: &AppHandle, url: &str) {
@@ -1218,7 +1322,8 @@ fn main() {
     // Not for checks, which run beside the person's own Silo on purpose.
     #[cfg(not(target_os = "macos"))]
     if !launch.checking() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            board_opened(app, args.iter().skip(1).map(|a| Path::new(&cwd).join(a)));
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.unminimize();
                 let _ = win.set_focus();
@@ -1227,6 +1332,7 @@ fn main() {
     }
     let built = builder
         .manage(Sends::default())
+        .manage(Opened::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -1242,7 +1348,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write
+            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, link_preview, take_opened, read_opened, keep_link_pic
         ])
         .setup(move |app| {
             let checking = launch.checking();
@@ -1263,6 +1369,11 @@ fn main() {
                 // a copy run from the build folder on Windows or Linux still answers silo:// links
                 #[cfg(any(windows, target_os = "linux"))]
                 let _ = app.deep_link().register_all();
+            }
+            // a board that started Silo: on Windows and Linux it comes as an argument, on a Mac as an event
+            #[cfg(not(target_os = "macos"))]
+            if !checking {
+                board_opened(app.handle(), std::env::args_os().skip(1).map(PathBuf::from));
             }
             // Which library: the one asked for, a throw-away one for checks, the last one opened, or ~/SiloLibrary.
             let home = app.path().home_dir()?;
@@ -1410,7 +1521,11 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("could not start");
 
-    built.run(move |_, event| {
+    built.run(move |_app, event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = &event {
+            board_opened(_app, urls.iter().filter(|u| u.scheme() == "file").filter_map(|u| u.to_file_path().ok()));
+        }
         if let tauri::RunEvent::Exit = event {
             if let Some(dir) = &scratch_at_exit {
                 let _ = fs::remove_dir_all(dir);

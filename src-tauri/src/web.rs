@@ -132,6 +132,78 @@ pub fn fetch(urls: &[String]) -> Result<Found, String> {
     Err(problem.unwrap_or_else(|| "That isn't the address of an image.".into()))
 }
 
+/// What a link's card shows of the page: its title, and the picture it says stands for it (none, when it has none).
+pub struct Preview {
+    pub title: String,
+    pub picture: Option<image::DynamicImage>,
+}
+pub fn preview(url: &str) -> Result<Preview, String> {
+    let page = address(url).ok_or("That isn't a web address.")?;
+    if let Some(id) = youtube(url) {
+        let (bytes, title) = youtube_poster(&id)?;
+        return Ok(Preview { title, picture: image::load_from_memory(&bytes).ok() });
+    }
+    let until = Instant::now() + Duration::from_secs(30);
+    let read = |b: &[u8]| image::load_from_memory(b).ok().or_else(|| image::load_from_memory(&media::convert(b)?).ok());
+    let bytes = get(&page, Duration::from_secs(15))?;
+    if !media::is_page(&bytes) {
+        return Ok(Preview { title: String::new(), picture: read(&bytes) }); // the address of a picture itself
+    }
+    let html = String::from_utf8_lossy(&bytes);
+    let picture = pictures_in(&html, &page).iter().find_map(|u| {
+        let left = until.saturating_duration_since(Instant::now()).min(Duration::from_secs(12));
+        if left.is_zero() { None } else { read(&get(u, left).ok()?) }
+    });
+    Ok(Preview { title: title_of(&html), picture })
+}
+
+/// What a page calls itself.
+pub fn title_of(html: &str) -> String {
+    let mut plain = String::new();
+    for (i, _) in html.match_indices('<').take(5000) {
+        let rest = &html[i..];
+        let tag = &rest[..rest.find('>').unwrap_or(rest.len())];
+        let low = tag.to_ascii_lowercase();
+        if low.starts_with("<meta") {
+            let what = attr(tag, "property").or_else(|| attr(tag, "name")).unwrap_or_default().to_ascii_lowercase();
+            if what == "og:title" || what == "twitter:title" {
+                let t = tidy(&attr(tag, "content").unwrap_or_default());
+                if !t.is_empty() {
+                    return t;
+                }
+            }
+        } else if plain.is_empty() && (low == "<title" || low.starts_with("<title ")) {
+            let after = &rest[(tag.len() + 1).min(rest.len())..];
+            plain = tidy(&after[..after.find('<').unwrap_or(after.len())]);
+        }
+    }
+    plain
+}
+/// Words out of a page's code: its &amp; and the like written out, on one line, not too long.
+fn tidy(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest.char_indices().take(10).find(|(_, c)| *c == ';').map(|(e, _)| e);
+        let c = end.and_then(|e| match &rest[1..e] {
+            "amp" => Some('&'), "quot" => Some('"'), "apos" => Some('\''), "lt" => Some('<'), "gt" => Some('>'), "nbsp" => Some(' '),
+            "ndash" => Some('–'), "mdash" => Some('—'), "lsquo" => Some('‘'), "rsquo" => Some('’'), "ldquo" => Some('“'), "rdquo" => Some('”'), "hellip" => Some('…'), "middot" => Some('·'),
+            n => {
+                let n = n.strip_prefix('#')?;
+                match n.strip_prefix(['x', 'X']) { Some(h) => u32::from_str_radix(h, 16).ok(), None => n.parse().ok() }.and_then(char::from_u32)
+            }
+        });
+        match (c, end) {
+            (Some(c), Some(e)) => { out.push(c); rest = &rest[e + 1..]; }
+            _ => { out.push('&'); rest = &rest[1..]; }
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(200).collect()
+}
+
 /// Where a bigger copy of the same picture usually is, best first, and then the address itself.
 pub fn better(url: &Url) -> Vec<Url> {
     let host = url.host_str().unwrap_or("");

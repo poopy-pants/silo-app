@@ -1,37 +1,13 @@
 /** A picture open large, with its colours down the side: click one to copy it, or put it on the canvas. */
-import { Check, Crop, Info, Plus, X } from '../icons';
+import { Check, Crop, Info, Palette, Plus, X } from '../icons';
+import { paletteOf } from '../colours';
+import { themeFrom } from '../components/Theme';
 import { inkOn } from './cards';
 import { useEffect, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
 import { fresh, GAP, placed, type El } from './model';
 import { commit, topZ, useStudio } from './state';
-
-/** The main colours of a picture, when the library hasn't worked them out. */
-async function paletteOf(src: string): Promise<string[]> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = src;
-  await img.decode();
-  const c = document.createElement('canvas'), n = 48;
-  c.width = n; c.height = Math.max(1, Math.round((n * img.naturalHeight) / Math.max(1, img.naturalWidth)));
-  const g = c.getContext('2d')!;
-  g.drawImage(img, 0, 0, c.width, c.height);
-  const d = g.getImageData(0, 0, c.width, c.height).data, count = new Map<number, [number, number, number, number]>();
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 128) continue;
-    const key = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4), v = count.get(key) ?? [0, 0, 0, 0];
-    v[0] += d[i]; v[1] += d[i + 1]; v[2] += d[i + 2]; v[3]++;
-    count.set(key, v);
-  }
-  const all = [...count.values()].sort((a, b) => b[3] - a[3]).map(([r, gg, b, k]) => [r / k, gg / k, b / k]);
-  const out: number[][] = [];
-  for (const col of all) {
-    if (out.every((o) => Math.hypot(o[0] - col[0], o[1] - col[1], o[2] - col[2]) > 48)) out.push(col);
-    if (out.length === 6) break;
-  }
-  return out.map((o) => '#' + o.map((x) => Math.round(x).toString(16).padStart(2, '0')).join(''));
-}
 
 export function Viewer() {
   const id = useStudio((s) => s.viewing);
@@ -114,6 +90,7 @@ export function Viewer() {
       <div className="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-full bg-(--s-panel) p-1 shadow-(--s-float)">
         <button title="Details (I)" aria-pressed={info} onClick={() => setInfo(!info)} className={`grid size-8 place-items-center rounded-full ${info ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`}><Info size={16} strokeWidth={1.8} /></button>
         <button title={onCanvas() ? 'Crop it on the canvas (C)' : 'Only a picture on the canvas can be cropped here'} data-viewer-crop disabled={!onCanvas()} onClick={crop} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink) disabled:opacity-30"><Crop size={16} strokeWidth={1.8} /></button>
+        <button title="Colour Silo to match this picture" data-viewer-theme onClick={() => void themeFrom(item)} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Palette size={16} strokeWidth={1.8} /></button>
         <span className="mx-0.5 h-5 w-px bg-(--s-shade)/[0.12]" />
         <button title="Close (Esc)" onClick={close} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><X size={16} /></button>
       </div>

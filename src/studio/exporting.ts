@@ -10,7 +10,7 @@ import { useStudio } from './state';
 const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
 /** What a part of the canvas shows: these elements (and arrows between them), in this rectangle. */
-interface Area { rect: Rect; ids: Set<string>; name: string; ratio?: string }
+export interface Area { rect: Rect; ids: Set<string>; name: string; ratio?: string }
 
 /** A frame: everything on it, cut to its edges. */
 export function frameArea(doc: Doc, id: string): Area {
@@ -32,6 +32,14 @@ export function chosenArea(doc: Doc, sel: string[]): Area | null {
   const name = one ? (one.kind === 'grid' ? one.title : one.text || one.title) || 'Canvas' : 'Canvas';
   return withInsides(doc, { rect: { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 + (captioned ? 40 : 0) }, ids, name });
 }
+/** Everything on a canvas, with some room round it; nothing when it's empty. */
+export function wholeArea(doc: Doc, space: string): Area | null {
+  const rs = placed(doc.els, space), els = Object.values(doc.els).filter((e) => e.space === space);
+  const box = union(els.map((e) => (e.kind === 'arrow' ? arrowBox(e, rs) : rs[e.id])).filter(Boolean) as Rect[]);
+  if (!box) return null;
+  const pad = 48;
+  return { rect: { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 + (els.some((e) => e.caption) ? 40 : 0) }, ids: new Set(els.map((e) => e.id)), name: doc.spaces[space]?.name ?? 'Canvas' };
+}
 /** A grid brings what's in it. */
 function withInsides(doc: Doc, a: Area): Area {
   for (const x of [...a.ids]) for (const c of doc.els[x]?.kind === 'grid' ? doc.els[x].order ?? [] : []) a.ids.add(c);
@@ -45,6 +53,8 @@ function withInsides(doc: Doc, a: Area): Area {
 
 /** The area drawn onto a canvas, `scale` pixels for each point. */
 export async function draw(a: Area, scale = 2): Promise<HTMLCanvasElement> {
+  // a very big canvas is drawn smaller: past this, a computer gives back nothing at all
+  scale = Math.min(scale, 16_000 / Math.max(a.rect.w, a.rect.h), Math.sqrt(80_000_000 / (a.rect.w * a.rect.h)));
   const s = useStudio.getState(), keep = { selection: s.selection, editing: s.editing };
   useStudio.setState({ selection: [], editing: null });
   document.documentElement.toggleAttribute('data-exporting', true);
@@ -70,7 +80,7 @@ export async function draw(a: Area, scale = 2): Promise<HTMLCanvasElement> {
   }
 }
 
-const bytesOf = (c: HTMLCanvasElement, type: string, q?: number) =>
+export const bytesOf = (c: HTMLCanvasElement, type: string, q?: number) =>
   new Promise<Uint8Array>((done, fail) => c.toBlob((b) => (b ? b.arrayBuffer().then((x) => done(new Uint8Array(x))) : fail(new Error('empty'))), type, q));
 
 /** A PDF of whole-page pictures, one page each. Pages are as big as the picture, or A4 when the frame is. */
@@ -100,8 +110,13 @@ export function pdfOf(pages: { jpeg: Uint8Array; px: number; py: number; w: numb
 }
 
 /** A page's size in points: A4 frames on A4 paper, the rest as they are on screen. */
-const pageOf = (a: Area) => (a.ratio === 'A4' ? { w: 595.28, h: 841.89 } : a.ratio === 'A4L' ? { w: 841.89, h: 595.28 } : { w: a.rect.w * 0.75, h: a.rect.h * 0.75 });
-const clean = (n: string) => n.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Canvas';
+export const pageOf = (a: Area) => {
+  if (a.ratio === 'A4') return { w: 595.28, h: 841.89 };
+  if (a.ratio === 'A4L') return { w: 841.89, h: 595.28 };
+  const k = Math.min(0.75, 14_000 / Math.max(a.rect.w, a.rect.h)); // a PDF's page can't be bigger than that
+  return { w: a.rect.w * k, h: a.rect.h * k };
+};
+export const clean = (n: string) => n.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Canvas';
 
 /** Saves these areas: as a PNG (the first one), or as a PDF with a page for each. */
 export async function exportAreas(areas: Area[], as: 'png' | 'pdf', name = areas[0]?.name ?? 'Canvas') {

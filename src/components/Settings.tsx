@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNod
 import { ArrowDownToLine, ChevronDown, LayoutDashboard, PenTool, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from '../icons';
 import { backend, native } from '../backend';
 import { ACTIONS, actionFor, caps, comboFor, comboOf, isFixed } from '../keys';
-import { ACCENTS, type Accent } from '../look';
+import { ACCENTS, isOwn, type Accent } from '../look';
 import { DEFAULTS, type Settings } from '../settings';
 import { archive, askRemoveBoard, configure, findLibrary, inView, oops, say, setAccent, setting, startTour, switchLibrary, useStore } from '../store';
 import type { Board } from '../types';
 import { AssistantsPage } from './Assistants';
 import { TagsPage } from './TagsPage';
+import { FromImage } from './Theme';
 import { below, isMac } from './bits';
 import { askNewLibrary } from './menus';
 import { version } from '../../package.json';
@@ -241,11 +242,14 @@ function usePages(): Page[] {
     ] },
     { id: 'appearance', label: 'Appearance', icon: Palette, cards: [
       // dark to start with, but once light is chosen, nothing offers to go back
-      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'Highlight colour', words: 'accent theme color', reset: accent !== 'neutral' ? () => setAccent('neutral') : undefined, control: (
-        <span className="flex gap-2">
-          {(Object.keys(ACCENTS) as Accent[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: k === 'neutral' ? 'var(--s-ink)' : ACCENTS[k].accent, boxShadow: accent === k ? `0 0 0 2px var(--s-card), 0 0 0 4px ${k === 'neutral' ? 'var(--s-ink)' : ACCENTS[k].ring}` : undefined }} />)}
+      { rows: [{ ...pick('Theme', 'theme', [['dark', 'Dark'], ['oled', 'Super dark (OLED)'], ['light', 'Light']], 'Super dark is pure black, for OLED screens.'), reset: undefined }, { label: 'App colour', hint: 'The last one lets you pick any colour.', words: 'accent highlight theme color tint', reset: accent !== 'neutral' ? () => setAccent('neutral') : undefined, control: (
+        <span className="flex items-center gap-2">
+          {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((k) => <button key={k} title={ACCENTS[k].name} aria-label={ACCENTS[k].name} aria-pressed={accent === k} onClick={() => setAccent(k)} className="size-5 rounded-full" style={{ background: k === 'neutral' ? 'var(--s-ink)' : ACCENTS[k].accent, boxShadow: accent === k ? 'var(--picked)' : undefined }} />)}
+          <label title="Any colour" className="relative size-5 rounded-full focus-within:outline focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-ring" style={{ background: isOwn(accent) ? accent : 'conic-gradient(#f25f5c, #f7c548, #6cc56b, #38b6c9, #5a78f0, #c063d8, #f25f5c)', boxShadow: isOwn(accent) ? 'var(--picked)' : undefined }}>
+            <input type="color" aria-label="Any colour" value={isOwn(accent) ? accent : accent === 'neutral' ? '#5b7fa6' : ACCENTS[accent].accent} onChange={(e) => setAccent(e.target.value as Accent)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+          </label>
         </span>
-      ) }] },
+      ) }, { label: 'From an image', hint: 'Matches Silo to the colours in a picture.', words: 'theme palette photo match material', reset: st.palette.length ? () => { if (st.palette.includes(accent)) setAccent('neutral'); setting({ palette: [] }); } : undefined, control: <FromImage /> } as RowDef, ...(accent !== 'neutral' ? [flip('Tint the backgrounds', 'tint', 'Off: the colour only shows on highlights, like switches and what’s chosen.')] : [])] },
       { title: 'Images in the library', note: 'Spacing is for Grid and Infinity. Names, sizes and hearts show in Grid.', rows: [
         { label: 'Grid layout', reset: layout !== 'masonry' ? () => useStore.setState({ gridLayout: 'masonry' }) : undefined, control: <Choice label="Grid layout" value={layout} set={(gridLayout) => useStore.setState({ gridLayout })} options={[['rows', 'Rows'], ['masonry', 'Columns'], ['square', 'Squares']]} /> },
         { label: 'Corner radius', words: 'rounded-[4px]', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },
