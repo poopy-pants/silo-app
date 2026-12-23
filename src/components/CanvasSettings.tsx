@@ -69,7 +69,7 @@ export function Workspaces() {
 const CANVAS_KEYS: [string, string][] = [
   ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['B', 'Pen, highlighter and eraser'], ['A', 'Frame'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
   ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'], ['O', 'Everything in the workspace, side by side'],
-  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
+  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}↵`, 'Present your frames'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
 ];
 export function CanvasKeys() {
   return (

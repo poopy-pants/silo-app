@@ -237,3 +237,8 @@ li[data-done='true'] > .tick { background: currentColor; opacity: .9; }
 
 /* the button that sends a picture to the canvas makes way for drawing and for Find, which need the same spot */
 body:has([data-sketch-tools]) [data-send], body:has([data-spot-done]) [data-send] { display: none; }
+
+/* a frame that's being presented runs to the edges of the screen, without its name, edge or corners */
+[data-presenting] [data-frame-label] { visibility: hidden; }
+[data-presenting] [data-frame-paper] { border-radius: 0 !important; box-shadow: none !important; }
+[data-presenting] [data-el] { transition: none !important; }

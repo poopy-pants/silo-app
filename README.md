@@ -24,6 +24,7 @@
 - **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
 - **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
+- **Present it.** Put frames round your ideas and show them full screen, one after another, straight from the canvas.
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
 - **Drop anything in.** Drag files, folders or images from your browser, or paste an image, a hex code, a web address or a YouTube link.

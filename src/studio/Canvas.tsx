@@ -115,6 +115,7 @@ type Drag =
 export function Canvas() {
   const stage = useRef<HTMLDivElement>(null);
   const { doc, space, cam, selection, editing, tool, magnet } = useStudio();
+  const presenting = useStudio((s) => !!s.presenting);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [panning, setPanning] = useState(false);
   /** a stroke being drawn with the pen, in the space's coordinates */
@@ -572,7 +573,8 @@ export function Canvas() {
     <div
       ref={stage}
       data-studio-stage
-      className="absolute inset-x-0 bottom-0 top-12"
+      data-presenting={presenting || undefined}
+      className={`absolute inset-x-0 bottom-0 ${presenting ? 'top-0' : 'top-12'}`}
       style={{ cursor: panning ? 'grabbing' : tool === 'ink' ? (pen.erase ? ERASER : 'crosshair') : tool !== 'select' && tool !== 'image' ? PLACE : 'default', background: 'var(--s-paper)' }}
       onPointerDown={onStage}
       onDragOver={onDragOver}

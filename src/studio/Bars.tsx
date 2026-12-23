@@ -2,7 +2,7 @@
 import {
   BringFront, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
-  ChevronLeft, Globe, Share } from '../icons';
+  ChevronLeft, Globe, Play, Share } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
@@ -17,6 +17,7 @@ import { allFrames, chosenArea, exportAreas } from './exporting';
 import { fit, openPicture, placeImage, zoomAt } from './Canvas';
 import { ClipsButton } from './ClipTray';
 import { importPictures } from './Drawer';
+import { present } from './Present';
 import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
 import { askNewWorkspace } from './NewWorkspace';
 import { openLibraryMenu } from '../components/menus';
@@ -276,6 +277,7 @@ function WorkspacePanel({ now }: { now: string }) {
         <Plus size={15} strokeWidth={1.9} className="opacity-80" />New workspace…
       </button>
       <div className="my-1 h-px bg-[var(--line)]" />
+      {more(Play, 'Present', () => { close(); present(); }, <span className="text-small text-muted">{mod}↵</span>)}
       {more(Share, 'Share this board', () => setSharing(true), <ChevronRight size={14} className="text-muted" />)}
       {more(FolderOpen, 'Open a board…', () => { close(); chooseBoard(); })}
       {more(Settings, 'Settings', () => { close(); configure('general'); }, <span className="text-small text-muted">{mod},</span>)}
@@ -549,6 +551,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           </Pop>
           <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: one.color ?? 'var(--s-lift)' }} />} title="Background"><Swatches none colors={['#ffffff', '#1d1d1f', ...PAINTS]} now={one.color} pick={(c) => patch(ids, { color: c })} /></Pop>
           <Btn title="Rename" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
+          <Btn title="Present from here, full screen" onClick={() => present(one.id)}><Play size={17} /></Btn>
           <Sep />
         </>
       ) : null}

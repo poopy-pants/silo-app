@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { Viewer } from './Viewer';
 import { DocEditor } from './DocEditor';
 import { Guide } from './Guide';
+import { present, Present } from './Present';
 import { Search } from './Search';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
@@ -23,12 +24,13 @@ function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      if (!s.open || s.presenting || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
       if (silo.fromBrowser && ['Escape', 'Enter'].includes(e.key)) return; // for the card that's up
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
       if (mod && k === 'y') return did(redo);
+      if (mod && k === 'enter') return did(() => present());
       if (mod && k === 'd') return did(() => duplicate(s.selection));
       if (mod && k === 'u') return did(toggleMagnet);
       if (mod && k === 'a') return did(() => select(Object.keys(placed(s.doc.els, s.space)).filter((id) => !s.doc.els[id]?.in)));
@@ -63,7 +65,7 @@ function useKeys() {
     // pasting: a colour becomes a swatch, pictures go in the library and onto the canvas, words become a note
     const paste = async (e: ClipboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
+      if (!s.open || s.presenting || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
       e.preventDefault();
       const b = stageBox(), c = s.cam;
       if (!b) return;
@@ -108,7 +110,7 @@ function useKeys() {
 
 export function Studio() {
   const library = useStore((s) => s.info?.libraryPath || 'here');
-  const loaded = useStudio((s) => s.loaded), corners = useStudio((s) => s.canvas.corners);
+  const loaded = useStudio((s) => s.loaded), corners = useStudio((s) => s.canvas.corners), presenting = useStudio((s) => !!s.presenting);
   useKeys();
   useEffect(() => {
     if (loaded !== library) void flushStudio().then(() => loadStudio(library, welcomePicks(useStore.getState().items)));
@@ -118,16 +120,21 @@ export function Studio() {
     <div data-studio style={{ '--s-corner': `${corners}px` } as React.CSSProperties} className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
       {/* the canvas runs up behind the top bar, which it shows through */}
       <div className="absolute inset-0 isolate z-0 overflow-hidden bg-(--s-paper) [transform:translateZ(0)]"><Canvas /></div>
-      <Overview />
-      <TopBar />
-      <Rail />
-      <ZoomBox />
-      <Drawer />
-      <Clips />
-      <Viewer />
-      <DocEditor />
-      <Search />
-      <Guide />
+      {!presenting && (
+        <>
+          <Overview />
+          <TopBar />
+          <Rail />
+          <ZoomBox />
+          <Drawer />
+          <Clips />
+          <Viewer />
+          <DocEditor />
+          <Search />
+          <Guide />
+        </>
+      )}
+      <Present />
     </div>
   );
 }

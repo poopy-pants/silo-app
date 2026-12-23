@@ -41,6 +41,8 @@ interface S {
   pen: Pen;
   /** everything in this workspace, laid out together */
   overview: boolean;
+  /** the frames being shown full screen, which one is up, and where to go back to after */
+  presenting: { ids: string[]; n: number; cam: Cam } | null;
 }
 export interface Pen { color: string; size: number; marker: boolean; erase: boolean }
 
@@ -65,7 +67,7 @@ export const useStudio = create<S>(() => ({
   loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], guide: null, filled: false,
-  pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
+  pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false, presenting: null,
 }));
 const get = useStudio.getState, set = useStudio.setState;
 

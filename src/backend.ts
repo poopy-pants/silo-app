@@ -119,6 +119,9 @@ export interface Backend {
   showLibrary(): Promise<void>;
   /** for the parts of the window the system draws */
   setTheme(theme: 'dark' | 'light'): void;
+  /** the whole screen, or back to a window */
+  fullscreen(on: boolean): Promise<void>;
+  isFullscreen(): Promise<boolean>;
   screenshotReady(): Promise<void>;
   finishSelfTest(r: SelfTest): Promise<void>;
 }
@@ -242,6 +245,8 @@ const desktop: Backend = {
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
   setTheme: (theme) => void getCurrentWindow().setTheme(theme).catch(() => {}),
+  fullscreen: (on) => getCurrentWindow().setFullscreen(on),
+  isFullscreen: () => getCurrentWindow().isFullscreen(),
   screenshotReady: () => invoke('take_screenshot'),
   finishSelfTest: (result) => invoke('finish_self_test', { result }),
 };
@@ -554,6 +559,8 @@ function browser(): Backend {
     onSettings: () => {},
     showLibrary: async () => {},
     setTheme: () => {},
+    fullscreen: async (on) => { if (on) await document.documentElement.requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); },
+    isFullscreen: async () => !!document.fullscreenElement,
     screenshotReady: async () => { if (inApp) await invoke('take_screenshot'); },
     async finishSelfTest(r) {
       if (inApp) return invoke('finish_self_test', { result: r });

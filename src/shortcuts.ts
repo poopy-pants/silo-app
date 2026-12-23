@@ -24,6 +24,7 @@ export function useShortcuts() {
     let wait = 0, pasting = 0;
     const down = (e: KeyboardEvent) => {
       if (e.key === (isMac ? 'Meta' : 'Control')) { clearTimeout(wait); wait = window.setTimeout(() => setHints(true), 350); }
+      if (useStudio.getState().presenting) return; // it has its own
       const s = useStore.getState();
       const combo = comboOf(e), act = actionFor(combo);
       // on the canvas, only the library's own windows answer to keys (and the switch back); the canvas has its own
