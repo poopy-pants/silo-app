@@ -4,6 +4,7 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { Viewer } from './Viewer';
 import { DocEditor } from './DocEditor';
+import { Guide } from './Guide';
 import { Search } from './Search';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
@@ -20,7 +21,7 @@ function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      if (!s.open || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
@@ -59,7 +60,7 @@ function useKeys() {
     // pasting: a colour becomes a swatch, pictures go in the library and onto the canvas, words become a note
     const paste = async (e: ClipboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
+      if (!s.open || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
       e.preventDefault();
       const b = stageBox(), c = s.cam;
       if (!b) return;
@@ -122,6 +123,7 @@ export function Studio() {
       <Viewer />
       <DocEditor />
       <Search />
+      <Guide />
     </div>
   );
 }

@@ -168,7 +168,7 @@ function Count({ icon, n, what, less, more }: { icon: React.ReactNode; n: number
 export function Rail() {
   const tool = useStudio((s) => s.tool);
   return (
-    <div className={`rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [transform:translate3d(0,-50%,0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
+    <div data-guide="tools" className={`rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [transform:translate3d(0,-50%,0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       {TOOLS.map((t) => (
         <Btn big key={t.id} title={`${t.label} (${t.key})`} on={t.id !== 'image' && tool === t.id}
@@ -303,10 +303,10 @@ export function TopBar() {
       <div className="-mr-1 flex items-center">
       <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
       <Btn tight title="Everything in this workspace, side by side (O)" on={overview} onClick={() => useStudio.setState({ overview: !overview, selection: [], editing: null })}><LayoutDashboard size={16} strokeWidth={2} /></Btn>
-      <button title="Share this board, or open one" aria-label="Share" aria-haspopup="menu" onClick={shareMenu} className="grid size-7 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Share size={16} strokeWidth={2} /></button>
+      <button data-guide="share" title="Share this board, or open one" aria-label="Share" aria-haspopup="menu" onClick={shareMenu} className="grid size-7 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Share size={16} strokeWidth={2} /></button>
       <Btn tight title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={2} className={past ? '' : 'opacity-30'} /></Btn>
       <Btn tight title={`Redo (⇧${mod}Z)`} onClick={redo}><Redo2 size={16} strokeWidth={2} className={future ? '' : 'opacity-30'} /></Btn>
-      <button title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
+      <button data-guide="library" title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
         <Library size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
       </button>
       <Btn tight title={`Settings (${mod},)`} onClick={() => configure('general')}><Settings size={16} strokeWidth={2} /></Btn>

@@ -10,6 +10,8 @@ export type Tool = 'select' | Kind;
 type Saving = 'saved' | 'saving' | 'failed';
 
 interface S {
+  /** which pointer of the canvas's tutorial shows; `filled`: this is the first look at the welcome canvas */
+  guide: number | null; filled: boolean;
   loaded: string | null;
   /** Studio is showing; otherwise the library is */
   open: boolean;
@@ -60,12 +62,16 @@ export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
-  saving: 'saved', past: [], future: [],
+  saving: 'saved', past: [], future: [], guide: null, filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
 const get = useStudio.getState, set = useStudio.setState;
 
 // ---------------------------------------------------------------- loading and saving
+
+/** The canvas's few pointers: the first time it opens filled with examples, or when asked for. */
+export const startGuide = () => set({ guide: 0, open: true, selection: [], editing: null, tool: 'select', overview: false, viewing: null, writing: null });
+export const endGuide = () => { set({ guide: null, filled: false }); prefs.guided = true; keepPrefs(); };
 
 export async function loadStudio(library: string, pics: Item[] = []) {
   let doc = blank();
@@ -73,7 +79,7 @@ export async function loadStudio(library: string, pics: Item[] = []) {
     const text = await backend.studioRead();
     if (text) { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; }
     // a library with no canvas yet starts on the welcome one
-    else doc = welcomeDoc(HOME, blank, pics);
+    else { doc = welcomeDoc(HOME, blank, pics); set({ filled: !prefs.guided }); }
   } catch { /* a new one */ }
   // back in the workspace (or folder) you were in last
   const space = prefs.space && doc.spaces[prefs.space] ? prefs.space as string : HOME;

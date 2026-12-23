@@ -418,7 +418,7 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
                   }}
                   className={`block w-full min-w-0 resize-none overflow-hidden bg-transparent text-title leading-[1.4] outline-none placeholder:opacity-30 ${t.done ? 'line-through opacity-50' : ''}`} />
               ) : <span className={`min-w-0 whitespace-pre-wrap break-words text-title leading-[1.4] ${t.done ? 'line-through opacity-50' : ''}`}>{t.text || <span className="opacity-30">Something to do</span>}</span>}
-              {due ? <span data-due className={`mt-1 flex items-center gap-1 text-label leading-none ${due.late && !t.done ? 'font-medium text-danger' : 'text-(--s-muted)'} ${t.done ? 'opacity-60' : ''}`}><CalendarDays size={12} strokeWidth={1.7} className="shrink-0" />{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
+              {due ? <span data-due className={`mt-1 text-label leading-none ${due.late && !t.done ? 'font-medium text-danger' : 'text-(--s-muted)'} ${t.done ? 'opacity-60' : ''}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
               </div>
               {/* on hover: a due date, take it away, drag it into order */}
               <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100" onPointerDown={stop} onDoubleClick={stop}>

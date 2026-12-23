@@ -5,7 +5,7 @@ import { endTour, useStore } from '../store';
 import type { Mode, Rect } from '../types';
 import { useSize } from './bits';
 
-interface Step { title: string; text: string; at?: string; mode?: Mode }
+export interface Step { title: string; text: string; at?: string; mode?: Mode }
 export const TOUR: Step[] = [
   { title: 'Add images', text: 'Drop images, videos or PDFs anywhere in the window, from your computer or a web page. You can paste them too, or press +.', at: '[data-hud="sidebar"] [title="Add"]', mode: 'grid' },
   { title: 'Open one', text: 'Click an image to see it full size, and click again to go back. Right-click it for tags, favourites and more.', at: '[data-hud="grid"] [data-id]', mode: 'grid' },
@@ -19,7 +19,7 @@ export const TOUR: Step[] = [
 export function Tour() {
   const n = useStore((s) => s.tour);
   if (n === null) return null;
-  return n < 0 ? <Welcome /> : <Coach n={Math.min(n, TOUR.length - 1)} />;
+  return n < 0 ? <Welcome /> : <Coach steps={TOUR} n={Math.min(n, TOUR.length - 1)} to={(n) => useStore.setState({ tour: n })} end={endTour} />;
 }
 
 const LEAVE = 320;
@@ -48,13 +48,14 @@ function Welcome() {
 
 const CARD = 330, GAP = 18, EDGE = 16;
 
-function Coach({ n }: { n: number }) {
-  const step = TOUR[n], last = n === TOUR.length - 1;
+/** One pointer of a tutorial: a light on the part it's about, and a card beside it. */
+export function Coach({ steps, n, to: turn, end }: { steps: Step[]; n: number; to: (n: number) => void; end: () => void }) {
+  const step = steps[n], last = n === steps.length - 1;
   const size = useSize();
   const card = useRef<HTMLDivElement>(null), next = useRef<HTMLButtonElement>(null);
   const [spot, setSpot] = useState<Rect | null>(null);
   const [high, setHigh] = useState(190);
-  const go = (to: number) => (to >= TOUR.length ? endTour() : useStore.setState({ tour: Math.max(0, to) }));
+  const go = (to: number) => (to >= steps.length ? end() : turn(Math.max(0, to)));
 
   useLayoutEffect(() => {
     if (step.mode) useStore.setState({ mode: step.mode, tool: 'select' });
@@ -77,7 +78,7 @@ function Coach({ n }: { n: number }) {
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
-      if (e.key === 'Escape') return endTour();
+      if (e.key === 'Escape') return end();
       go(n + (e.key === 'ArrowLeft' ? -1 : 1));
     };
     addEventListener('keydown', key, true);
@@ -104,10 +105,10 @@ function Coach({ n }: { n: number }) {
         <h2 className="text-head font-semibold">{step.title}</h2>
         <p className="mt-1.5 text-title leading-[19px] text-fg/75">{step.text.split(/\b(Grid|Canvas|Infinity)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
         <div className="mt-5 flex items-center gap-2 text-body">
-          <span className="flex flex-1 gap-1.5" aria-label={`${n + 1} of ${TOUR.length}`}>
-            {TOUR.map((t, i) => <i key={t.title} className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} />)}
+          <span className="flex flex-1 gap-1.5" aria-label={`${n + 1} of ${steps.length}`}>
+            {steps.map((t, i) => <i key={t.title} className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} />)}
           </span>
-          {!last && <button onClick={endTour} className="h-8 rounded-full px-3 text-muted hover:text-fg">Skip</button>}
+          {!last && <button onClick={end} className="h-8 rounded-full px-3 text-muted hover:text-fg">Skip</button>}
           <button ref={next} onClick={() => go(n + 1)} className="h-8 rounded-full bg-accent px-4 font-medium text-(--on-accent) hover:brightness-110">{last ? 'Done' : 'Next'}</button>
         </div>
       </div>

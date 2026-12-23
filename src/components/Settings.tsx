@@ -11,6 +11,7 @@ import { AssistantsPage } from './Assistants';
 import { TagsPage } from './TagsPage';
 import { FromImage } from './Theme';
 import { below, isMac } from './bits';
+import { showStudio, startGuide } from '../studio/state';
 import { askNewLibrary } from './menus';
 import { version } from '../../package.json';
 import { checkUpdates } from './Update';
@@ -293,7 +294,7 @@ function usePages(): Page[] {
       { rows: [
         { label: 'Version', words: 'update new latest upgrade', control: <span className="flex items-center gap-2.5"><span className="text-body text-muted">Silo {version}</span>{native && <Push onClick={() => void checkUpdates(true)}>Check for updates</Push>}</span> },
         ...(native ? [flip('Look for new versions by itself', 'updates', 'Asks GitHub when Silo opens, and offers a new version when there is one.')] : []),
-        { label: 'Tutorial', words: 'tour help how', control: <Push onClick={() => startTour()}>Show again</Push> },
+        { label: 'Tutorial', words: 'tour help how', hint: 'A quick look at what’s where.', control: <><Push onClick={() => { configure(null); startGuide(); }}>Canvas</Push><Push onClick={() => { showStudio(false); startTour(); }}>Library</Push></> },
         { label: 'Library', control: <span className="truncate text-body text-muted">{info.libraryName}</span> },
         { label: 'In this library', control: <span className="text-body text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },
         { label: 'Size of its images', control: <span className="text-body text-muted">{bytes(all.reduce((a, i) => a + i.size, 0))}</span> },
