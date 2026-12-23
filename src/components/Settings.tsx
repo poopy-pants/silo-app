@@ -1,4 +1,6 @@
 /** The Settings window: pages down the left, cards of choices on the right. Only what really does something is here. */
+import { findLookalikes } from '../alike';
+import { canRead, useWords } from '../words';
 import { inStores } from '../extension';
 import { StoreButtons } from './NewExtension';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
@@ -13,7 +15,6 @@ import { AssistantsPage } from './Assistants';
 import { TagsPage } from './TagsPage';
 import { FromImage } from './Theme';
 import { below, isMac } from './bits';
-import { showStudio, startGuide } from '../studio/state';
 import { askNewLibrary } from './menus';
 import { version } from '../../package.json';
 import { checkUpdates } from './Update';
@@ -196,6 +197,7 @@ function Boards() {
 // ---------------------------------------------------------------- the pages
 
 function usePages(): Page[] {
+  const reading = useWords((w) => w.left);
   const st = useStore((s) => s.settings);
   const accent = useStore((s) => s.accent);
   const layout = useStore((s) => s.gridLayout);
@@ -264,6 +266,7 @@ function usePages(): Page[] {
         flip('Show dimensions', 'sizes'),
       ] },
       { title: 'Interface', rows: [
+        flip('Icons for Canvas and Library', 'switchIcons', 'The switch at the top shows a pencil and a picture instead of the two words.'),
         flip(`Zoom with ${isMac ? '⌘' : 'the Windows key'} and scroll`, 'scrollZoom', 'Pinching always zooms.'),
         flip('Remember scroll position', 'keepScroll', 'Coming back to a place in Grid, you are where you left off.'),
       ] },
@@ -277,7 +280,9 @@ function usePages(): Page[] {
     ], body: <><h3 className="mb-2 pl-1 text-body font-medium text-muted">Boards</h3><Boards /></> },
     { id: 'tags', label: 'Tags', icon: Tag, group: 'Library', body: <TagsPage /> },
     { id: 'importing', label: 'Importing', icon: ArrowDownToLine, group: 'Library', cards: [
-      { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.')] },
+      { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.'),
+        { label: 'Lookalikes', words: 'duplicates same twice similar clean', hint: 'The same picture more than once, in another size or quality.', control: <Push onClick={() => { configure(null); void findLookalikes(); }}>Find…</Push> }] },
+      ...(canRead() ? [{ title: 'Searching', rows: [flip('Find pictures by the words in them', 'readWords', reading ? `Reading what’s written in your pictures: ${reading} to go.` : 'Your computer reads them by itself. Nothing leaves it.')] }] : []),
       { title: 'From the browser', note: 'With the Silo browser extension, right-click any image and choose Send to Silo.', rows: [
         pick('Images sent from the browser', 'browserBoard', [['ask', 'Ask which boards'], ['none', 'Only the library'], ...useStore.getState().boards.filter((b) => !st.archived.includes(b.id)).map((b) => [b.id, b.name] as [string, string])], 'Ask shows a small card to pick boards and add tags.'),
       ] },
@@ -296,8 +301,8 @@ function usePages(): Page[] {
     { id: 'about', label: 'About', icon: Info, group: 'Silo', cards: [
       { rows: [
         { label: 'Version', words: 'update new latest upgrade', control: <span className="flex items-center gap-2.5"><span className="text-body text-muted">Silo {version}</span>{native && <Push onClick={() => void checkUpdates(true)}>Check for updates</Push>}</span> },
-        ...(native ? [flip('Look for new versions by itself', 'updates', 'Asks GitHub when Silo opens, and offers a new version when there is one.')] : []),
-        { label: 'Tutorial', words: 'tour help how', hint: 'A quick look at what’s where.', control: <><Push onClick={() => { configure(null); startGuide(); }}>Canvas</Push><Push onClick={() => { showStudio(false); startTour(); }}>Library</Push></> },
+        ...(native ? [flip('Look for new versions automatically', 'updates', 'Asks GitHub when Silo opens, and offers a new version when there is one.')] : []),
+        { label: 'Tutorial', words: 'tour help how', hint: 'A quick look at the canvas, then the library.', control: <Push onClick={() => startTour()}>Start</Push> },
         { label: 'Library', control: <span className="truncate text-body text-muted">{info.libraryName}</span> },
         { label: 'In this library', control: <span className="text-body text-muted">{images(all.filter((i) => !i.trashed && !i.missing).length)}, {boards} {boards === 1 ? 'board' : 'boards'}</span> },
         { label: 'Size of its images', control: <span className="text-body text-muted">{bytes(all.reduce((a, i) => a + i.size, 0))}</span> },

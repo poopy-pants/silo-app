@@ -5,6 +5,7 @@ import { keepCameras } from './camera';
 import { keepHandsOff, runScreenshot, runSelfTest, runWebCheck } from './checks';
 import { applyAccent } from './look';
 import { RULES } from './rules';
+import { Safely } from './components/Safely';
 import { addSamples, tidySamples } from './samples';
 import { applySettings, DEFAULTS } from './settings';
 import { absorb, checkMissing, configure, flushSaves, loadLibrary, refreshItems, startSomewhere, takeBrowserSends, startWhereLeft, useStore } from './store';
@@ -12,6 +13,7 @@ import './index.css';
 import { flushStudio } from './studio/state';
 import { takeOpened } from './studio/sharing';
 import { loadClips } from './studio/clips';
+import { keepReading } from './words';
 
 async function start() {
   applySettings(useStore.getState().settings); // light or dark, before anything shows
@@ -29,7 +31,7 @@ async function start() {
   if (info.mode === 'normal') startWhereLeft();
   useStore.subscribe((s, was) => { if (s.info?.libraryPath !== was.info?.libraryPath) void tidySamples(); });
   // Studio opens on its own canvas: Silo's welcome tour isn't shown by itself
-  createRoot(document.getElementById('root')!).render(<App />);
+  createRoot(document.getElementById('root')!).render(<Safely><App /></Safely>);
   backend.onProgress((done, total) => useStore.setState({ toast: done < total ? `Importing ${done} of ${total}…` : null }));
   backend.onChanged(() => void refreshItems());
   // images from the browser extension: the one that opened Silo, and any after
@@ -48,6 +50,7 @@ async function start() {
     void loadClips(false);
   }
   backend.onOutside(() => void absorb());
+  if (info.mode === 'normal') keepReading();
   if (info.mode === 'normal') {
     let soon = 0;
     backend.onFiles(() => { clearTimeout(soon); soon = window.setTimeout(() => void checkMissing(), 500); });

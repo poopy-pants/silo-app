@@ -1,6 +1,6 @@
 /** The app's colour, taken from a picture. */
-import { useRef } from 'react';
-import { FolderOpen, Image } from '../icons';
+import { useEffect, useRef, useState } from 'react';
+import { FolderOpen, Image, Search, X } from '../icons';
 import { backend } from '../backend';
 import { alike, liveliest, paletteOf, standout } from '../colours';
 import type { Accent } from '../look';
@@ -38,19 +38,31 @@ export function FromImage() {
 
 /** The library's pictures, newest first: one click tries a picture's colours, and another click another's. */
 function Pictures() {
-  const items = useStore((s) => s.items), file = useRef<HTMLInputElement>(null);
-  const some = Object.values(items).filter((i) => !i.trashed && !i.missing).sort((a, b) => b.addedAt - a.addedAt).slice(0, 60);
+  const items = useStore((s) => s.items), file = useRef<HTMLInputElement>(null), [q, setQ] = useState(''), box = useRef<HTMLInputElement>(null);
+  // once the menu has taken its place
+  useEffect(() => { const t = setTimeout(() => box.current?.focus({ preventScroll: true }), 60); return () => clearTimeout(t); }, []);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), all = Object.values(items).filter((i) => !i.trashed && !i.missing);
+  const some = all.filter((i) => { const hay = `${i.name} ${i.tags.join(' ')} ${i.notes ?? ''} ${i.words ?? ''}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).sort((a, b) => b.addedAt - a.addedAt).slice(0, words.length ? 200 : 60);
   return (
     <div data-pictures className="w-[288px]">
+      {all.length > 0 && (
+        <label className="mx-1 mb-1.5 mt-1 flex h-8 items-center gap-1.5 rounded-full bg-[var(--field)] px-2.5 text-body ring-1 ring-[var(--line)] focus-within:ring-ring">
+          <Search size={14} className="shrink-0 text-muted" />
+          <input ref={box} value={q} placeholder="Search names and tags" spellCheck={false} autoComplete="off" aria-label="Search pictures" onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" />
+          {q && <button aria-label="Clear" title="Clear" onClick={() => setQ('')} className="text-muted hover:text-fg"><X size={13} /></button>}
+        </label>
+      )}
       {some.length ? (
-        <div className="scroll grid max-h-[264px] grid-cols-4 gap-1.5 overflow-y-auto p-1">
+        // rows of a set height: left to work it out, a scrolling grid squeezes them into each other
+        <div className="scroll grid max-h-[278px] auto-rows-[64px] grid-cols-4 gap-1.5 overflow-y-auto p-1">
           {some.map((i) => (
-            <button key={i.id} title={i.name} aria-label={`Match ${i.name}`} onClick={() => void themeFrom(i)} className="aspect-square overflow-hidden rounded-tile bg-(--s-shade)/[0.06] outline-offset-1 outline-ring hover:outline hover:outline-2">
+            <button key={i.id} title={i.name} aria-label={`Match ${i.name}`} onClick={() => void themeFrom(i)} className="h-full min-w-0 overflow-hidden rounded-tile bg-(--s-shade)/[0.06] outline-offset-1 outline-ring hover:outline hover:outline-2">
               <img src={backend.url(i.id, 'thumb')} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
             </button>
           ))}
         </div>
-      ) : <p className="grid place-items-center gap-2 px-4 py-6 text-center text-small text-muted"><Image size={20} strokeWidth={1.6} />Your library has no pictures yet.</p>}
+      ) : <p className="grid place-items-center gap-2 px-4 py-6 text-center text-small text-muted"><Image size={20} strokeWidth={1.6} />{all.length ? `Nothing called “${q.trim()}”` : 'Your library has no pictures yet.'}</p>}
       <div className="mx-2 my-1.5 h-px bg-[var(--line)]" />
       <button onClick={() => file.current?.click()} className="flex h-9 w-full items-center gap-2.5 rounded-item px-2.5 text-left hover:bg-[var(--pill-on)]"><FolderOpen size={15} className="shrink-0 opacity-80" />From your computer…</button>
       <input ref={file} type="file" accept="image/*" aria-label="A picture from your computer" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void themeFrom(f); }} />

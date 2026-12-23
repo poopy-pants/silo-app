@@ -31,6 +31,8 @@ export interface Item {
   author?: string;
   location?: string;
   context?: string;
+  /** what's written in it; none until it's been read */
+  words?: string | null;
 }
 
 export interface Board { id: string; parentId: string | null; name: string; sort: number }

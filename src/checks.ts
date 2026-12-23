@@ -1039,11 +1039,11 @@ export async function runSelfTest() {
     parts['welcome'] = greeted && skipped && seen('[data-tour="0"]');
     const onward = () => [...document.querySelectorAll<HTMLElement>('[data-tour] button')].find((b) => ['Next', 'Done'].includes(b.textContent ?? ''));
     let points = 0, stepsSeen = 0, named3 = 0, plain3 = 0;
-    for (let i = 0; i < 12 && S().tour !== null; i++) {
+    for (let i = 0; i < 16 && S().tour !== null; i++) {
       stepsSeen++;
-      const told = document.querySelector('[data-tour] p'), bold = [...(told?.querySelectorAll('b') ?? [])];
+      const told = [...document.querySelectorAll('[data-tour] [data-told]')], bold = told.flatMap((p) => [...p.querySelectorAll('b')]);
       named3 += bold.length;
-      plain3 += (told?.textContent?.match(/\b(Grid|Canvas|Infinity|Library)\b/g)?.length ?? 0) - bold.length;
+      plain3 += (told.map((p) => p.textContent).join(' ').match(/\b(Grid|Canvas|Infinity|Library)\b/g)?.length ?? 0) - bold.length;
       if ((document.querySelector<HTMLElement>('[data-tour] > div')?.offsetWidth ?? 0) > 20) points++;
       onward()?.click();
       await wait(450);
@@ -1054,7 +1054,7 @@ export async function runSelfTest() {
     [...document.querySelectorAll<HTMLElement>('[data-tour] button')].find((b) => b.textContent === 'Skip')?.click();
     await frames(3);
     await wait(1500); // the panels it put away are back, and the images have settled
-    parts['tutorial'] = stepsSeen === 8 && points === 8 && named3 === 4 && plain3 === 0 && done && !document.querySelector('[data-tour]');
+    parts['tutorial'] = stepsSeen === 11 && points === 11 && named3 === 4 && plain3 === 0 && done && !document.querySelector('[data-tour]');
 
     // the wiggle: tilted on the way, upright at the end
     const tilt = () => Math.max(0, ...[...document.querySelectorAll<HTMLElement>('[data-hud="grid"] [data-id]')].map((el) => Math.abs(+(el.style.transform.match(/rotate\(([-\d.e]+)rad/)?.[1] ?? 0))));

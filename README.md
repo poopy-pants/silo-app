@@ -24,11 +24,13 @@
 - **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
 - **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
-- **Present it.** Put frames round your ideas and show them full screen, one after another, straight from the canvas.
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
 - **Drop anything in.** Drag files, folders or images from your browser, or paste an image, a hex code, a web address or a YouTube link.
-- **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`, on the canvas and in the library.
+- **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`, on the canvas and in the library. On a Mac or Windows, a search also finds the words written *inside* your pictures.
+- **More like this.** Right-click a picture to see others in the same spirit. **Find lookalikes** finds the same picture saved twice, so you can keep the best one.
+- **Nothing gets lost.** Silo keeps earlier versions of your canvas as you work. Go back to one in **Settings → Workspaces**, and choose how many to keep.
+- **Contact sheets.** Choose some pictures in the library and export them as separate files, as a contact sheet, or filling one page, in PDF or PNG.
 - **More than one library.** Keep a personal library on your computer and a work one in iCloud Drive or Dropbox, and switch between them.
 
 ## A quick look
@@ -61,17 +63,30 @@
    - **Windows:** the `.msi` or `.exe` file
    - **Linux:** the `.AppImage` or `.deb` file
 
+### Opening Silo the first time on a Mac
+
+Your Mac will say it can't check Silo for malware, and won't open it. That's because Silo isn't registered with Apple: a developer account costs $99 a year, and Silo is free. You only have to allow it once:
+
+1. Open the `.dmg` and drag **Silo** into **Applications**.
+2. Open Silo. When the warning shows, click **Done** (not Move to Bin).
+3. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+4. Next to the message about Silo, click **Open Anyway**. Confirm it, and enter your Mac's password if it asks.
+
+Don't see **Open Anyway**? It's only there for about an hour after you try to open Silo, so open it again and go back. Apple explains the same steps [on its support page](https://support.apple.com/en-us/102445).
+
+Only download Silo from this page. All of its code is here too, for anyone to read.
+
 ## Getting started in a minute
 
 1. Open Silo. The canvas starts with a **Welcome** workspace: one of everything, each explaining itself. Move it, change it, or delete it.
 2. Press **I** to open the library at the side, and drag a picture onto the canvas.
-3. Switch to the **Library** with **Cmd/Ctrl+2** to collect: drag images in, or press **Cmd/Ctrl+O** to import files. A short tour shows you around there.
+3. Switch to the **Library** with **Cmd/Ctrl+2** to collect: drag images in, or press **Cmd/Ctrl+O** to import files. The tutorial shows you round both the first time, and is in **Settings → About** after that.
 4. Click the workspace name at the top left to make new workspaces, or switch library.
 5. Everything you can change is in **Settings** (Cmd/Ctrl+,).
 
 ## More than one library
 
-Each library has its own pictures, boards, tags and canvas workspaces. Make a new one from the library menu (bottom of the library's sidebar, or the workspace menu on the canvas). Choose **Choose a folder…** to keep it somewhere of your own, such as iCloud Drive or Dropbox, so the same library is on every computer you use. Open a library on one computer at a time, so the cloud service never has two copies to merge.
+Each library has its own pictures, boards, tags and canvas workspaces. Make a new one from the name at the top left, on the canvas or in the library. Choose **Choose a folder…** to keep it somewhere of your own, such as iCloud Drive or Dropbox, so the same library is on every computer you use. Open a library on one computer at a time, so the cloud service never has two copies to merge.
 
 ## Tagging with an AI assistant (optional)
 
@@ -107,6 +122,7 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Enter | Open or edit what's chosen |
 | U | Up out of a folder |
 | Cmd/Ctrl+D | Duplicate |
+| Cmd/Ctrl+G, Shift+Cmd/Ctrl+G | Group, ungroup |
 | Cmd/Ctrl+0 | Show everything |
 
 **In the library**

@@ -119,7 +119,7 @@ export function DocEditor() {
   const S = 16;
   return (
     <div className={docked ? 'pointer-events-none fixed bottom-3 right-3 top-[60px] z-[21] flex w-[460px]' : 'fixed inset-0 z-[44] grid place-items-center bg-(--s-veil) p-8 backdrop-blur-[2px]'} onPointerDown={(e) => { if (!docked && e.target === e.currentTarget) close(); }}>
-      <div className={`pointer-events-auto flex max-h-full w-full flex-col overflow-hidden bg-(--s-panel) shadow-(--s-float) ${docked ? 'rounded-panel' : 'rounded-dialog'} ${docked ? '' : 'max-w-[820px]'}`}>
+      <div className={`pointer-events-auto flex max-h-full w-full flex-col overflow-hidden bg-(--s-panel) shadow-(--s-float) ${docked ? 'slide rounded-panel' : 'pop rounded-dialog'} ${docked ? '' : 'max-w-[820px]'}`}>
         <div className="flex items-center gap-2 px-6 pb-2 pt-5">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Untitled" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') page.current?.focus(); }}
             className="min-w-0 flex-1 bg-transparent text-big font-medium text-(--s-ink) outline-none placeholder:text-(--s-muted)" />

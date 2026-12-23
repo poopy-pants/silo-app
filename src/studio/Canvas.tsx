@@ -7,10 +7,10 @@ import type { Item } from '../types';
 import { Card, inkOn, isIcon, placeIn, skin } from './cards';
 import { useFits } from './Search';
 import { arrowBox, curveOf, endAt, endShape, thingAt } from './arrows';
-import { cellOf, fresh, gapOf, gridLayout, headsOf, inkVar, leastOf, LOOSE, overlap, placed, ratioOf, settleGrid, startCells, union, uid, type Doc, type El, type Rect } from './model';
+import { cellOf, fresh, gapOf, gridLayout, groupOf, headsOf, inkVar, leastOf, LOOSE, overlap, placed, ratioOf, settleGrid, shifted, startCells, union, uid, whole, type Doc, type El, type Rect } from './model';
 import { inkPath, penInk } from './extra';
 import { isBoardFile, openBoardFile } from './sharing';
-import { settle, snapMove, type Guide } from './snap';
+import { nearestFree, settle, snapMove, type Guide } from './snap';
 import { SelectionBar } from './Bars';
 import { add, onAdd, commit, enter, intoGrid, live, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
 
@@ -74,18 +74,22 @@ export function openPicture(id: string) {
 const dropArea = (g: El, doc: Doc): Rect => { const l = gridLayout(g, doc.els); return { x: g.x - l.cell / 2, y: g.y, w: l.w + l.cell * 1.5, h: l.h + l.cell }; };
 
 /** A picture from the library, put down at this point; into a grid if it's over one. */
-export function placeImage(item: Item, at: { x: number; y: number }, doc = useStudio.getState().doc) {
+/** `gather`: when it would land on something, it goes to the nearest free place beside it, magnet or no magnet. */
+export function placeImage(item: Item, at: { x: number; y: number }, doc = useStudio.getState().doc, gather = false) {
   const s = useStudio.getState();
   const w = Math.min(320, Math.max(120, item.w || 320)), h = Math.round(w * ((item.h || 1) / (item.w || 1)));
-  return place({ id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id }, at, doc);
+  return place({ id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id }, at, doc, gather);
 }
 /** Puts something ready-made down: into the grid it's let go on, or beside what's there. */
-export function place(e: El, at: { x: number; y: number }, doc: Doc) {
+export function place(e: El, at: { x: number; y: number }, doc: Doc, gather = false) {
   const s = useStudio.getState();
   let next: Doc = { ...doc, els: { ...doc.els, [e.id]: e } };
   const grid = Object.values(next.els).find((g) => g.kind === 'grid' && g.space === s.space && inRect(at, dropArea(g, next)));
   if (grid) { const size = startCells(e, cellOf(grid)); next = intoGrid(next, [e.id], grid.id, slotIn(grid, next, at, size)); }
-  else next = beside(next, e.id);
+  else if (gather) {
+    const rs = placed(next.els, e.space), to = nearestFree(rs[e.id], Object.entries(rs).filter(([x]) => x !== e.id && next.els[x]?.kind !== 'frame').map(([, r]) => r));
+    next = { ...next, els: { ...next.els, [e.id]: { ...e, x: Math.round(to.x), y: Math.round(to.y) } } };
+  } else next = beside(next, e.id);
   return { next, id: e.id };
 }
 /** With the magnet on, something new that lands on something else slides off to lie beside it. */
@@ -115,7 +119,6 @@ type Drag =
 export function Canvas() {
   const stage = useRef<HTMLDivElement>(null);
   const { doc, space, cam, selection, editing, tool, magnet } = useStudio();
-  const presenting = useStudio((s) => !!s.presenting);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [panning, setPanning] = useState(false);
   /** a stroke being drawn with the pen, in the space's coordinates */
@@ -200,12 +203,19 @@ export function Canvas() {
     addEventListener('pointermove', move); addEventListener('pointerup', upp);
   };
 
+  /** What a click on this chooses: its whole group, or from inside the group just this. */
+  const picked = (s: { doc: Doc; selection: string[] }, id: string) => {
+    const g = groupOf(s.doc.els, s.selection);
+    return g?.how === 'part' && g.ids.includes(id) ? [id] : whole(s.doc.els, [id]);
+  };
+
   /** On an arrow: choose it; dragging moves its loose ends. Its handles move one end, or bend it. */
   const onArrow = (e: React.PointerEvent, id: string, part: 'body' | 'from' | 'to' | 'bend') => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const s = useStudio.getState();
     if (s.tool === 'arrow') return drawArrow(e);
+    if (part === 'body' && s.doc.els[id]?.group && picked(s, id).length > 1) return onEl(e, id);
     if (part === 'body' && e.shiftKey) return select(s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id]);
     if (!s.selection.includes(id) || part === 'body') select([id]);
     const d0 = s.doc, a = d0.els[id], rs = placed(d0.els, s.space), p0 = toWorld(e.clientX, e.clientY), c0 = curveOf(a, rs);
@@ -300,7 +310,9 @@ export function Canvas() {
       const r = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) };
       setDrag({ kind: 'marquee', r });
       const all = useStudio.getState().doc.els, rs = placed(all, useStudio.getState().space);
-      select([...new Set([...keep, ...Object.keys(rs).filter((id) => !all[id]?.in && (all[id]?.kind === 'frame' ? inside(rs[id], r) : overlap(r, rs[id])))])]);
+      // arrows that aren't stuck to something at both ends, too: the others follow by themselves
+      const loose = Object.values(all).filter((a) => a.kind === 'arrow' && a.space === useStudio.getState().space && !(a.from?.el && a.to?.el));
+      select(whole(all, [...new Set([...keep, ...Object.keys(rs).filter((id) => !all[id]?.in && (all[id]?.kind === 'frame' ? inside(rs[id], r) : overlap(r, rs[id]))), ...loose.filter((a) => inside(arrowBox(a, rs), r)).map((a) => a.id)])]));
     };
     const upp = () => { setDrag(null); removeEventListener('pointermove', move); removeEventListener('pointerup', upp); };
     addEventListener('pointermove', move); addEventListener('pointerup', upp);
@@ -318,10 +330,10 @@ export function Canvas() {
     if (s.tool !== 'select' && s.tool !== 'image') return; // the canvas puts the tool's thing down
     e.stopPropagation();
     (document.activeElement as HTMLElement | null)?.blur?.();
-    const was = s.selection;
+    const was = s.selection, mine = picked(s, id);
     let chosen = was;
-    if (e.shiftKey) chosen = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
-    else if (!was.includes(id)) chosen = [id];
+    if (e.shiftKey) chosen = was.includes(id) ? was.filter((x) => !mine.includes(x)) : [...was, ...mine];
+    else if (!was.includes(id)) chosen = mine;
     select(chosen);
     if (e.shiftKey && !chosen.includes(id)) return;
     const doc0 = useStudio.getState().doc, rs0 = placed(doc0.els, s.space);
@@ -337,7 +349,7 @@ export function Canvas() {
     // frames are lined up with, never pushed off
     const solid = Object.entries(rs0).filter(([x]) => !carried.has(x) && doc0.els[x]?.kind !== 'frame').map(([, r]) => r);
     const box0 = union(ids.map((x) => rs0[x]).filter(Boolean)) ?? { x: p0x(), y: 0, w: 0, h: 0 };
-    const hasGrid = ids.some((x) => LOOSE.includes(doc0.els[x].kind));
+    const hasGrid = ids.some((x) => LOOSE.includes(doc0.els[x].kind) || doc0.els[x].kind === 'arrow');
     const hasFrame = ids.some((x) => doc0.els[x].kind === 'frame');
     let state: Drag | null = null;
     const move = (m: PointerEvent) => {
@@ -364,8 +376,8 @@ export function Canvas() {
       removeEventListener('pointermove', move); removeEventListener('pointerup', upp);
       setDrag(null);
       if (!state || state.kind !== 'move') {
-        // a click on one of several chosen: just that one
-        if (!u.shiftKey && was.includes(id) && was.length > 1) select([id]);
+        // a click on one of several chosen: just that one, or its group
+        if (!u.shiftKey && was.includes(id) && was.length > 1) select(mine);
         return;
       }
       const { dx, dy, grid, slot } = state;
@@ -382,21 +394,20 @@ export function Canvas() {
         outOfGrids(els, leaving);
         for (const x of ids) {
           const el = els[x], r = rs0[x];
-          if (el.kind === 'arrow') { const sh = (end?: El['from']) => (end && !end.el ? { x: Math.round(end.x + dx), y: Math.round(end.y + dy) } : end); els[x] = { ...el, from: sh(el.from), to: sh(el.to) }; }
-          else if (leaving.includes(x)) {
+          if (leaving.includes(x)) {
             // a picture out of a grid is itself again: its own shape, not the cell's
             const it = el.kind === 'image' && el.item ? useStore.getState().items[el.item] : undefined;
             const h = it?.w ? Math.round(r.w * (it.h / it.w)) : Math.round(r.h);
             els[x] = { ...el, x: Math.round(r.x + dx), y: Math.round(r.y + dy), w: Math.round(r.w), h, z: z++, ...(it ? { crop: undefined } : {}) };
           }
-          else els[x] = { ...el, x: Math.round(el.x + dx), y: Math.round(el.y + dy) };
+          else els[x] = shifted(el, dx, dy);
         }
         next = { ...doc0, els };
         if (useStudio.getState().magnet && !u.altKey && !hasFrame) {
           // let go on top of something: it slides off to lie beside it
           const rs = placed(next.els, s.space), box = union(ids.map((x) => rs[x]).filter(Boolean))!;
           const st = settle(box, solid);
-          if (st.dx || st.dy) for (const x of ids) next.els[x] = { ...next.els[x], x: next.els[x].x + st.dx, y: next.els[x].y + st.dy };
+          if (st.dx || st.dy) for (const x of ids) next.els[x] = shifted(next.els[x], st.dx, st.dy);
         }
       }
       commit(next);
@@ -457,7 +468,7 @@ export function Canvas() {
   const onGroupSize = (e: React.PointerEvent, dir: string) => {
     e.stopPropagation();
     const d0 = useStudio.getState().doc, ids = useStudio.getState().selection.filter((x) => d0.els[x] && !d0.els[x].in && !d0.els[x].locked);
-    const rs = placed(d0.els, useStudio.getState().space), box = union(ids.map((x) => rs[x]).filter(Boolean));
+    const rs = placed(d0.els, useStudio.getState().space), box = union(ids.map((x) => (d0.els[x].kind === 'arrow' ? arrowBox(d0.els[x], rs) : rs[x])).filter(Boolean));
     if (!box || ids.length < 2) return;
     const L = dir.includes('w'), T = dir.includes('n');
     const ax = L ? box.x + box.w : box.x, ay = T ? box.y + box.h : box.y, p0 = toWorld(e.clientX, e.clientY);
@@ -466,11 +477,12 @@ export function Canvas() {
       const q = toWorld(m.clientX, m.clientY);
       const sx = (box.w + (L ? p0.x - q.x : q.x - p0.x)) / box.w, sy = (box.h + (T ? p0.y - q.y : q.y - p0.y)) / box.h;
       // no smaller than the first of them can go
-      const least = Math.max(0.1, ...ids.map((id) => Math.min(1, leastOf(d0.els[id])[0] / Math.max(1, d0.els[id].w))));
+      const least = Math.max(0.1, ...ids.filter((id) => d0.els[id].kind !== 'arrow').map((id) => Math.min(1, leastOf(d0.els[id])[0] / Math.max(1, d0.els[id].w))));
       const s = Math.max(least, sx, sy);
       const els = { ...d0.els };
       for (const id of ids) {
         const el = d0.els[id], at = (v: number, a: number) => Math.round(a + (v - a) * s);
+        if (el.kind === 'arrow') { const to = (end?: El['from']) => (end && !end.el ? { ...end, x: at(end.x, ax), y: at(end.y, ay) } : end); els[id] = { ...el, from: to(el.from), to: to(el.to), ...(el.bend ? { bend: Math.round(el.bend * s) } : {}) }; continue; }
         const next: El = { ...el, x: at(el.x, ax), y: at(el.y, ay), w: Math.round(el.w * s), h: Math.round(el.h * s) };
         if (el.kind === 'text') next.size = Math.max(6, Math.round((el.size ?? 28) * s * 10) / 10);
         if (el.kind === 'grid') next.cell = Math.max(24, Math.round(cellOf(el) * s));
@@ -493,7 +505,7 @@ export function Canvas() {
       const k = cam.k;
       return (
         <div data-edge="se" title="Drag to change how many cells it covers"
-          className={`pointer-events-auto absolute z-10 ${selection.includes(el.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}
+          className={`pointer-events-auto absolute z-10 ${together?.how === 'all' && selection.includes(el.id) ? 'hidden' : selection.includes(el.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}
           style={{ right: -3 / k, bottom: -3 / k, width: 16 / k, height: 16 / k, cursor: 'nwse-resize' }}
           onPointerDown={(ev) => { if (ev.button === 0) onSize(ev, el.id, 'se'); }}>
           <div className="absolute rounded-br-[6px] border-white" style={{ right: 3 / k, bottom: 3 / k, width: 10 / k, height: 10 / k, borderRightWidth: 2.5 / k, borderBottomWidth: 2.5 / k, filter: 'drop-shadow(0 0 1.5px rgb(0 0 0 / 0.6))' }} />
@@ -567,14 +579,16 @@ export function Canvas() {
     const isLight = f.color ? inkOn(f.color) !== '#fff' : true; // without a colour of its own a frame is light, in either theme
     return isLight === light ? undefined : isLight ? 'light' : 'dark';
   };
+  const lively = moving ? Object.fromEntries(Object.entries(rects).map(([id, r]) => [id, doc.els[id] ? shown(doc.els[id]) ?? r : r])) : rects;
+  const slid = (end?: El['from']) => (end && !end.el && drag?.kind === 'move' ? { ...end, x: end.x + drag.dx, y: end.y + drag.dy } : end);
+  const together = groupOf(doc.els, selection);
   const chosenBox = union(selection.map((id) => (doc.els[id]?.kind === 'arrow' ? arrowBox(doc.els[id], rects) : doc.els[id] ? shown(doc.els[id]) : null)).filter(Boolean) as Rect[]);
 
   return (
     <div
       ref={stage}
       data-studio-stage
-      data-presenting={presenting || undefined}
-      className={`absolute inset-x-0 bottom-0 ${presenting ? 'top-0' : 'top-12'}`}
+      className={`absolute inset-x-0 bottom-0 top-12`}
       style={{ cursor: panning ? 'grabbing' : tool === 'ink' ? (pen.erase ? ERASER : 'crosshair') : tool !== 'select' && tool !== 'image' ? PLACE : 'default', background: 'var(--s-paper)' }}
       onPointerDown={onStage}
       onDragOver={onDragOver}
@@ -586,8 +600,11 @@ export function Canvas() {
           const r = shown(el);
           if (!r) return null;
           const lifted = moving?.has(el.id) || (el.in && moving?.has(el.in));
-          const isChosen = selection.includes(el.id), icon = isIcon(el);
-          const box = isChosen ? <div data-chrome className="pointer-events-none absolute" style={{ borderRadius: el.kind === 'grid' || icon ? 6 : `calc(var(--r, var(--s-corner)) + ${3 / cam.k}px)`, inset: (icon ? -6 : -3) / cam.k, boxShadow: `0 0 0 ${1.5 / cam.k}px var(--s-outline)` }} />
+          // a whole group has one line round it, not one round each
+          const isChosen = selection.includes(el.id) && together?.how !== 'all', icon = isIcon(el);
+          // a picture with words under it: the line goes round both, and the caption draws it (it knows how tall it is)
+          const captioned = el.kind === 'image' && !el.in && (!!el.caption || editing === el.id);
+          const box = captioned ? null : isChosen ? <div data-chrome className="pointer-events-none absolute" style={{ borderRadius: el.kind === 'grid' || icon ? 6 : `calc(var(--r, var(--s-corner)) + ${3 / cam.k}px)`, inset: (icon ? -6 : -3) / cam.k, boxShadow: `0 0 0 ${1.5 / cam.k}px var(--s-outline)` }} />
             : icon && tool === 'select' ? <div data-chrome className="pointer-events-none absolute opacity-0 group-hover:opacity-50" style={{ borderRadius: 6, inset: -6 / cam.k, boxShadow: `0 0 0 ${1 / cam.k}px var(--s-outline)` }} /> : null;
           return (
             <div
@@ -595,13 +612,15 @@ export function Canvas() {
               data-el={el.id}
               data-kind={el.kind}
               data-on={el.kind === 'frame' ? undefined : onAt(r.x + r.w / 2, r.y + r.h / 2)}
-              className={`group absolute ${el.kind !== 'grid' && !icon && !isChosen && tool === 'select' ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-outline)/50' : ''}`}
+              data-ring={captioned ? (isChosen ? 'chosen' : tool === 'select' ? 'hover' : undefined) : undefined}
+              className={`group absolute ${el.kind !== 'grid' && !icon && !captioned && !isChosen && tool === 'select' ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-outline)/50' : ''}`}
               style={{
                 left: r.x, top: r.y, width: r.w, height: el.kind === 'text' ? undefined : r.h, minHeight: el.kind === 'text' ? r.h : undefined,
                 zIndex: lifted ? 100000 + el.z : el.in ? (doc.els[el.in]?.z ?? 0) * 1 + 0.5 : el.z,
                 transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease',
                 opacity: lifted && drag?.kind === 'move' && drag.grid ? 0.6 : fitting && !fitting.has(el.id) ? 0.12 : 1,
                 ...skin(el),
+                ...(captioned ? { ['--o' as string]: `${1 / cam.k}px` } : {}),
                 ...(el.in ? { ['--r' as string]: doc.els[el.in]?.radius != null ? `${doc.els[el.in].radius}px` : 'var(--s-corner)', borderRadius: 'var(--r)' } : {}),
                 // a grid is taken by its heading; what's in it, each on its own
                 // a frame by its name, a drawing by its line: around them, the canvas
@@ -610,6 +629,8 @@ export function Canvas() {
               onPointerDown={(e) => onEl(e, el.id)}
               onDoubleClick={(e) => {
                 e.stopPropagation();
+                // on a group: into it, to choose or move one thing; again opens that thing
+                if (together?.how === 'all' && together.ids.includes(el.id)) return select([el.id]);
                 if (el.kind === 'folder' && el.open) return enter(el.open);
                 if (el.kind === 'image' && el.item && useStore.getState().items[el.item]) return openPicture(el.item);
                 if (el.kind === 'doc') return useStudio.setState({ writing: el.id, selection: [el.id] });
@@ -620,7 +641,7 @@ export function Canvas() {
               <Card e={el} r={r} editing={editing === el.id} chrome={icon ? <>{edges(el)}{box}</> : null} />
               {icon ? null : edges(el)}
               {icon ? null : box}
-              {el.locked && isChosen ? <div className="pointer-events-none absolute right-1 top-1 rounded-[4px] bg-black/60 px-1 text-label text-white">locked</div> : null}
+              {el.locked && selection.includes(el.id) ? <div className="pointer-events-none absolute right-1 top-1 rounded-[4px] bg-black/60 px-1 text-label text-white">locked</div> : null}
             </div>
           );
         })}
@@ -635,7 +656,8 @@ export function Canvas() {
         {/* arrows, over everything; only their lines take clicks */}
         <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" style={{ zIndex: 150000, opacity: fitting ? 0.15 : 1 }} width="1" height="1">
           {here.filter((a) => a.kind === 'arrow').map((a) => {
-            const c = curveOf(a, rects), chosen = selection.includes(a.id), w = 2 / Math.max(0.5, Math.min(cam.k, 1.5)), col = inkVar(a.color);
+            // while things are moved, their arrows go along
+            const c = curveOf(drag?.kind === 'move' && moving?.has(a.id) ? { ...a, from: slid(a.from), to: slid(a.to) } : a, lively), chosen = selection.includes(a.id), w = 2 / Math.max(0.5, Math.min(cam.k, 1.5)), col = inkVar(a.color);
             return (
               <g key={a.id} data-arrow={a.id} data-on={onAt(c.mid.x, c.mid.y)}>
                 <path d={c.d} fill="none" stroke="transparent" strokeWidth={16 / cam.k} style={{ pointerEvents: 'stroke', cursor: 'pointer' }} onPointerDown={(ev) => onArrow(ev, a.id, 'body')} />
@@ -650,7 +672,7 @@ export function Canvas() {
                     </>
                   );
                 })()}
-                {chosen && !a.locked && !drag ? (
+                {chosen && selection.length === 1 && !a.locked && !drag ? (
                   <>
                     {(['from', 'to'] as const).map((k) => { const pt = k === 'from' ? c.s : c.e; return (
                       <circle key={k} cx={pt.x} cy={pt.y} r={5 / cam.k} fill="white" stroke="var(--s-select)" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'all', cursor: 'move' }} onPointerDown={(ev) => onArrow(ev, a.id, k)} />
@@ -662,9 +684,14 @@ export function Canvas() {
             );
           })}
         </svg>
+        {/* inside a group: where it is, faintly */}
+        {together?.how === 'part' && !drag && !editing ? (() => {
+          const b = union(together.ids.map((id) => (doc.els[id].kind === 'arrow' ? arrowBox(doc.els[id], rects) : shown(doc.els[id]))).filter(Boolean) as Rect[]);
+          return b ? <div data-in-group className="pointer-events-none absolute z-[199999] rounded-[3px] border-dashed border-(--s-outline)/50" style={{ left: b.x - 8 / cam.k, top: b.y - 8 / cam.k, width: b.w + 16 / cam.k, height: b.h + 16 / cam.k, borderWidth: 1 / cam.k }} /> : null;
+        })() : null}
         {/* several chosen: one box round them all, with corners to scale them together */}
-        {selection.length > 1 && chosenBox && !drag && !editing && selection.every((id) => doc.els[id] && !doc.els[id].in && doc.els[id].kind !== 'arrow') ? (
-          <div className="pointer-events-none absolute z-[200000] rounded-[3px] border border-dashed border-(--s-select)/70" style={{ left: chosenBox.x - 6 / cam.k, top: chosenBox.y - 6 / cam.k, width: chosenBox.w + 12 / cam.k, height: chosenBox.h + 12 / cam.k, borderWidth: 1 / cam.k }}>
+        {selection.length > 1 && chosenBox && !drag && !editing && selection.every((id) => doc.els[id] && !doc.els[id].in) && selection.some((id) => doc.els[id].kind !== 'arrow') ? (
+          <div data-group={together?.how} className={`pointer-events-none absolute z-[200000] rounded-[3px] border ${together?.how === 'all' ? 'border-(--s-select)' : 'border-dashed border-(--s-select)/70'}`} style={{ left: chosenBox.x - 6 / cam.k, top: chosenBox.y - 6 / cam.k, width: chosenBox.w + 12 / cam.k, height: chosenBox.h + 12 / cam.k, borderWidth: 1 / cam.k }}>
             {(['nw', 'ne', 'sw', 'se'] as const).map((d) => (
               <div key={d} data-group-corner={d} className="pointer-events-auto absolute rounded-[2px] border border-(--s-select) bg-white"
                 style={{ width: 9 / cam.k, height: 9 / cam.k, borderWidth: 1.5 / cam.k, [d.includes('n') ? 'top' : 'bottom']: -5 / cam.k, [d.includes('w') ? 'left' : 'right']: -5 / cam.k, cursor: d === 'nw' || d === 'se' ? 'nwse-resize' : 'nesw-resize' }}

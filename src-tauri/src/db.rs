@@ -56,6 +56,9 @@ pub struct Item {
     pub location: String,
     #[serde(default)]
     pub context: String,
+    /// the words written in it; none until it's been read
+    #[serde(default)]
+    pub words: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -185,6 +188,10 @@ pub fn open(path: &Path) -> Result<Connection> {
             db.execute_batch(&format!("ALTER TABLE items ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"))?;
         }
     }
+    // and from before the words in pictures were read
+    if db.prepare("SELECT words FROM items LIMIT 0").is_err() {
+        db.execute_batch("ALTER TABLE items ADD COLUMN words TEXT")?;
+    }
     // and from before YouTube
     if db.prepare("SELECT embed FROM items LIMIT 0").is_err() {
         db.execute_batch("ALTER TABLE items ADD COLUMN embed TEXT NOT NULL DEFAULT ''")?;
@@ -213,7 +220,7 @@ fn rows<T>(db: &Connection, sql: &str, f: impl Fn(&rusqlite::Row) -> Result<T>) 
 }
 
 pub fn items(db: &Connection) -> Result<Vec<Item>> {
-    rows(db, "SELECT id,name,path,thumb,ext,width,height,size,storage,folder_id,favorite,trashed,annotation,tags,colors,added_at,source_url,crop,cropped,page,pages,duration,embed,author,location,context FROM items ORDER BY added_at, rowid", |r| {
+    rows(db, "SELECT id,name,path,thumb,ext,width,height,size,storage,folder_id,favorite,trashed,annotation,tags,colors,added_at,source_url,crop,cropped,page,pages,duration,embed,author,location,context,words FROM items ORDER BY added_at, rowid", |r| {
         let path: String = r.get(2)?;
         let storage: String = r.get(8)?;
         let list = |s: String| serde_json::from_str(&s).unwrap_or_default();
@@ -245,6 +252,7 @@ pub fn items(db: &Connection) -> Result<Vec<Item>> {
             author: r.get(23)?,
             location: r.get(24)?,
             context: r.get(25)?,
+            words: r.get(26)?,
         })
     })
 }
@@ -295,9 +303,15 @@ pub fn save_order(db: &Connection, place: &str, ids: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// What cropping, or choosing another page, changes.
+/// The words written in a picture, once it's been read; '' when there are none.
+pub fn set_words(db: &Connection, id: &str, words: &str) -> Result<()> {
+    db.execute("UPDATE items SET words=?2 WHERE id=?1", params![id, words])?;
+    Ok(())
+}
+
+/// What cropping, or choosing another page, changes: its words are read again after.
 pub fn set_picture(db: &Connection, i: &Item) -> Result<()> {
-    db.execute("UPDATE items SET crop=?2,cropped=?3,thumb=?4,width=?5,height=?6,size=?7,colors=?8,page=?9,pages=?10,duration=?11 WHERE id=?1",
+    db.execute("UPDATE items SET crop=?2,cropped=?3,thumb=?4,width=?5,height=?6,size=?7,colors=?8,page=?9,pages=?10,duration=?11,words=NULL WHERE id=?1",
         params![i.id, i.crop, i.cropped, i.thumb, i.w, i.h, i.size as i64, serde_json::to_string(&i.colors).unwrap(), i.page, i.pages, i.duration])?;
     Ok(())
 }

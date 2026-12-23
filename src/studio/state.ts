@@ -4,15 +4,17 @@ import { useStore } from '../store';
 import { insideSpaces, welcome, welcomeDoc } from './starter';
 import type { Item } from '../types';
 import { backend } from '../backend';
-import { blank, cellOf, cellsOf, fresh, GG, gridLayout, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, uid, within, type Cam, type Cells, type Doc, type El, type Kind } from './model';
+import { blank, cellOf, cellsOf, fresh, GG, gridLayout, groupOf, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, uid, within, type Cam, type Cells, type Doc, type El, type Kind } from './model';
 
 export type Tool = 'select' | Kind;
 type Saving = 'saved' | 'saving' | 'failed';
 
 interface S {
-  /** which pointer of the canvas's tutorial shows; `filled`: this is the first look at the welcome canvas */
-  guide: number | null; filled: boolean;
+  /** this is the first look at the welcome canvas: the tutorial shows by itself */
+  filled: boolean;
   loaded: string | null;
+  /** the canvas's file is there but can't be read ('cloud', 'gone', 'damaged', or in words): nothing is saved until it can */
+  trouble: string | null;
   /** Studio is showing; otherwise the library is */
   open: boolean;
   doc: Doc;
@@ -41,8 +43,6 @@ interface S {
   pen: Pen;
   /** everything in this workspace, laid out together */
   overview: boolean;
-  /** the frames being shown full screen, which one is up, and where to go back to after */
-  presenting: { ids: string[]; n: number; cam: Cam } | null;
 }
 export interface Pen { color: string; size: number; marker: boolean; erase: boolean }
 
@@ -59,35 +59,38 @@ export interface CanvasPrefs {
   corners: number;
   /** new link cards show the website's picture */
   linkPics: boolean;
+  /** how many earlier versions of the canvas are kept, at most */
+  versions: number;
 }
-export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8, linkPics: true };
+export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8, linkPics: true, versions: 20 };
 
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
-  loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
+  loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
-  saving: 'saved', past: [], future: [], guide: null, filled: false,
-  pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false, presenting: null,
+  saving: 'saved', past: [], future: [], filled: false,
+  pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
 const get = useStudio.getState, set = useStudio.setState;
 
 // ---------------------------------------------------------------- loading and saving
 
-/** The canvas's few pointers: the first time it opens filled with examples, or when asked for. */
-export const startGuide = () => set({ guide: 0, open: true, selection: [], editing: null, tool: 'select', overview: false, viewing: null, writing: null });
-export const endGuide = () => { set({ guide: null, filled: false }); prefs.guided = true; keepPrefs(); };
+/** Nothing open or chosen, for the tutorial to point at things. */
+export const calmDown = () => set({ selection: [], editing: null, tool: 'select', overview: false, viewing: null, writing: null });
+/** The tutorial has been seen or skipped: it only comes back when asked for. */
+export const guided = () => { set({ filled: false }); prefs.guided = true; keepPrefs(); };
 
 export async function loadStudio(library: string, pics: Item[] = []) {
-  let doc = blank();
-  try {
-    const text = await backend.studioRead();
-    if (text) { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; }
-    // a library with no canvas yet starts on the welcome one
-    else { doc = welcomeDoc(HOME, blank, pics); set({ filled: !prefs.guided }); }
-  } catch { /* a new one */ }
+  let doc = blank(), text = '', trouble: string | null = null;
+  try { text = await backend.studioRead(); } catch (e) { trouble = String((e as Error)?.message ?? e) || 'other'; }
+  if (text) { try { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; else trouble = 'damaged'; } catch { trouble = 'damaged'; } }
+  // never taken for an empty canvas: that would be saved over it
+  if (trouble) return set({ loaded: library, trouble, doc, space: HOME, selection: [], editing: null, writing: null, viewing: null, past: [], future: [], saving: 'saved' });
+  // a library with no canvas yet starts on the welcome one
+  if (!text) { doc = welcomeDoc(HOME, blank, pics); set({ filled: !prefs.guided }); }
   // back in the workspace (or folder) you were in last
   const space = prefs.space && doc.spaces[prefs.space] ? prefs.space as string : HOME;
-  set({ loaded: library, doc, space, cam: doc.spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, past: [], future: [], saving: 'saved' });
+  set({ loaded: library, trouble: null, doc, space, cam: doc.spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, past: [], future: [], saving: 'saved' });
 }
 
 let timer = 0;
@@ -98,19 +101,21 @@ function save() {
 }
 export async function flushStudio() {
   clearTimeout(timer);
-  if (!get().loaded) return;
-  try { await backend.studioWrite(JSON.stringify(get().doc)); set({ saving: 'saved' }); } catch { set({ saving: 'failed' }); }
+  if (!get().loaded || get().trouble) return;
+  try { await backend.studioWrite(JSON.stringify(get().doc), get().canvas.versions); set({ saving: 'saved' }); } catch { set({ saving: 'failed' }); }
 }
 
 /** A change to the spaces, which Undo can take back. */
 export function commit(next: Doc, also: Partial<S> = {}) {
   const s = get();
+  if (s.trouble) return;
   set({ doc: next, past: [...s.past.slice(-99), s.doc], future: [], ...also });
   save();
 }
 /** For a change in the middle of a drag: the first one is what Undo goes back to. */
 export function live(next: Doc, first: boolean) {
   const s = get();
+  if (s.trouble) return;
   set(first ? { doc: next, past: [...s.past.slice(-99), s.doc], future: [] } : { doc: next });
   save();
 }
@@ -188,12 +193,15 @@ export function remove(ids: string[]) {
 }
 
 export function duplicate(ids: string[]) {
-  const d = get().doc, els = { ...d.els }, made: string[] = [];
+  const d = get().doc, els = { ...d.els }, made: string[] = [], copies = new Map<string, string>(), groups = new Map<string, string>();
   let z = topZ(d, get().space);
   for (const id of ids) {
     const e = els[id];
     if (!e || e.kind === 'folder') continue; // a folder's space would need copying too
     const copy: El = { ...e, id: uid(), z: z++, x: e.x + 24, y: e.y + 24 };
+    copies.set(id, copy.id);
+    // a copy of a group is a group of its own; a copy of one thing in it is in it too
+    if (e.group && groupOf(d.els, ids.filter((x) => d.els[x]?.group === e.group))?.how === 'all') { if (!groups.has(e.group)) groups.set(e.group, uid()); copy.group = groups.get(e.group); }
     if (e.kind === 'grid') {
       copy.order = (e.order ?? []).map((c) => { const n = { ...els[c], id: uid(), in: copy.id }; els[n.id] = n; return n.id; });
     }
@@ -206,7 +214,34 @@ export function duplicate(ids: string[]) {
     }
     made.push(copy.id);
   }
+  // arrows copied along with what they join, join the copies
+  for (const id of made) {
+    const a = els[id];
+    if (a.kind !== 'arrow') continue;
+    const to = (end?: El['from']) => (end?.el ? { ...end, el: copies.get(end.el) ?? end.el } : end ? { ...end, x: end.x + 24, y: end.y + 24 } : end);
+    els[id] = { ...a, from: to(a.from), to: to(a.to) };
+  }
   commit({ ...d, els }, { selection: made });
+}
+
+/** Whether these can be made one group: two or more, not in a grid, and not one already. */
+export const canGroup = (els: Record<string, El>, ids: string[]) => ids.length > 1 && ids.every((id) => els[id] && !els[id].in) && groupOf(els, ids)?.how !== 'all';
+/** One group of all these; any groups among them become part of it. */
+export function group(ids = get().selection) {
+  if (!canGroup(get().doc.els, ids)) return;
+  const id = uid();
+  patch(ids, { group: id });
+}
+/** Whole groups come apart; from inside one, only what's chosen leaves it. */
+export function ungroup(ids = get().selection) {
+  const d = get().doc, out = ids.filter((id) => d.els[id]?.group);
+  if (!out.length) return;
+  const els = { ...d.els }, left = new Map<string, string[]>();
+  for (const id of out) { const { group: _, ...rest } = els[id]; els[id] = rest; }
+  // one on its own isn't a group
+  for (const e of Object.values(els)) if (e.group) left.set(e.group, [...(left.get(e.group) ?? []), e.id]);
+  for (const [g, rest] of left) if (rest.length === 1 && out.some((id) => d.els[id].group === g)) { const { group: _, ...e } = els[rest[0]]; els[rest[0]] = e; }
+  commit({ ...d, els });
 }
 
 export function toFront(ids: string[]) {
@@ -317,7 +352,7 @@ export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
   for (const id of ids) {
     if (!els[id]) continue;
     const fresh = els[id].in !== grid;
-    els[id] = { ...els[id], ...(fresh && els[id].kind === 'swatch' ? { chip: 'fill' as const } : {}), in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
+    els[id] = { ...els[id], ...(fresh && els[id].kind === 'swatch' ? { chip: 'fill' as const } : {}), group: undefined, in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
     c += sizes[id].w;
     order.push(id);
   }

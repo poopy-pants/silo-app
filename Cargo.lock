@@ -4213,6 +4213,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "ureq",
+ "windows 0.61.3",
  "xcap",
 ]
 

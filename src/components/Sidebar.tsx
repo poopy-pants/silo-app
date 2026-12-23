@@ -8,7 +8,7 @@ import { native } from '../backend';
 import { isMac } from './bits';
 import type { Board } from '../types';
 import { caps, comboFor } from '../keys';
-import { openAddMenu, openLibraryMenu, openTrashMenu } from './menus';
+import { openAddMenu, openTrashMenu } from './menus';
 import { BoardMark, fuzzy, useBoardTags } from './tags';
 import { COLOUR, colourCounts, SWATCH } from '../colours';
 
@@ -339,13 +339,6 @@ export function Sidebar({ hints }: { hints: boolean }) {
         <div ref={ghost} className="glass pointer-events-none fixed z-50 flex h-8 max-w-52 items-center gap-2 rounded-full px-2.5 text-body" style={{ left: hand.current.x + 10, top: hand.current.y + 6 }}>
           <GalleryVerticalEnd size={15} className="shrink-0 opacity-80" /><span className="truncate">{lifted.name}</span>
         </div>, document.body)}
-      <div className="shrink-0 px-4 pb-[18px] pt-2">
-        <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openLibraryMenu({ x: r.left, y: r.top - 6, up: true, width: r.width, plain: true }); }} data-library title={s.info?.libraryPath} className="flex h-[33px] w-full items-center rounded-full bg-[var(--pill)] pl-[13px] hover:bg-[var(--pill-on)] pr-2.5">
-          <GalleryHorizontal size={15} strokeWidth={1.6} className="mr-3" />
-          <span className="flex-1 truncate text-left">{s.info?.libraryName}</span>
-          <span className="grid h-3.5 w-6 place-items-center rounded-full bg-[var(--pill)] text-muted"><ChevronUp size={12} /></span>
-        </button>
-      </div>
     </aside>
   );
 }

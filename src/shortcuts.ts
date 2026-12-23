@@ -24,7 +24,6 @@ export function useShortcuts() {
     let wait = 0, pasting = 0;
     const down = (e: KeyboardEvent) => {
       if (e.key === (isMac ? 'Meta' : 'Control')) { clearTimeout(wait); wait = window.setTimeout(() => setHints(true), 350); }
-      if (useStudio.getState().presenting) return; // it has its own
       const s = useStore.getState();
       const combo = comboOf(e), act = actionFor(combo);
       // on the canvas, only the library's own windows answer to keys (and the switch back); the canvas has its own
@@ -53,7 +52,7 @@ export function useShortcuts() {
       // the paste itself comes as an event of its own; this is for when it doesn't
       if (combo === 'mod+v' && native && !s.preview) { clearTimeout(pasting); pasting = window.setTimeout(() => void board(), 250); return; }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (k === 'escape') return did(() => (s.preview ? closeImage() : s.tool === 'text' ? setTool('select') : select([])));
+      if (k === 'escape') return did(() => (s.preview ? closeImage() : s.tool === 'text' ? setTool('select') : s.like && !s.selection.length ? useStore.setState({ like: null }) : select([])));
       if (s.preview && /^(page(up|down)|home|end|arrow.*)$/.test(k)) {
         // through a PDF's pages first; past its ends, on to the next image
         const by = { arrowleft: -1, arrowup: -1, pageup: -1, home: -Infinity, end: Infinity }[k] ?? 1;

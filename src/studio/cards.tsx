@@ -265,11 +265,12 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
       {/* the caption: under a picture on the canvas, over the bottom of one in a grid */}
       {editing ? (
         <div className={`caption-bar absolute inset-x-0 px-3 py-[7px] ${e.in ? 'bottom-0' : 'top-full'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>
+          {!e.in && <i data-chrome className="cap-ring" style={{ top: `calc(${-r.h}px - var(--o, 1px) * 3)` }} />}
           <Writing single value={e.caption ?? ''} place="Caption" className="text-small text-(--s-body) placeholder:text-(--s-muted)" onDone={(v) => { if (v !== (e.caption ?? '')) patch([e.id], { caption: v.trim() || undefined }); doneEditing(); }} />
         </div>
       ) : e.caption ? (
         // a quiet strip along the bottom, just off the canvas's own colour
-        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-small leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>{e.caption}</div>
+        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-small leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>{!e.in && <i data-chrome className="cap-ring" style={{ top: `calc(${-r.h}px - var(--o, 1px) * 3)` }} />}{e.caption}</div>
       ) : null}
     </div>
   );

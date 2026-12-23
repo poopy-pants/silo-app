@@ -104,6 +104,8 @@ interface State {
   prints: Record<string, string>;
   undoStack: Step[];
   redoStack: Step[];
+  /** 'More like this': the picture, and it and the others from the most alike down */
+  like: { id: string; order: string[] } | null;
   /** images just sent from the browser, waiting for boards to be picked */
   fromBrowser: { ids: string[]; site: string } | null;
 }
@@ -179,6 +181,7 @@ export const useStore = create<State>()(() => ({
   confirm: null,
   managing: false,
   configuring: null,
+  like: null,
   tour: null,
   settings: { ...DEFAULTS, ...closer(pref<Partial<Settings>>('settings', {})) },
   toast: null,
@@ -226,7 +229,7 @@ const kindOk = (i: Item, k: Kind) => {
 };
 /** Whether a picture's name, notes and tags have all these words. */
 const says = (i: Item, words: string) => {
-  const hay = `${i.name} ${i.notes} ${i.tags.join(' ')} ${colourTags(i).join(' ')} ${i.author ?? ''} ${i.location ?? ''} ${i.context ?? ''}`.toLowerCase();
+  const hay = `${i.name} ${i.notes} ${i.tags.join(' ')} ${colourTags(i).join(' ')} ${i.author ?? ''} ${i.location ?? ''} ${i.context ?? ''} ${i.words ?? ''}`.toLowerCase();
   // a word starting with - or @ is one it mustn't have
   return words.toLowerCase().split(/\s+/).every((w) => (w.length > 1 && (w[0] === '-' || w[0] === '@') ? !hay.includes(w.slice(1).replace(/^#/, '')) : hay.includes(w.replace(/^#/, ''))));
 };
@@ -301,9 +304,10 @@ let lastKey: unknown[] = [];
 let lastList: Item[] = [];
 /** The pictures the current view shows, filtered and sorted. Same array until something relevant changes. */
 export function shownItems(s: State): Item[] {
-  const key = [s.items, s.members, s.smart, s.view, s.query, s.tags, s.terms, s.anyTag, s.without, s.kind, s.sort, s.seed, s.orders, s.boards, s.ownOnly, s.prints];
+  const key = [s.items, s.members, s.smart, s.view, s.query, s.tags, s.terms, s.anyTag, s.without, s.kind, s.sort, s.seed, s.orders, s.boards, s.ownOnly, s.prints, s.like];
   if (key.length === lastKey.length && key.every((k, i) => k === lastKey[i])) return lastList;
   lastKey = key;
+  if (s.like) return (lastList = s.like.order.map((id) => s.items[id]).filter((i) => i && !i.trashed && kindOk(i, s.kind) && queryOk(i, s)));
   const own = s.ownOnly && boardIdOf(s.view) ? new Set(s.members[boardIdOf(s.view)!]) : null;
   lastList = sorted(s, inView(s, s.view).filter((i) => kindOk(i, s.kind) && queryOk(i, s) && (!own || own.has(i.id))));
   return lastList;
@@ -328,6 +332,7 @@ function sorted(s: State, list: Item[]): Item[] {
 
 /** What's on screen in Grid, in a new order. It's remembered for this place. */
 export function reorder(ids: string[]) {
+  if (get().like) return; // these are in the order of how alike they are
   const s = get(), key = docKey(s.view), was = { order: s.orders[key] ?? [], sort: s.sort };
   // what a search is hiding stays where it was
   const here = new Set(ids), next = [...ids];
@@ -345,6 +350,7 @@ export function reorder(ids: string[]) {
 }
 
 export function viewTitle(s: State): string {
+  if (s.like) return `Like “${s.items[s.like.id]?.name.replace(/\.\w{2,5}$/, '') ?? ''}”`;
   const names: Record<string, string> = { all: 'All Items', inbox: 'Uncategorised', favorites: 'Favourites', linked: 'Linked Folders', trash: 'Bin' };
   const id = s.view.split(':')[1];
   return (
@@ -381,7 +387,7 @@ const placeOf = (view: View) => `${get().info?.libraryPath}|${view}`;
 export function setView(view: View) {
   const b = boardIdOf(view), mode = modes[placeOf(view)] === 'canvas' ? 'grid' : modes[placeOf(view)];
   if (!get().settings.keepMode && mode && mode !== get().mode) setMode(mode);
-  set({ view, selection: [], editing: null, preview: null, crop: null, lastOpened: null, tool: 'select', ownOnly: false });
+  set({ view, selection: [], editing: null, preview: null, crop: null, lastOpened: null, tool: 'select', ownOnly: false, like: null });
   if (b && !get().docs[b]) set({ docs: { ...get().docs, [b]: blank } });
 }
 export const setMode = (mode: Mode) => {
@@ -410,12 +416,12 @@ export function setAccent(accent: Accent) {
 }
 
 /** The welcome (-1) and the tutorial. Once they've been seen or skipped the tutorial only comes back when asked for. */
-let before: Pick<State, 'mode' | 'sidebar' | 'inspector'> | null = null;
+let before: Pick<State, 'mode' | 'sidebar' | 'inspector' | 'view'> | null = null;
 export const isNew = () => !pref('welcomed', false);
 export function startTour(from = 0) {
-  const { mode, sidebar, inspector } = get();
-  before = { mode, sidebar, inspector };
-  set({ tour: from, configuring: null, menu: null, preview: null, crop: null, selection: [], editing: null, sidebar: true, inspector: false });
+  const { mode, sidebar, inspector, view } = get();
+  before = { mode, sidebar, inspector, view };
+  set({ tour: from, view: 'all', configuring: null, menu: null, preview: null, crop: null, selection: [], editing: null, sidebar: true, inspector: false });
 }
 export function endTour() {
   set({ tour: null, ...before });
@@ -1016,13 +1022,14 @@ export function unlinkFolder(id: string) {
   void backend.unlinkFolder(id).catch(oops);
 }
 
-export async function exportSelected() {
-  const s = get();
-  const ids = s.selection.filter((id) => s.items[id]);
+/** The files themselves, copied to a folder the person chooses. Whether it was done. */
+export async function exportFiles(ids: string[]): Promise<boolean> {
   try {
     const n = await backend.exportItems(ids);
-    if (n !== null) say(`Exported ${n} ${n === 1 ? 'file' : 'files'}`);
-  } catch (e) { oops(e); }
+    if (n === null) return false;
+    say(`Exported ${n} ${n === 1 ? 'file' : 'files'}`);
+    return true;
+  } catch (e) { oops(e); return false; }
 }
 
 /** The canvas as it first was: every picture at its normal size, all in one pile. */
@@ -1101,7 +1108,7 @@ function redraw(id: string, change: Partial<Item> & { w: number; h: number }, do
   const { w, h } = change, old = get().items[id];
   if (!old) return;
   forget(id);
-  set((s) => ({ items: { ...s.items, [id]: { ...s.items[id], ...change } }, previewFrom: null }));
+  set((s) => ({ items: { ...s.items, [id]: { ...s.items[id], words: null, ...change } }, previewFrom: null }));
   if (!docs && Math.abs((old.w / old.h) / (w / h) - 1) < 0.002) return; // the same shape
   if (docs) { for (const [k, d] of Object.entries(docs)) showDoc(k, d); return; }
   // wherever it lies it keeps its height, and the pile around it closes up
@@ -1189,7 +1196,7 @@ export function loadLibrary(info: Init) {
     info, items, boards: [...d.boards].sort((a, b) => a.sort - b.sort), folders: d.folders, smart: d.smart, docs, orders: d.orders ?? {}, turning: {},
     members: Object.fromEntries(d.boards.map((b) => [b.id, ownIds(docs[b.id])])),
     view: 'inbox', selection: [], editing: null, undoStack: [], redoStack: [], ready: true,
-    preview: null, previewFrom: null, flight: null, crop: null, lastOpened: null, renaming: null, menu: null, query: '', tags: [], without: [], terms: [], kind: 'all', ownOnly: false, prints: {},
+    preview: null, previewFrom: null, flight: null, crop: null, lastOpened: null, renaming: null, menu: null, query: '', tags: [], without: [], terms: [], kind: 'all', ownOnly: false, prints: {}, like: null,
   });
   startSomewhere();
   void dressLate();

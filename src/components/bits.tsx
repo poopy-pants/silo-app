@@ -167,3 +167,14 @@ export function below(e: React.MouseEvent, right = false) {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
   return { x: right ? r.right : r.left, y: r.bottom + 6, right };
 }
+
+/** For something that slides away: it stays a moment after it's closed. [whether it's there, whether it's on its way out] */
+export function useLinger(open: boolean, ms = 200): readonly [boolean, boolean] {
+  const [there, setThere] = useState(open);
+  useEffect(() => {
+    if (open) return setThere(true);
+    const t = setTimeout(() => setThere(false), ms);
+    return () => clearTimeout(t);
+  }, [open, ms]);
+  return [open || there, !open && there];
+}

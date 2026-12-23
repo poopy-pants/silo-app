@@ -1,4 +1,5 @@
-import { Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, Palette, PencilLine, Plus, SlidersHorizontal, Sparkles, Tag, Trash2, Undo2, X } from '../icons';
+import { moreLike } from '../alike';
+import { Settings, Images, Eye, FolderInput, FolderOpen, FolderPlus, FolderSearch, FolderSymlink, GalleryHorizontal, GalleryVerticalEnd, Globe, Heart, HeartOff, ImagePlus, Palette, PencilLine, Plus, Sparkles, Tag, Trash2, Undo2, X } from '../icons';
 import { backend, native } from '../backend';
 import { addToBoard, autoTag, boardIdOf, canAutoTag, configure, createLibrary, createLibraryIn, deleteForever, emptyTrash, findFile, findLibrary, importing, importWeb, inView, linkFolder, newBoard, openImage, removeSelected, say, setFavorite, setView, switchLibrary, takeOffBoard, trash, useStore, type MenuEntry, type MenuState } from '../store';
 import { addresses } from '../incoming';
@@ -40,6 +41,7 @@ export function openItemMenu(x: number, y: number, chosen = useStore.getState().
     ...(lost ? [{ label: 'Find missing file…', icon: FolderSearch, run: () => void findFile(ids[0]) }, { sep: true }] : []),
     { label: 'Open full screen', icon: Eye, run: () => openImage(ids[0]) },
     { label: liked ? 'Remove from favourites' : 'Add to favourites', icon: liked ? HeartOff : Heart, run: () => setFavorite(ids, !liked) },
+    ...(ids.length === 1 && !lost ? [{ label: 'More like this', icon: Images, run: () => void moreLike(ids[0]) }] : []),
     { label: 'Add tag', icon: Tag, panel: () => <TagMenu ids={ids} /> },
     ...(canAutoTag() ? [{ label: 'Tag automatically', icon: Sparkles, run: () => void autoTag(ids) }] : []),
     ...(ids.length === 1 && !lost ? [{ label: 'Colour Silo to match', icon: Palette, run: () => void themeFrom(s.items[ids[0]]) }] : []),
@@ -118,6 +120,6 @@ export function openLibraryMenu(at: Omit<MenuState, 'entries'>) {
     { label: 'Import a library…', icon: FolderInput, run: () => void findLibrary() },
     { label: 'Edit libraries…', icon: PencilLine, run: () => useStore.setState({ managing: true }) },
     { sep: true },
-    { label: 'Settings…', icon: SlidersHorizontal, run: () => configure('general') },
+    { label: 'Settings', icon: Settings, run: () => configure('general') },
   ] });
 }

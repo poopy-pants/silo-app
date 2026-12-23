@@ -50,3 +50,25 @@ export function settle(box: Rect, others: Rect[]): { dx: number; dy: number } {
   }
   return { dx: b.x - box.x, dy: b.y - box.y };
 }
+
+/**
+ * A free place for something new, as near as can be to where it was put: beside or under what's already there, so that
+ * things added one after another gather round each other and never pile up.
+ */
+export function nearestFree(box: Rect, others: Rect[]): { x: number; y: number } {
+  if (!others.some((o) => overlap(box, o))) return { x: box.x, y: box.y };
+  const near = others.filter((o) => Math.abs(o.x + o.w / 2 - box.x - box.w / 2) < 4000 && Math.abs(o.y + o.h / 2 - box.y - box.h / 2) < 4000);
+  let best: { x: number; y: number } | null = null, least = Infinity;
+  const tryAt = (x: number, y: number) => {
+    const d = Math.hypot(x - box.x, y - box.y);
+    if (d >= least || near.some((o) => overlap({ ...box, x, y }, o))) return;
+    best = { x, y }; least = d;
+  };
+  for (const o of near) {
+    // against one of its sides, lined up with an edge of it or where it was put
+    const xs = [o.x + o.w + GAP, o.x - GAP - box.w], ys = [o.y + o.h + GAP, o.y - GAP - box.h];
+    for (const x of xs) for (const y of [box.y, o.y, o.y + o.h - box.h]) tryAt(x, y);
+    for (const y of ys) for (const x of [box.x, o.x, o.x + o.w - box.w]) tryAt(x, y);
+  }
+  return best ?? { x: box.x, y: box.y };
+}

@@ -1,8 +1,8 @@
 /** Studio's bars: the tools on the left, the top with where you are, zoom, and the bar over what's chosen. */
 import {
-  BringFront, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
+  BringFront, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
-  ChevronLeft, Globe, Play, Share } from '../icons';
+  ChevronLeft, Globe, Share } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
@@ -17,12 +17,13 @@ import { allFrames, chosenArea, exportAreas } from './exporting';
 import { fit, openPicture, placeImage, zoomAt } from './Canvas';
 import { ClipsButton } from './ClipTray';
 import { importPictures } from './Drawer';
-import { present } from './Present';
-import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
+import { FOLDER_COLORS, FONTS, groupOf, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
 import { askNewWorkspace } from './NewWorkspace';
+import { useSize } from '../components/bits';
 import { openLibraryMenu } from '../components/menus';
-import { Frost, PlaceSwitch } from '../components/PlaceSwitch';
-import { colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, useStudio, type Tool } from './state';
+import { INSPECTOR, SIDEBAR } from '../rules';
+import { BAR_START, BarLine, Frost, PlaceSwitch, PlaceName } from '../components/PlaceSwitch';
+import { canGroup, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
 
 const panel = 'rounded-panel bg-(--s-panel) shadow-(--s-float)';
 const isMac = /Mac/.test(navigator.platform);
@@ -277,7 +278,6 @@ function WorkspacePanel({ now }: { now: string }) {
         <Plus size={15} strokeWidth={1.9} className="opacity-80" />New workspace…
       </button>
       <div className="my-1 h-px bg-[var(--line)]" />
-      {more(Play, 'Present', () => { close(); present(); }, <span className="text-small text-muted">{mod}↵</span>)}
       {more(Share, 'Share this board', () => setSharing(true), <ChevronRight size={14} className="text-muted" />)}
       {more(FolderOpen, 'Open a board…', () => { close(); chooseBoard(); })}
       {more(Settings, 'Settings', () => { close(); configure('general'); }, <span className="text-small text-muted">{mod},</span>)}
@@ -291,17 +291,14 @@ export function TopBar() {
   const path: { id: string; name: string }[] = [];
   for (let sp = doc.spaces[space]; sp; sp = sp.parent ? doc.spaces[sp.parent] : (undefined as never)) path.unshift({ id: sp.id, name: sp.name });
   return (
-    <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-3 shadow-(--s-bar) pr-3 [transform:translateZ(0)]" style={{ paddingLeft: isMac ? 102 : 14 }} onPointerDown={(e) => e.stopPropagation()}>
+    <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-3 shadow-(--s-bar) pr-3 [transform:translateZ(0)]" style={{ paddingLeft: BAR_START }} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
-      <div className="absolute left-1/2 top-[6px] -translate-x-1/2"><PlaceSwitch on="canvas" /></div>
+      <PlaceSwitch on="canvas" />
       {/* where you are, up to the switch in the middle */}
-      <div className="flex min-w-0 items-center gap-3" style={{ maxWidth: `calc(50vw - ${(isMac ? 102 : 14) + 92}px)` }}>
-      <button data-guide="workspace" title="Workspaces, sharing and settings" aria-haspopup="menu" onClick={(e) => workspaceMenu(e, path[0].id)} className="group flex h-8 min-w-16 max-w-[200px] shrink-[0.15] items-center gap-2 rounded-full pl-2 pr-1.5 text-title font-medium text-(--s-ink) hover:bg-(--s-shade)/[0.08]">
-        <span className="size-2.5 shrink-0 rounded-full" style={{ background: dotOf(doc, path[0].id) }} />
-        <span className="truncate">{path[0].name}</span>
-        <ChevronDown size={14} className="shrink-0 text-(--s-muted) group-hover:text-(--s-ink)" />
-      </button>
-      <span className="h-5 w-px shrink-0 bg-(--s-shade)/[0.12]" />
+      <div className="flex min-w-0 items-center gap-3" style={{ maxWidth: `calc(50vw - ${BAR_START + 92}px)` }}>
+      <PlaceName data-guide="workspace" title="Workspaces, sharing and settings" onClick={(e) => workspaceMenu(e, path[0].id)} name={path[0].name}
+        mark={<span className="size-2.5 shrink-0 rounded-full" style={{ background: dotOf(doc, path[0].id) }} />} />
+      <BarLine />
       <nav className="flex min-w-0 items-center gap-1 text-title">
         {path.map((p, i) => (
           <span key={p.id} className={`flex min-w-0 items-center gap-1 ${i === path.length - 1 ? 'shrink-[0.15]' : ''}`}>
@@ -323,9 +320,9 @@ export function TopBar() {
       <Btn tight title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={2} className={past ? '' : 'opacity-30'} /></Btn>
       <Btn tight title={`Redo (⇧${mod}Z)`} onClick={redo}><Redo2 size={16} strokeWidth={2} className={future ? '' : 'opacity-30'} /></Btn>
       <span className="mx-2 h-5 w-px bg-(--s-shade)/[0.12]" />
-      <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
       <Btn tight title="Everything in this workspace, side by side (O)" on={overview} onClick={() => useStudio.setState({ overview: !overview, selection: [], editing: null })}><LayoutDashboard size={16} strokeWidth={2} /></Btn>
       <ClipsButton />
+      <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
       <button data-guide="library" title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
         <Library size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
       </button>
@@ -373,7 +370,7 @@ export function ZoomBox() {
   const k = useStudio((s) => s.cam.k), beside = useStudio((s) => !!s.writing && s.docked); // a document at the side: next to it, not over it
   const mid = () => { const b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect(); return [b.width / 2, b.height / 2] as const; };
   return (
-    <div className={`rounded-full shadow-(--s-float) absolute bottom-4 ${beside ? 'right-[488px]' : 'right-4'} z-30 flex items-center p-1 [transform:translateZ(0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`rounded-full shadow-(--s-float) absolute bottom-3 ${beside ? 'right-[484px]' : 'right-3'} z-30 flex items-center p-1 [transform:translateZ(0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       <Btn mini title={magnet ? `Magnet on: things line up and lie side by side. Hold ⌥ to stack just once (M or ${mod}U)` : `Magnet off: things can stack freely (M or ${mod}U)`} on={magnet} onClick={toggleMagnet}><Magnet size={15} strokeWidth={1.7} /></Btn>
       <span className="mx-1 h-3.5 w-px bg-(--s-shade)/[0.12]" />
@@ -476,7 +473,7 @@ function SwatchStyle({ e }: { e: El }) {
 export function SelectionBar({ at }: { at: { x: number; y: number; bottom: number } }) {
   const all = useStudio((s) => s.doc.els), selection = useStudio((s) => s.selection), cropping = useStudio((s) => s.cropping);
   const els = selection.map((id) => all[id]).filter(Boolean);
-  const one = els.length === 1 ? els[0] : null, ids = els.map((e) => e.id), locked = els.every((e) => e.locked);
+  const one = els.length === 1 ? els[0] : null, ids = els.map((e) => e.id), locked = els.every((e) => e.locked), together = groupOf(all, ids);
   const below = at.y < 120;
   const bar = useRef<HTMLDivElement>(null), [half, setHalf] = useState(0);
   useLayoutEffect(() => { const w = (bar.current?.offsetWidth ?? 0) / 2; if (Math.abs(w - half) > 1) setHalf(w); });
@@ -551,7 +548,6 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           </Pop>
           <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: one.color ?? 'var(--s-lift)' }} />} title="Background"><Swatches none colors={['#ffffff', '#1d1d1f', ...PAINTS]} now={one.color} pick={(c) => patch(ids, { color: c })} /></Pop>
           <Btn title="Rename" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
-          <Btn title="Present from here, full screen" onClick={() => present(one.id)}><Play size={17} /></Btn>
           <Sep />
         </>
       ) : null}
@@ -623,6 +619,9 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       {one?.kind === 'text' ? <><Pop label={<Bold size={16} strokeWidth={2} />} title="Bold, italic, lining up"><div className="flex flex-wrap gap-0.5"><TextStyle e={one} /></div></Pop><Sep /></> : null}
       {one?.kind === 'arrow' ? <><HeadsPop e={one} /><Sep /></> : null}
       {one && one.kind !== 'arrow' && cropping !== one.id ? <><TagsPop e={one} /><Sep /></> : null}
+      {together?.how === 'all' ? <><Btn title={`Take the group apart (⇧${mod}G)`} word="Ungroup" onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
+        : together && cropping !== one?.id ? <><Btn title={`Take it out of its group (⇧${mod}G)`} onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
+        : canGroup(all, ids) ? <><Btn title={`Make these one group: they’re chosen and moved together (${mod}G)`} word="Group" onClick={() => group(ids)}><Group size={16} /></Btn><Sep /></> : null}
       {!cropping ? <ExportPop ids={ids} /> : null}
       <Btn title={locked ? 'Unlock' : 'Lock in place'} onClick={() => patch(ids, { locked: !locked })}>{locked ? <Lock size={16} strokeWidth={1.7} /> : <LockOpen size={16} strokeWidth={1.7} />}</Btn>
       {!els.some((e) => e.in || e.kind === 'frame') ? <Btn title="Bring to front" onClick={() => toFront(ids)}><BringFront size={16} /></Btn> : null}
@@ -636,9 +635,11 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
 export function BackToStudio() {
   const sel = useStore((s) => s.selection), items = useStore((s) => s.items), preview = useStore((s) => s.preview), cropping = useStore((s) => !!s.crop);
   const ids = preview ? [preview] : sel.filter((id) => items[id]);
+  // with little room between the panels it goes above the bar at the bottom right, not over it
+  const { w } = useSize(), sides = useStore((s) => (s.sidebar ? SIDEBAR : 0) + (s.inspector ? INSPECTOR : 0)), tight = !preview && w - sides < 860;
   if (!ids.length || cropping) return null;
   return (
-    <div data-send className="pointer-events-none fixed bottom-5 z-[48] flex justify-center" style={{ left: 'var(--left, 0px)', right: 'var(--right, 0px)' }}>
+    <div data-send className={`pointer-events-none fixed ${tight ? 'bottom-[60px]' : 'bottom-5'} z-[48] flex justify-center`} style={{ left: 'var(--left, 0px)', right: 'var(--right, 0px)' }}>
       <button title="Put on the canvas and go there. Hold ⌥ to stay in the library." onClick={(e) => sendToStudio(ids, e.altKey)} className="pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-title font-medium text-(--on-accent) shadow-(--s-float) transition-transform hover:scale-[1.03] active:scale-[0.98]">
         <Send size={16} strokeWidth={2.2} />Put {ids.length > 1 ? `${ids.length} pictures` : 'picture'} on the canvas
       </button>
@@ -654,9 +655,8 @@ export function sendToStudio(ids: string[], stay: boolean) {
   const made: string[] = [];
   for (const id of ids) {
     if (!items[id]) continue;
-    const r = placeImage(items[id], { x, y: mid.y }, doc);
+    const r = placeImage(items[id], { x, y: mid.y }, doc, true);
     doc = r.next; made.push(r.id);
-    x += 60;
   }
   if (!made.length) return;
   commit(doc, { selection: made, tool: 'select' });

@@ -1,9 +1,11 @@
 /** Settings for the canvas: how it starts, what new things look like, the workspaces, and its keys. */
+import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import { NOTE_COLORS, GG } from '../studio/model';
 import { askNewWorkspace } from '../studio/NewWorkspace';
 import { dotOf, CANVAS_DEFAULTS, enter, newWorkspace, removeWorkspace, renameWorkspace, rootOf, setCanvas, showStudio, toggleDocked, toggleDrawer, toggleMagnet, useStudio, workspaces } from '../studio/state';
+import { goBackTo, keepAtMost, lookForVersions, useVersions, when } from '../studio/versions';
 import { Card, Choice, Push, Row, Slider, Toggle, type RowDef } from './Settings';
 import { isMac } from './bits';
 
@@ -61,7 +63,31 @@ export function Workspaces() {
         ))}
       </Card>
       <Push onClick={() => askNewWorkspace()}>New workspace…</Push>
+      <Versions />
     </>
+  );
+}
+
+/** What the canvas was like before, to go back to. */
+function Versions() {
+  const list = useVersions((s) => s.list), most = useStudio((s) => s.canvas.versions), [all, setAll] = useState(false);
+  const bytes = (list ?? []).reduce((n, v) => n + v.size, 0), big = bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  useEffect(() => { void lookForVersions(); }, []);
+  const shown = (list ?? []).slice(0, all ? 200 : 5);
+  return (
+    <div className="mt-6" data-versions>
+      <Card title="Earlier versions" note="Silo keeps a copy of your canvas about once an hour while you work: plenty from today, fewer the further back you go, and none older than a month. When it’s full, older ones make room. They’re in the library’s own folder.">
+        <Row r={{ label: 'Keep at most', hint: list?.length ? `${list.length} now, ${big} in all.` : undefined, control: <Choice label="Keep at most" value={most} set={keepAtMost} options={[10, 20, 30, 50].map((n) => [n, `${n} versions`] as [number, string])} /> }} />
+        {!shown.length && <p className="px-5 py-4 text-body text-muted">{list ? 'None yet. The first one is kept after a while of working.' : 'Looking…'}</p>}
+        {shown.map((v) => (
+          <div key={v.at} className="mx-4 flex min-h-[46px] items-center gap-2 border-t border-fg/[0.07] first:border-t-0">
+            <span className="flex-1 text-title font-medium">{when(v.at)}</span>
+            <Push onClick={() => void goBackTo(v.at)}>Go back…</Push>
+          </div>
+        ))}
+      </Card>
+      {!all && (list?.length ?? 0) > 5 && <Push onClick={() => setAll(true)}>Show all {list!.length}</Push>}
+    </div>
   );
 }
 
@@ -69,7 +95,7 @@ export function Workspaces() {
 const CANVAS_KEYS: [string, string][] = [
   ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['B', 'Pen, highlighter and eraser'], ['A', 'Frame'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
   ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'], ['O', 'Everything in the workspace, side by side'],
-  [`${mod}D`, 'Duplicate'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}↵`, 'Present your frames'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
+  [`${mod}D`, 'Duplicate'], [`${mod}G`, 'Group what’s chosen'], [`⇧${mod}G`, 'Ungroup'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
 ];
 export function CanvasKeys() {
   return (

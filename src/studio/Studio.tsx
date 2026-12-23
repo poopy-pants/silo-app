@@ -4,18 +4,17 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { Viewer } from './Viewer';
 import { DocEditor } from './DocEditor';
-import { Guide } from './Guide';
-import { present, Present } from './Present';
 import { Search } from './Search';
+import { Trouble } from './Trouble';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
 import { closeClips } from './clips';
 import { Clips } from './ClipTray';
 import { Drawer, importPictures } from './Drawer';
 import { Overview } from './Overview';
-import { asHex, asUrl, placed } from './model';
+import { asHex, asUrl, groupOf, placed, shifted } from './model';
 import { welcomePicks } from './starter';
-import { add, commit, duplicate, enter, flushStudio, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, useStudio } from './state';
+import { add, commit, duplicate, enter, flushStudio, group, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, ungroup, useStudio } from './state';
 
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"], [contenteditable="plaintext-only"]');
 const stageBox = () => document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null;
@@ -24,14 +23,14 @@ function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.presenting || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      if (!s.open || s.trouble || silo.tour !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
       if (silo.fromBrowser && ['Escape', 'Enter'].includes(e.key)) return; // for the card that's up
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
       if (mod && k === 'y') return did(redo);
-      if (mod && k === 'enter') return did(() => present());
       if (mod && k === 'd') return did(() => duplicate(s.selection));
+      if (mod && k === 'g') return did(() => (e.shiftKey ? ungroup() : group()));
       if (mod && k === 'u') return did(toggleMagnet);
       if (mod && k === 'a') return did(() => select(Object.keys(placed(s.doc.els, s.space)).filter((id) => !s.doc.els[id]?.in)));
       if (mod && k === '0') return did(() => fit(stageBox()));
@@ -41,7 +40,8 @@ function useKeys() {
       if (k === 'escape' && s.overview) return did(() => useStudio.setState({ overview: false }));
       if (k === 'o') return did(() => useStudio.setState({ overview: !s.overview, selection: [], editing: null }));
       if (s.overview) return;
-      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select([]) : s.clips ? closeClips() : s.drawer ? toggleDrawer(false) : null));
+      const inside = groupOf(s.doc.els, s.selection); // out of a group first, then nothing chosen
+      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select(inside?.how === 'part' ? inside.ids : []) : s.clips ? closeClips() : s.drawer ? toggleDrawer(false) : null));
       if (k === 'backspace' || k === 'delete') return did(() => remove(s.selection));
       if (k === 'enter' && s.selection.length === 1) {
         const e1 = s.doc.els[s.selection[0]];
@@ -52,7 +52,7 @@ function useKeys() {
       }
       if (k.startsWith('arrow') && s.selection.length) {
         const n = e.shiftKey ? 10 : 1, d = { arrowleft: [-n, 0], arrowright: [n, 0], arrowup: [0, -n], arrowdown: [0, n] }[k] ?? [0, 0];
-        return did(() => patch(s.selection.filter((id) => !s.doc.els[id]?.in && !s.doc.els[id]?.locked), (x) => ({ x: x.x + d[0], y: x.y + d[1] })));
+        return did(() => patch(s.selection.filter((id) => !s.doc.els[id]?.in && !s.doc.els[id]?.locked), (x) => shifted(x, d[0], d[1])));
       }
       const tool = { v: 'select', n: 'note', t: 'text', f: 'folder', g: 'grid', d: 'doc', l: 'todo', c: 'arrow', q: 'quote', k: 'link', s: 'swatch', b: 'ink', a: 'frame' }[k] as Parameters<typeof setTool>[0] | undefined;
       if (tool) return did(() => setTool(tool));
@@ -65,7 +65,7 @@ function useKeys() {
     // pasting: a colour becomes a swatch, pictures go in the library and onto the canvas, words become a note
     const paste = async (e: ClipboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.presenting || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
+      if (!s.open || s.trouble || silo.tour !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
       e.preventDefault();
       const b = stageBox(), c = s.cam;
       if (!b) return;
@@ -110,31 +110,26 @@ function useKeys() {
 
 export function Studio() {
   const library = useStore((s) => s.info?.libraryPath || 'here');
-  const loaded = useStudio((s) => s.loaded), corners = useStudio((s) => s.canvas.corners), presenting = useStudio((s) => !!s.presenting);
+  const loaded = useStudio((s) => s.loaded), trouble = useStudio((s) => s.trouble), corners = useStudio((s) => s.canvas.corners);
   useKeys();
   useEffect(() => {
     if (loaded !== library) void flushStudio().then(() => loadStudio(library, welcomePicks(useStore.getState().items)));
   }, [library, loaded]);
   if (loaded !== library) return null;
+  if (trouble) return <Trouble />;
   return (
     <div data-studio style={{ '--s-corner': `${corners}px` } as React.CSSProperties} className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
       {/* the canvas runs up behind the top bar, which it shows through */}
       <div className="absolute inset-0 isolate z-0 overflow-hidden bg-(--s-paper) [transform:translateZ(0)]"><Canvas /></div>
-      {!presenting && (
-        <>
-          <Overview />
-          <TopBar />
-          <Rail />
-          <ZoomBox />
-          <Drawer />
-          <Clips />
-          <Viewer />
-          <DocEditor />
-          <Search />
-          <Guide />
-        </>
-      )}
-      <Present />
+      <Overview />
+      <TopBar />
+      <Rail />
+      <ZoomBox />
+      <Drawer />
+      <Clips />
+      <Viewer />
+      <DocEditor />
+      <Search />
     </div>
   );
 }

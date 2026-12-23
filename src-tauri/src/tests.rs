@@ -179,6 +179,73 @@ fn libraries_are_remembered() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The canvas's earlier versions: once an hour, how it was left, thinned out with time; and an unreadable file is never taken for an empty one.
+#[test]
+fn the_canvas_has_earlier_versions() {
+    use crate::versions as v;
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("silo-versions-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (file, start, hour) = (dir.join("spaces.json"), 1_800_000_000_000u64, 3_600_000u64);
+    let save = |text: &str, at: u64| {
+        v::keep(&file, at, false, 50).unwrap();
+        fs::write(&file, text).unwrap();
+        fs::File::options().write(true).open(&file).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(at)).unwrap();
+    };
+    assert_eq!(v::read(&file), Ok(String::new()));
+    // three hours of work, saving every minute
+    for m in 0..=180 {
+        save(&format!("w{m}"), start + m * 60_000);
+    }
+    let times: Vec<u64> = v::list(&file).iter().map(|x| (x.0 - start) / 60_000).collect();
+    assert_eq!(times, [120, 60, 0]);
+    // the next morning: how it was left last night is kept
+    save("next day", start + 15 * hour);
+    assert_eq!(v::list(&file)[0].0, start + 180 * 60_000);
+    assert_eq!(fs::read_to_string(v::at(&file, start + 180 * 60_000)).unwrap(), "w180");
+    // two months of a few changes a day: one a day is left, for a month
+    for d in 1..60 {
+        for h in 0..4 {
+            save(&format!("d{d}h{h}"), start + (d * 24 + h) * hour);
+        }
+    }
+    let left = v::list(&file);
+    assert!((28..=38).contains(&left.len()), "{}", left.len());
+    assert!(left.last().unwrap().0 > start + 28 * 24 * hour);
+    // unchanged: no second copy, even when asked
+    let n = left.len();
+    v::keep(&file, start + 60 * 24 * hour, true, 50).unwrap();
+    v::keep(&file, start + 60 * 24 * hour, true, 50).unwrap();
+    assert!(v::list(&file).len() <= n + 1);
+    // never more than asked for, however often it changes: still from today back to weeks ago
+    assert_eq!((v::limit(None), v::limit(Some(10)), v::limit(Some(9999)), v::limit(Some(0))), (20, 10, 50, 5));
+    let end = start + 61 * 24 * hour;
+    for n in 0..300u64 {
+        fs::write(&file, format!("busy{n}")).unwrap();
+        fs::File::options().write(true).open(&file).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(end + n * 60_000)).unwrap();
+        v::keep(&file, end + n * 60_000, true, 20).unwrap();
+        assert!(v::list(&file).len() <= 38);
+    }
+    let kept: Vec<u64> = v::list(&file).iter().map(|x| (end + 299 * 60_000 - x.0) / hour).collect();
+    assert_eq!(kept.len(), 20, "{kept:?}");
+    assert!(kept[0] == 0 && *kept.last().unwrap() > 20 * 24 && kept.iter().filter(|h| **h >= 24).count() >= 5, "{kept:?}");
+    eprintln!("hours ago: {kept:?}");
+    v::thin(&file, end + 299 * 60_000, 10);
+    assert_eq!(v::list(&file).len(), 10);
+    // trouble is said, not mistaken for an empty canvas
+    fs::write(&file, [0u8; 40]).unwrap();
+    assert_eq!(v::read(&file), Err("damaged".into()));
+    fs::write(&file, "").unwrap();
+    assert_eq!(v::read(&file), Err("damaged".into()));
+    v::set_aside(&file, 7).unwrap();
+    assert!(dir.join("spaces.unreadable-7.json").exists());
+    assert_eq!(v::read(&file), Err("gone".into()));
+    fs::write(dir.join(".spaces.json.icloud"), "x").unwrap();
+    assert_eq!(v::read(&file), Err("cloud".into()));
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// Only our own extension gets in, by the right name, and only a clip is kept.
 #[test]
 fn clips_come_from_the_clipper_only() {
@@ -459,5 +526,28 @@ fn keeps_the_way_to_tag() {
     assert_eq!(mcp::allowed(&dir), mcp::Allowed { on: true, change: true });
     assert!(mcp::instructions(&mcp::guide(&dir)).ends_with("layout, typography"));
     assert!(!mcp::instructions("").contains("their way"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn words_are_kept_and_read_again_after_a_change() {
+    let dir = std::env::temp_dir().join(format!("silo-words-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("library.db");
+    // a library from before, without the column
+    let mut lib = db::open(&file).unwrap();
+    lib.execute_batch("ALTER TABLE items DROP COLUMN words").unwrap();
+    drop(lib);
+    lib = db::open(&file).unwrap();
+    let pic = dir.join("a.png");
+    image::RgbImage::from_pixel(40, 30, image::Rgb([200, 30, 30])).save(&pic).unwrap();
+    let i = crate::media::describe(&pic, &dir, "copied", None).unwrap();
+    db::insert_items(&mut lib, std::slice::from_ref(&i)).unwrap();
+    assert_eq!(db::items(&lib).unwrap()[0].words, None);
+    db::set_words(&lib, &i.id, "Point of View").unwrap();
+    assert_eq!(db::items(&lib).unwrap()[0].words.as_deref(), Some("Point of View"));
+    db::set_picture(&lib, &i).unwrap(); // cropped
+    assert_eq!(db::items(&lib).unwrap()[0].words, None);
     let _ = std::fs::remove_dir_all(&dir);
 }

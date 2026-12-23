@@ -9,7 +9,7 @@ import { clock, isGif, isPdf, isVideo, tubeOf } from '../poster';
 import { INSPECTOR } from '../rules';
 import { autoTag, canAutoTag, oops, patchItems, say, setView, takeOffBoard, useStore } from '../store';
 import type { Item } from '../types';
-import { isMac } from './bits';
+import { isMac, useLinger } from './bits';
 import { openBoardsMenu } from './menus';
 import { TagField } from './TagField';
 
@@ -243,12 +243,13 @@ export function Inspector() {
   const selection = useStore((s) => s.selection);
   const last = useStore((s) => s.lastOpened);
   const preview = useStore((s) => (s.preview && s.items[s.preview] ? s.preview : null));
-  if (!open) return null;
+  const [there, leaving] = useLinger(open);
+  if (!there) return null;
   const chosen = preview ? [preview] : selection.filter((id) => items[id]);
   // nothing chosen: the picture that was last opened full screen
   const picked = !chosen.length && last && items[last] ? [last] : chosen;
   return (
-    <aside data-hud="inspector" className={`slide scroll absolute bottom-3 right-3 rounded-panel bg-(--s-panel) shadow-(--s-float) ${preview ? 'z-[46]' : 'z-[19]'} top-[60px] overflow-y-auto px-5 pt-4 pb-8`} style={{ width: INSPECTOR - 12 }}>
+    <aside data-hud="inspector" className={`${leaving ? 'slide-out' : 'slide'} scroll absolute bottom-3 right-3 rounded-panel bg-(--s-panel) shadow-(--s-float) ${preview ? 'z-[46]' : 'z-[19]'} top-[60px] overflow-y-auto px-5 pt-4 pb-8`} style={{ width: INSPECTOR - 12 }}>
       {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} />
         : picked.length ? <Several key={picked.join()} ids={picked} />
         : <p className="mt-24 text-center text-body text-muted">Open an image to see its details here.</p>}

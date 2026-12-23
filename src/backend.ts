@@ -54,7 +54,17 @@ export interface Backend {
   onBrowserSend?(cb: () => void): void;
   /** The canvas's workspaces, as text: kept with the library */
   studioRead(): Promise<string>;
-  studioWrite(text: string): Promise<void>;
+  /** `most`: how many earlier versions there can be */
+  studioWrite(text: string, most?: number): Promise<void>;
+  /** its earlier versions: when each was saved and its size, the newest first */
+  studioVersions(): Promise<[number, number][]>;
+  studioVersion(at: number): Promise<string>;
+  /** keeps what's saved now as a version */
+  studioKeep(most?: number): Promise<void>;
+  /** fewer are wanted: the ones over go now */
+  studioThin(most: number): Promise<void>;
+  /** moves a file that can't be read out of the way */
+  studioSetAside(): Promise<void>;
   /** What a link card shows of its page: its title, and its picture's file name ('' when it has none). */
   linkPreview(url: string): Promise<LinkPreview>;
   linkPic(name: string): string;
@@ -93,6 +103,8 @@ export interface Backend {
   findFile(id: string): Promise<Item[]>;
   /** words for what's in an image, from the Mac's own image recognition */
   recognise(id: string): Promise<string[]>;
+  /** the words written in a picture, kept with it; only in the app */
+  readWords?(id: string): Promise<string>;
   /** the person's own order of a place in Grid; empty for none */
   saveOrder(place: string, ids: string[]): Promise<void>;
   /** 'x,y,w,h' as shares of the original; empty brings the original back */
@@ -119,9 +131,6 @@ export interface Backend {
   showLibrary(): Promise<void>;
   /** for the parts of the window the system draws */
   setTheme(theme: 'dark' | 'light'): void;
-  /** the whole screen, or back to a window */
-  fullscreen(on: boolean): Promise<void>;
-  isFullscreen(): Promise<boolean>;
   screenshotReady(): Promise<void>;
   finishSelfTest(r: SelfTest): Promise<void>;
 }
@@ -211,6 +220,7 @@ const desktop: Backend = {
     return found;
   },
   recognise: (id) => invoke('recognise', { id }),
+  readWords: (id) => invoke('read_words', { id }),
   saveOrder: (place, ids) => invoke('save_order', { place, ids }),
   cropItem: async (id, crop) => note([await invoke<Item>('crop_item', { id, crop })])[0],
   fingerprints: (ids) => invoke('fingerprints', { ids }),
@@ -229,7 +239,12 @@ const desktop: Backend = {
   onChanged: (cb) => void listen('library-changed', () => cb()),
   takeBrowserSends: () => invoke('take_browser_sends'),
   studioRead: () => invoke('studio_read'),
-  studioWrite: (text) => invoke('studio_write', { text }),
+  studioWrite: (text, most) => invoke('studio_write', { text, most }),
+  studioVersions: () => invoke('studio_versions'),
+  studioVersion: (at) => invoke('studio_version', { at }),
+  studioKeep: (most) => invoke('studio_keep', { most }),
+  studioThin: (most) => invoke('studio_thin', { most }),
+  studioSetAside: () => invoke('studio_set_aside'),
   linkPreview: (url) => invoke('link_preview', { url }),
   linkPic: (name) => convertFileSrc(`l-${name}`, 'media'),
   keepLinkPic: (bytes) => invoke('keep_link_pic', bytes),
@@ -245,8 +260,6 @@ const desktop: Backend = {
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
   setTheme: (theme) => void getCurrentWindow().setTheme(theme).catch(() => {}),
-  fullscreen: (on) => getCurrentWindow().setFullscreen(on),
-  isFullscreen: () => getCurrentWindow().isFullscreen(),
   screenshotReady: () => invoke('take_screenshot'),
   finishSelfTest: (result) => invoke('finish_self_test', { result }),
 };
@@ -255,6 +268,7 @@ const desktop: Backend = {
 
 function browser(): Backend {
   const blobs = new Map<string, Blob>();
+  const old: { at: number; text: string }[] = []; // the canvas's earlier versions
   const urls = new Map<string, string>();
   const posters = new Map<string, string>(); // of PDFs and videos
   const empty = (): Data => ({ items: [], boards: [], boardItems: [], texts: [], folders: [], smart: [] });
@@ -536,6 +550,11 @@ function browser(): Backend {
     keepLinkPic: async (bytes) => URL.createObjectURL(new Blob([bytes as BlobPart])),
     studioRead: async () => localStorage.getItem('silo-studio.spaces') ?? '',
     studioWrite: async (text) => { try { localStorage.setItem('silo-studio.spaces', text); } catch { /* full */ } },
+    studioVersions: async () => old.map((v) => [v.at, v.text.length]),
+    studioVersion: async (at) => old.find((v) => v.at === at)!.text,
+    studioKeep: async () => { const text = localStorage.getItem('silo-studio.spaces'); if (text && text !== old[0]?.text) old.unshift({ at: Date.now(), text }); },
+    studioThin: async (most) => { old.length = Math.min(old.length, most); },
+    studioSetAside: async () => localStorage.removeItem('silo-studio.spaces'),
     async openWeb(url) { window.open(url, '_blank', 'noopener,noreferrer'); },
     async saveExport(name, ext, bytes) {
       const a = document.createElement('a');
@@ -559,8 +578,6 @@ function browser(): Backend {
     onSettings: () => {},
     showLibrary: async () => {},
     setTheme: () => {},
-    fullscreen: async (on) => { if (on) await document.documentElement.requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); },
-    isFullscreen: async () => !!document.fullscreenElement,
     screenshotReady: async () => { if (inApp) await invoke('take_screenshot'); },
     async finishSelfTest(r) {
       if (inApp) return invoke('finish_self_test', { result: r });

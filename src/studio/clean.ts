@@ -78,6 +78,7 @@ export function cleanDoc(raw: unknown, root: string, name: string, pics: Map<str
     }
   }
   const here = kept.filter((x) => x.e.kind !== 'image' || pics.has(String(x.e.item)));
+  const groups = new Map<string, string>(), group = (x: unknown) => { if (typeof x !== 'string' || !x) return undefined; if (!groups.has(x)) groups.set(x, uid()); return groups.get(x); };
   const ids = new Map(here.map((x) => [x.id, uid()])), grids = new Map(here.filter((x) => x.e.kind === 'grid').map((x) => [x.id, String(x.e.space)]));
   const els: Record<string, El> = {};
   for (const { id: was, e } of here) {
@@ -89,7 +90,7 @@ export function cleanDoc(raw: unknown, root: string, name: string, pics: Map<str
     const wide = Math.max(1, ...rows.map((r) => r.length)), cell = (x: unknown, lo: number) => { const n = num(x, lo, 200); return n === undefined ? undefined : Math.round(n); };
     els[id] = tidy<El>({
       ...base, id, open: undefined, w: num(e.w, 1, 20_000) ?? base.w, h: num(e.h, 1, 20_000) ?? base.h,
-      ...(inside ? { in: inside, gc: cell(e.gc, 0) ?? 0, gr: Math.round(num(e.gr, 0, 5000) ?? 0), gw: cell(e.gw, 1) ?? 1, gh: cell(e.gh, 1) ?? 1 } : {}),
+      ...(inside ? { in: inside, gc: cell(e.gc, 0) ?? 0, gr: Math.round(num(e.gr, 0, 5000) ?? 0), gw: cell(e.gw, 1) ?? 1, gh: cell(e.gh, 1) ?? 1 } : { group: group(e.group) }),
       text: str(e.text) ?? base.text, title: str(e.title, 2000), color: colour(e.color) ?? base.color, size: num(e.size, 1, 400) ?? base.size, font: one(e.font, ['sans', 'serif', 'hand']) ?? base.font,
       item: kind === 'image' ? pics.get(String(e.item)) : undefined, cover: pics.get(String(e.cover)), look: one(e.look, ['folder', 'card']), icon: typeof e.icon === 'string' && Object.hasOwn(ICONS, e.icon) ? e.icon : undefined,
       chip: one(e.chip, ['chip', 'fill', 'circle', 'wide']) ?? base.chip, cell: num(e.cell, 24, 600) ?? base.cell, gap: num(e.gap, 0, 200), radius: num(e.radius, 0, 200), headColor: colour(e.headColor),

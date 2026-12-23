@@ -10,6 +10,8 @@ import { Inspector } from './components/Inspector';
 import { Libraries } from './components/Libraries';
 import { SettingsWindow } from './components/Settings';
 import { FromBrowser } from './components/FromBrowser';
+import { Export } from './components/Export';
+import { Lookalikes } from './components/Lookalikes';
 import { NewExtension } from './components/NewExtension';
 import { Sidebar } from './components/Sidebar';
 import { Tour } from './components/Tour';
@@ -95,7 +97,10 @@ function useDrops() {
   return over;
 }
 
-export function App() {
+/** The tutorial goes from one half to the other, so it's above both. */
+export function App() { return <><Window /><Tour /></>; }
+
+function Window() {
   useEffect(checkSoon, []);
   const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), sidebar: s.sidebar, inspector: s.inspector && !s.settings.infoOnlyOpen })));
   const view = useStore((x) => `${x.info?.libraryPath}|${x.view}`);
@@ -110,6 +115,8 @@ export function App() {
         <Preview />
         <Libraries />
         <SettingsWindow />
+        <Lookalikes />
+        <Export />
         <Confirm />
         <FromBrowser />
         <NewExtension />
@@ -136,9 +143,10 @@ export function App() {
       <Preview />
       <BackToStudio />
       <TopRight />
-      <Tour />
       <Libraries />
       <SettingsWindow />
+      <Lookalikes />
+      <Export />
       <Confirm />
       <FromBrowser />
       <NewExtension />

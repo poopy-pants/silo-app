@@ -21,8 +21,8 @@ export const StoreButtons = ({ then }: { then?: () => void }) => (
 
 export function NewExtension() {
   const [open, setOpen] = useState(false);
-  const free = useStore((s) => s.ready && s.info?.mode === 'normal' && !s.confirm && !s.configuring && !s.managing && s.tour === null && !s.fromBrowser), guide = useStudio((s) => s.guide), clips = useStudio((s) => s.clips);
-  const calm = free && guide === null && !clips;
+  const free = useStore((s) => s.ready && s.info?.mode === 'normal' && !s.confirm && !s.configuring && !s.managing && s.tour === null && !s.fromBrowser), clips = useStudio((s) => s.clips);
+  const calm = free && !clips;
   useEffect(() => {
     if (!inStores() || told() || !calm || open) return;
     const t = setTimeout(() => setOpen(true), 4000); // after you've settled in

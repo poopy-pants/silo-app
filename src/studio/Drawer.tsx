@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
 import type { Item } from '../types';
+import { useLinger } from '../components/bits';
 import { placeImage } from './Canvas';
 import { commit, showStudio, toggleDrawer, useStudio } from './state';
 
@@ -16,7 +17,7 @@ export async function importPictures() {
   const b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect(), c = useStudio.getState().cam;
   let doc = useStudio.getState().doc, x = (b.width / 2 - c.x) / c.k;
   const y = (b.height / 2 - c.y) / c.k, made: string[] = [];
-  for (const item of got) { const r = placeImage(item, { x, y }, doc); doc = r.next; made.push(r.id); x += 40; }
+  for (const item of got) { const r = placeImage(item, { x, y }, doc, true); doc = r.next; made.push(r.id); }
   commit(doc, { selection: made });
 }
 
@@ -32,11 +33,12 @@ export function Drawer() {
     const on = board ? new Set(members[board] ?? []) : null;
     return Object.values(items)
       .filter((i) => !i.trashed && (!on || on.has(i.id)))
-      .filter((i) => words.every((w) => i.name.toLowerCase().includes(w) || i.tags.some((t) => t.toLowerCase().includes(w)) || (i.notes ?? '').toLowerCase().includes(w)))
+      .filter((i) => words.every((w) => i.name.toLowerCase().includes(w) || i.tags.some((t) => t.toLowerCase().includes(w)) || `${i.notes ?? ''} ${i.words ?? ''}`.toLowerCase().includes(w)))
       .sort((a, b) => b.addedAt - a.addedAt)
       .slice(0, 400);
   }, [items, q, board, members]);
-  if (!open) return null;
+  const [there, leaving] = useLinger(open);
+  if (!there) return null;
   const cols: typeof list[] = [[], [], []], hs = [0, 0, 0];
   for (const i of list) { const c = hs.indexOf(Math.min(...hs)); cols[c].push(i); hs[c] += (i.h || 1) / (i.w || 1); }
   /** Press a picture and drag it out onto the canvas, or just click to add it in the middle. */
@@ -70,11 +72,11 @@ export function Drawer() {
   };
   const putMiddle = (id: string) => {
     const b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect(), c = useStudio.getState().cam;
-    const { next, id: made } = placeImage(items[id], { x: (b.width / 2 - 170 - c.x) / c.k, y: (b.height / 2 - c.y) / c.k });
+    const { next, id: made } = placeImage(items[id], { x: (b.width / 2 - 170 - c.x) / c.k, y: (b.height / 2 - c.y) / c.k }, undefined, true);
     commit(next, { selection: [made] });
   };
   return (
-    <aside className="absolute bottom-3 right-3 top-[60px] z-[32] flex w-[388px] flex-col overflow-hidden rounded-panel bg-(--s-panel) shadow-(--s-float) [transform:translateZ(0)]" onPointerDown={(e) => e.stopPropagation()}>
+    <aside data-drawer className={`${leaving ? 'slide-out' : 'slide'} absolute bottom-3 right-3 top-[60px] z-[32] flex w-[388px] flex-col overflow-hidden rounded-panel bg-(--s-panel) shadow-(--s-float)`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-2 px-4 pb-3 pt-4">
         <h2 className="flex-1 text-big font-semibold tracking-[-0.01em] text-(--s-ink)">Library</h2>
         <button title="Open the whole library, with its boards, tags and views (⌘2)" onClick={() => showStudio(false)} className="h-7 rounded-full border border-(--s-shade)/20 px-3 text-small font-medium text-(--s-soft) hover:border-(--s-shade)/40 hover:text-(--s-ink)">Open full library</button>

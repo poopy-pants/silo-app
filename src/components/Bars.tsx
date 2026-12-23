@@ -3,35 +3,42 @@ import {
   ArrowDownWideNarrow, BadgeAlert, Columns3, Crop, FileText, Film, GalleryVerticalEnd, Grid2x2, Heart, Image, Images, Info, LayoutGrid, ListFilter, Maximize, Menu, Minus, PanelLeft, Plus,
   RefreshCw, Rows3, Shuffle, SlidersHorizontal, Square, TriangleAlert, Type, Undo2, ZoomIn,
 } from '../icons';
+import { findLookalikes } from '../alike';
 import { useShallow } from 'zustand/react/shallow';
 import { Camera, stage, useCam } from '../camera';
 import { RULES, SIDEBAR } from '../rules';
-import { applyCrop, askReset, canCrop, exportSelected, isWall, restoreCrop, saveSmart, searching, setFavorite, setMode, setTool, shownItems, showSidebar, startCrop, undo, useStore, viewTitle } from '../store';
+import { applyCrop, askReset, canCrop, isWall, restoreCrop, saveSmart, searching, setFavorite, setMode, setTool, shownItems, showSidebar, startCrop, undo, useStore, viewTitle } from '../store';
 import type { GridLayout, Kind, Mode, Sort } from '../types';
 import { below, IconButton, isMac, mod } from './bits';
-import { importEntries } from './menus';
+import { askExport } from './Export';
+import { importEntries, openLibraryMenu } from './menus';
 import { SearchBox } from './SearchBox';
-import { Frost, LookSwitch, PlaceSwitch } from './PlaceSwitch';
+import { BAR_START, BarLine, Frost, PlaceName, PlaceSwitch } from './PlaceSwitch';
 
 const pill = 'glass flex h-9 items-center rounded-full';
 
 export function TopBar() {
-  const s = useStore(useShallow((s) => ({ mode: s.mode, sidebar: s.sidebar, title: viewTitle(s), count: shownItems(s).length, mac: s.info?.platform === 'macos' })));
-  const gap = s.mac ? 100 : 14; // room for the window's own buttons
+  const s = useStore(useShallow((s) => ({ mode: s.mode, sidebar: s.sidebar, title: viewTitle(s), count: shownItems(s).length, library: s.info?.libraryName || 'Library', path: s.info?.libraryPath })));
 
   return (
-    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-2 shadow-(--s-bar) pr-3" style={{ paddingLeft: gap }}>
+    <header data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center shadow-(--s-bar) pr-3" style={{ paddingLeft: BAR_START }}>
       <Frost />
-      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
+      {/* up to the switch in the middle */}
+      <div data-tauri-drag-region className="flex min-w-0 items-center gap-3 overflow-hidden" style={{ maxWidth: `calc(50vw - ${BAR_START + 92}px)` }}>
+      <PlaceName data-library title={`Libraries and settings. This one is in ${s.path}`} name={s.library} mark={<Images size={15} className="-ml-0.5 shrink-0 text-(--s-soft)" />}
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openLibraryMenu({ x: r.left, y: r.bottom + 6, width: 300 }); }} />
+      <BarLine />
+      <div data-tauri-drag-region className="flex min-w-0 items-center gap-1">
+      <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="-ml-1.5 grid size-7 shrink-0 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
-      {/* up to the switch in the middle */}
-      <div data-tauri-drag-region className="flex min-w-0 items-baseline gap-2 overflow-hidden" style={{ maxWidth: `calc(50vw - ${gap + 134}px)` }}>
+      <div data-tauri-drag-region className="flex min-w-0 items-baseline gap-2 overflow-hidden">
         <span className="truncate text-title font-medium text-(--s-ink)">{s.title}</span>
         <span data-hud="count" className="shrink-0 text-small text-(--s-muted)">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
       </div>
-      <div className="absolute left-1/2 top-[6px] -translate-x-1/2"><PlaceSwitch on="library" /></div>
-      <div className="absolute top-[6px]" style={{ left: 'calc(50% + 86px)' }}><LookSwitch /></div>
+      </div>
+      </div>
+      <PlaceSwitch on="library" />
     </header>
   );
 }
@@ -52,6 +59,7 @@ export function TopRight() {
       ...kinds.map(([k, label, icon]) => ({ label, icon, checked: s.kind === k, run: () => useStore.setState({ kind: k }) })),
       { sep: true },
       ...(s.inside ? [{ label: 'Leave out sub-boards', icon: GalleryVerticalEnd, checked: s.ownOnly, run: () => useStore.setState({ ownOnly: !s.ownOnly }) }, { sep: true }] : []),
+      { label: 'Find lookalikes…', icon: Images, run: () => void findLookalikes() },
       { label: 'Save as smart folder…', icon: SlidersHorizontal, disabled: s.plain, run: () => saveSmart('New Smart Folder') },
     ] } });
   };
@@ -63,8 +71,9 @@ export function TopRight() {
   };
 
   const word = 'h-7 rounded-full px-3 text-body font-medium';
+  const details = <IconButton title="Details (I)" on={s.inspector} onClick={() => useStore.setState({ inspector: !s.inspector })}><Info size={16} strokeWidth={2} /></IconButton>;
   return (
-    <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex ${open ? 'gap-1' : 'gap-0'} ${open ? 'right-3 top-3 z-[47]' : 'right-3 top-[6px] z-[31]'}`}>
+    <div data-hud="actions" data-flat={!open || undefined} className={`absolute flex ${open ? 'gap-1' : 'gap-0'} ${open ? 'right-3 top-3 z-[47]' : 'right-2 top-[10px] z-[31]'}`}>
       {open && s.cropping ? (
         <div className={`${pill} gap-1 px-1`}>
           {open.crop && <button title="Bring the whole image back" onClick={() => void restoreCrop()} className={`${word} hover:bg-[var(--pill-on)]`}>Original</button>}
@@ -72,8 +81,8 @@ export function TopRight() {
           <button title="Crop (Enter)" onClick={() => void applyCrop()} className={`${word} bg-accent text-(--on-accent) hover:brightness-110`}>Crop</button>
         </div>
       ) : (
-        <div className={`${pill} ${open ? 'gap-1.5 px-1' : 'gap-0 px-0'}`}>
-          <IconButton title="Details (I)" on={s.inspector} onClick={() => useStore.setState({ inspector: !s.inspector })}><Info size={16} strokeWidth={2} /></IconButton>
+        <div className={`${pill} ${open ? 'gap-1.5 px-1' : '!h-7 gap-0 px-0'}`}>
+          {open && details}
           {/* on the endless wall nothing can be chosen, so these wait until an image is opened */}
           {(open || s.mode !== 'infinity') && (
             <>
@@ -85,6 +94,8 @@ export function TopRight() {
         </div>
       )}
       {!open && <SearchBox />}
+      {/* the panel at the side is last, as it is on the canvas */}
+      {!open && details}
     </div>
   );
 }
@@ -116,7 +127,7 @@ export function BottomBar() {
       )}
       <div data-hud="tools" className="absolute bottom-3 z-20 flex" style={{ right: 'calc(var(--right) + 12px)' }}>
         <div className={`${pill} gap-1 px-1`}>
-          {s.n > 0 && <button onClick={() => void exportSelected()} className="px-3 text-title font-medium hover:opacity-80">Export {s.n} {s.n === 1 ? 'file' : 'files'}</button>}
+          {s.n > 0 && <button data-export title="As separate items, a contact sheet or one filled page" onClick={askExport} className="h-7 rounded-full px-3 text-title font-medium hover:bg-[var(--pill-on)]">Export {s.n} {s.n === 1 ? 'file' : 'files'}</button>}
           {/* the sidebar has its own, so it's only here while that's away */}
           {!s.sidebar && <IconButton title="Import files" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); useStore.setState({ menu: { x: r.right, y: r.top - 8, up: true, right: true, entries: importEntries() } }); }}><Plus size={17} strokeWidth={1.8} /></IconButton>}
           {s.mode === 'canvas' && <IconButton title="Text (T)" on={s.tool === 'text'} onClick={() => setTool(s.tool === 'text' ? 'select' : 'text')}><Type size={16} strokeWidth={1.8} /></IconButton>}

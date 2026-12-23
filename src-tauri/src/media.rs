@@ -341,6 +341,65 @@ pub fn recognise(_: &Path) -> Option<Vec<String>> {
     None
 }
 
+/// The words written in a picture, a line at a time. The computer reads them by itself: nothing leaves it.
+/// None where there's nothing built in that can.
+#[cfg(target_os = "macos")]
+pub fn read_words(file: &Path) -> Option<String> {
+    use objc2::{rc::autoreleasepool, AnyThread};
+    use objc2_foundation::{NSArray, NSDictionary, NSString, NSURL};
+    use objc2_vision::{VNImageRequestHandler, VNRecognizeTextRequest, VNRequest, VNRequestTextRecognitionLevel};
+    autoreleasepool(|_| {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&file.to_string_lossy()));
+        unsafe {
+            let handler = VNImageRequestHandler::initWithURL_options(VNImageRequestHandler::alloc(), &url, &NSDictionary::new());
+            let ask = VNRecognizeTextRequest::new();
+            ask.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
+            ask.setAutomaticallyDetectsLanguage(true);
+            let one: &VNRequest = &ask;
+            handler.performRequests_error(&NSArray::from_slice(&[one])).ok()?;
+            let lines: Vec<String> = ask.results()?.iter().filter_map(|o| o.topCandidates(1).firstObject().filter(|t| t.confidence() >= 0.3).map(|t| t.string().to_string())).collect();
+            Some(lines.join("\n"))
+        }
+    })
+}
+#[cfg(windows)]
+pub fn read_words(file: &Path) -> Option<String> {
+    use windows::{Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap}, Media::Ocr::OcrEngine, Security::Cryptography::CryptographicBuffer};
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
+    let most = OcrEngine::MaxImageDimension().ok()?.min(3200);
+    let mut img = image::open(file).ok()?;
+    if img.width().max(img.height()) > most {
+        img = img.thumbnail(most, most);
+    }
+    let (w, h) = (img.width(), img.height());
+    let mut dots = img.to_rgba8().into_raw();
+    dots.chunks_exact_mut(4).for_each(|p| p.swap(0, 2)); // Windows wants blue first
+    let bytes = CryptographicBuffer::CreateFromByteArray(&dots).ok()?;
+    let picture = SoftwareBitmap::CreateCopyFromBuffer(&bytes, BitmapPixelFormat::Bgra8, w as i32, h as i32).ok()?;
+    let lines = engine.RecognizeAsync(&picture).ok()?.get().ok()?.Lines().ok()?;
+    let lines: Vec<String> = lines.into_iter().filter_map(|l| l.Text().ok()).map(|t| t.to_string()).collect();
+    Some(lines.join("\n"))
+}
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn read_words(_: &Path) -> Option<String> {
+    None
+}
+/// Kept online by iCloud and the like, so reading it would download it.
+#[cfg(target_os = "macos")]
+pub fn online_only(file: &Path) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    fs::metadata(file).is_ok_and(|m| m.st_flags() & 0x4000_0000 != 0)
+}
+#[cfg(windows)]
+pub fn online_only(file: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    fs::metadata(file).is_ok_and(|m| m.file_attributes() & 0x0040_0000 != 0)
+}
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn online_only(_: &Path) -> bool {
+    false
+}
+
 /// What a PDF or video shows: `bytes` is a picture of one page, or of one moment.
 pub fn poster(item: &Item, bytes: &[u8], page: u32, pages: u32, duration: f64, posters: &Path, thumbs: &Path) -> Option<Item> {
     let img = image::load_from_memory(bytes).ok()?;
@@ -405,6 +464,7 @@ pub fn describe(path: &Path, thumbs: &Path, storage: &str, folder: Option<&str>)
         author: String::new(),
         location: String::new(),
         context: String::new(),
+        words: None,
     })
 }
 

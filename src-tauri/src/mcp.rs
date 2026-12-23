@@ -158,7 +158,7 @@ fn tools() -> Vec<Value> {
     let all = vec![
         ("library_overview", "Library overview", "How much is in the library, its boards, and the tags in use.", json!({}), vec![]),
         ("search_items", "Search", "Finds images, GIFs, videos and PDFs. Everything asked for has to fit; with nothing asked for, it lists the whole library.", json!({
-            "query": text("Words in the name, notes or tags"), "tags": list("Tags it must all have"), "board": text("Only on this board: its id or name"),
+            "query": text("Words in the name, notes or tags, or written in the image"), "tags": list("Tags it must all have"), "board": text("Only on this board: its id or name"),
             "kind": { "type": "string", "enum": ["image", "gif", "video", "pdf"] }, "favorites": yes("Only favourites"), "untagged": yes("Only those without any tags"),
             "limit": number("At most this many, up to 100 (normally 30)"), "offset": number("Skip this many first")
         }), vec![]),
@@ -266,7 +266,7 @@ fn call(name: &str, a: &Args, at: &Place) -> Res<Vec<Value>> {
             let yes = |k: &str| a.get(k) == Some(&json!(true));
             let found: Vec<_> = live()
                 .filter(|i| {
-                    let hay = format!("{} {} {} {} {} {}", i.name, i.notes, i.tags.join(" "), i.author, i.location, i.context).to_lowercase();
+                    let hay = format!("{} {} {} {} {} {} {}", i.name, i.notes, i.tags.join(" "), i.author, i.location, i.context, i.words.as_deref().unwrap_or("")).to_lowercase();
                     (board.is_none() || on.contains(i.id.as_str()))
                         && query.split_whitespace().all(|w| hay.contains(w))
                         && tags.iter().all(|t| i.tags.iter().any(|x| x.to_lowercase() == *t))

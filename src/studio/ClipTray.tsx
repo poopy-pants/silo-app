@@ -2,6 +2,7 @@
 import { Check, Link2, Loader, Scissors, X } from '../icons';
 import { clearClips, closeClips, putAll, putDown, takeOut, useClips, type Clip } from './clips';
 import { useStudio } from './state';
+import { useLinger } from '../components/bits';
 
 const host = (u?: string) => { try { return new URL(u ?? '').hostname.replace(/^www\./, ''); } catch { return ''; } };
 const tall = (t: Clip) => ({ colour: 92, link: 56, font: 142, text: 26 + Math.min(8, (t.text?.length ?? 0) / 22) * 18, image: 8 + Math.min(240, 140 * ((t.h || 1) / (t.w || 1))) })[t.kind];
@@ -62,12 +63,13 @@ function pickUp(e: React.PointerEvent<HTMLElement>, t: Clip) {
 
 export function Clips() {
   const open = useStudio((s) => s.clips), { things, busy } = useClips();
-  if (!open || !things.length) return null;
+  const [there, leaving] = useLinger(open && things.length > 0);
+  if (!there) return null;
   const cols: Clip[][] = [[], []], hs = [0, 0], left = things.filter((t) => !t.used).length;
   for (const t of things) { const c = hs[0] <= hs[1] ? 0 : 1; cols[c].push(t); hs[c] += tall(t) + 8; }
   const main = 'h-8 rounded-full bg-(--s-on) px-4 text-body font-medium text-(--s-on-ink) hover:brightness-105 disabled:opacity-50';
   return (
-    <aside data-clips aria-label="From the web" className="pop absolute right-3 top-[60px] z-[32] flex max-h-[min(620px,calc(100%-72px))] w-[320px] flex-col overflow-hidden rounded-panel bg-(--s-panel) shadow-(--s-window)" onPointerDown={(e) => e.stopPropagation()}>
+    <aside data-clips aria-label="From the web" className={`${leaving ? 'slide-out' : 'slide'} absolute right-3 top-[60px] z-[32] flex max-h-[min(620px,calc(100%-72px))] w-[320px] flex-col overflow-hidden rounded-panel bg-(--s-panel) shadow-(--s-window)`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-2 pl-4 pr-3 pt-3">
         <h2 className="flex-1 text-head font-semibold tracking-[-0.01em] text-(--s-ink)">From the web</h2>
         <button title={left ? 'Close (what you haven’t used is kept)' : 'Close'} aria-label="Close" onClick={closeClips} className="grid size-7 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08]"><X size={16} /></button>

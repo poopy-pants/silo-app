@@ -6,6 +6,7 @@ mod db;
 mod mcp;
 mod media;
 mod update;
+mod versions;
 mod web;
 #[cfg(test)]
 mod tests;
@@ -717,6 +718,30 @@ fn recognise(app: State<App>, id: String) -> Res<Vec<String>> {
     media::recognise(Path::new(&file)).ok_or("That image couldn't be looked at.".into())
 }
 
+/// Reads the words written in a picture, and keeps them with it so a search finds them.
+#[tauri::command(async)]
+fn read_words(app: State<App>, id: String) -> Res<String> {
+    let (file, root, was) = {
+        let l = app.lib.lock().map_err(err)?;
+        let (path, thumb, ext, _) = db::item_files(&l.db, &id).map_err(err)?.ok_or("That image is no longer in the library.")?;
+        let cropped = db::cropped(&l.db, &id);
+        // a drawing, or a file that isn't on this computer, has a small picture at most
+        let file = match &cropped {
+            Some(f) => f.clone(),
+            None if ext != "svg" && !media::needs_poster(&ext) && Path::new(&path).exists() && !media::online_only(Path::new(&path)) => path,
+            None => thumb,
+        };
+        (file, l.root.clone(), cropped)
+    };
+    let words: String = if file.is_empty() { String::new() } else { media::read_words(Path::new(&file)).unwrap_or_default().chars().take(20_000).collect() };
+    let l = app.lib.lock().map_err(err)?;
+    if l.root != root || db::cropped(&l.db, &id) != was {
+        return Err("It changed while it was being read.".into());
+    }
+    db::set_words(&l.db, &id, &words).map_err(err)?;
+    Ok(words)
+}
+
 #[tauri::command(async)]
 fn save_order(app: State<App>, place: String, ids: Vec<String>) -> Res<()> {
     db::save_order(&app.lib.lock().map_err(err)?.db, &place, &ids).map_err(err)
@@ -726,14 +751,56 @@ fn save_order(app: State<App>, place: String, ids: Vec<String>) -> Res<()> {
 fn studio_file(app: &App) -> Res<PathBuf> {
     Ok(app.lib.lock().map_err(err)?.root.join("studio").join("spaces.json"))
 }
+/// How each canvas file was when it was last read or written here: changed since, and another computer did it.
+#[derive(Default)]
+struct Known(Mutex<std::collections::HashMap<PathBuf, (u64, u64)>>);
+fn stamp(file: &Path) -> Option<(u64, u64)> {
+    let m = fs::metadata(file).ok()?;
+    Some((versions::millis(m.modified().ok()?), m.len()))
+}
+fn note_known(known: &Known, file: &Path) {
+    if let (Ok(mut all), Some(now)) = (known.0.lock(), stamp(file)) {
+        all.insert(file.to_path_buf(), now);
+    }
+}
+fn now_ms() -> u64 {
+    versions::millis(std::time::SystemTime::now())
+}
+/// The canvas, '' when there's never been one, or what's wrong with it: 'cloud', 'gone', 'damaged', or 'other: …'.
 #[tauri::command(async)]
-fn studio_read(app: State<App>) -> Res<String> {
+fn studio_read(app: State<App>, known: State<Known>) -> Res<String> {
     let file = studio_file(&app)?;
-    let text = fs::read_to_string(&file).unwrap_or_default();
+    let text = versions::read(&file)?;
+    note_known(&known, &file);
     if !text.is_empty() {
         drop_old_previews(&file.with_file_name("links"), &text);
     }
     Ok(text)
+}
+/// Earlier versions: when each was saved, and its size.
+#[tauri::command(async)]
+fn studio_versions(app: State<App>) -> Res<Vec<(u64, u64)>> {
+    Ok(versions::list(&studio_file(&app)?))
+}
+#[tauri::command(async)]
+fn studio_version(app: State<App>, at: u64) -> Res<String> {
+    fs::read_to_string(versions::at(&studio_file(&app)?, at)).map_err(err)
+}
+/// Keeps what's there now as a version, before going back to another.
+#[tauri::command(async)]
+fn studio_keep(app: State<App>, most: Option<u32>) -> Res<()> {
+    versions::keep(&studio_file(&app)?, now_ms(), true, versions::limit(most)).map_err(err)
+}
+/// Fewer are wanted: the ones over go now.
+#[tauri::command(async)]
+fn studio_thin(app: State<App>, most: Option<u32>) -> Res<()> {
+    versions::thin(&studio_file(&app)?, now_ms(), versions::limit(most));
+    Ok(())
+}
+/// Moves a file that can't be read out of the way, so a good one can take its place.
+#[tauri::command(async)]
+fn studio_set_aside(app: State<App>) -> Res<()> {
+    versions::set_aside(&studio_file(&app)?, now_ms()).map_err(err)
 }
 /// The pictures of links that are no longer on any canvas go, once they're a week old: until then an undo, or another
 /// computer that shares this library, may still want them.
@@ -768,12 +835,21 @@ fn link_preview(app: State<App>, url: String) -> Res<LinkPreview> {
     Ok(LinkPreview { title: found.title, pic, w, h })
 }
 #[tauri::command(async)]
-fn studio_write(app: State<App>, text: String) -> Res<()> {
+fn studio_write(app: State<App>, known: State<Known>, text: String, most: Option<u32>) -> Res<()> {
+    if text.trim().is_empty() {
+        return Err("There's nothing to save.".into());
+    }
     let file = studio_file(&app)?;
     fs::create_dir_all(file.parent().ok_or("No folder for the canvas.")?).map_err(err)?;
     // a crash can't leave half a file
     let draft = file.with_extension("new.json");
-    fs::write(&draft, text).and_then(|_| fs::rename(&draft, &file)).map_err(err)
+    fs::write(&draft, text).map_err(err)?;
+    // what's there goes in the versions now and then, and always when another computer has changed it since
+    let others = known.0.lock().ok().and_then(|all| all.get(&file).copied()).is_some_and(|had| stamp(&file).is_some_and(|now| now != had));
+    let _ = versions::keep(&file, now_ms(), others, versions::limit(most));
+    fs::rename(&draft, &file).map_err(err)?;
+    note_known(&known, &file);
+    Ok(())
 }
 
 /// Raw bytes in the body, the file name in the `x-name` header.
@@ -1389,6 +1465,7 @@ fn main() {
     }
     let built = builder
         .manage(Sends::default())
+        .manage(Known::default())
         .manage(Opened::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1403,9 +1480,9 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, read_words, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, link_preview, take_opened, read_opened, keep_link_pic, list_clips, read_clip, drop_clip, fetch_picture
+            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, studio_versions, studio_version, studio_keep, studio_thin, studio_set_aside, link_preview, take_opened, read_opened, keep_link_pic, list_clips, read_clip, drop_clip, fetch_picture
         ])
         .setup(move |app| {
             let checking = launch.checking();

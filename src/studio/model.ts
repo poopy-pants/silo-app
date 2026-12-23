@@ -24,6 +24,8 @@ export interface El {
   w: number;
   h: number;
   z: number;
+  /** what it's grouped with: everything here with the same one is chosen and moved together. Never in a grid */
+  group?: string;
   /** the grid it sits in, if any; then x and y don't count */
   in?: string;
   /** in a grid: its column and row, and how many cells wide and tall it is */
@@ -348,3 +350,25 @@ export function asHex(text: string): string | null {
 
 /** An arrow's two ends, as they're drawn: arrows from before kept a single setting for both. */
 export const headsOf = (a: El): [Head, Head] => [a.headStart ?? (a.heads === 'both' ? 'arrow' : 'none'), a.headEnd ?? (a.heads === 'none' ? 'none' : 'arrow')];
+
+/** Moved by this much; an arrow by its loose ends, since the others go with what they're stuck to. */
+export const shifted = (e: El, dx: number, dy: number): El => {
+  const end = (p?: End) => (p && !p.el ? { ...p, x: Math.round(p.x + dx), y: Math.round(p.y + dy) } : p);
+  return e.kind === 'arrow' ? { ...e, from: end(e.from), to: end(e.to) } : { ...e, x: Math.round(e.x + dx), y: Math.round(e.y + dy) };
+};
+
+// ---------------------------------------------------------------- groups
+
+/** These and everything they're grouped with. */
+export function whole(els: Record<string, El>, ids: string[]): string[] {
+  const keys = new Set(ids.map((id) => els[id]?.group && !els[id].in ? `${els[id].space}|${els[id].group}` : '').filter(Boolean));
+  if (!keys.size) return ids;
+  return [...new Set([...ids, ...Object.values(els).filter((e) => e.group && !e.in && keys.has(`${e.space}|${e.group}`)).map((e) => e.id)])];
+}
+/** The one group these are all of ('all'), or some of ('part'). */
+export function groupOf(els: Record<string, El>, ids: string[]): { id: string; how: 'all' | 'part'; ids: string[] } | null {
+  const g = els[ids[0]]?.group;
+  if (!g || ids.some((id) => els[id]?.group !== g || els[id].in)) return null;
+  const all = whole(els, [ids[0]]);
+  return all.length < 2 ? null : { id: g, how: ids.length === all.length ? 'all' : 'part', ids: all };
+}
