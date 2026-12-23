@@ -35,7 +35,7 @@ export function LookSwitch() {
     </button>
   );
   return (
-    <div className="pointer-events-auto flex h-9 items-center well rounded-full p-1">
+    <div data-hud="look" className="pointer-events-auto flex h-9 items-center well rounded-full p-1">
       {b('grid', `Grid (${mod}3)`, LayoutGrid)}
       {b('infinity', `Infinity (${mod}4)`, Endless)}
     </div>

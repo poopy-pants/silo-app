@@ -7,8 +7,8 @@ import { endGuide, startGuide, useStudio } from './state';
 const STEPS: Step[] = [
   { title: 'Add things', text: 'Pick a tool, then click where you want it. What’s here now are examples: move, change or delete them.', at: '[data-guide="tools"]' },
   { title: 'Bring in your images', text: 'Open your library at the side and drag pictures onto the canvas.', at: '[data-guide="library"]' },
-  { title: 'Share it', text: 'Send it as a PDF, a picture, a web page anyone can open, or a board they can edit in Silo.', at: '[data-guide="share"]' },
-  { title: 'Make it yours', text: 'In Settings, under Appearance, go light or dark and pick a colour, or take one from an image.', at: '[data-studio] [aria-label^="Settings"]' },
+  { title: 'Share it', text: 'In the menu under the workspace’s name: as a PDF, a picture, a web page anyone can open, or a board they can edit in Silo.', at: '[data-guide="workspace"]' },
+  { title: 'Make it yours', text: 'Settings is in the same menu. Under Appearance, go light or dark and pick a colour, or take one from an image.', at: '[data-guide="workspace"]' },
 ];
 
 export function Guide() {

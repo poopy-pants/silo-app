@@ -24,6 +24,7 @@ function useKeys() {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
       if (!s.open || s.guide !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      if (silo.fromBrowser && ['Escape', 'Enter'].includes(e.key)) return; // for the card that's up
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);

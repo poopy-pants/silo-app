@@ -3,16 +3,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import logo from '../assets/logo.png';
 import { endTour, useStore } from '../store';
 import type { Mode, Rect } from '../types';
-import { useSize } from './bits';
+import { mod, useSize } from './bits';
 
 export interface Step { title: string; text: string; at?: string; mode?: Mode }
 export const TOUR: Step[] = [
   { title: 'Add images', text: 'Drop images, videos or PDFs anywhere in the window, from your computer or a web page. You can paste them too, or press +.', at: '[data-hud="sidebar"] [title="Add"]', mode: 'grid' },
   { title: 'Open one', text: 'Click an image to see it full size, and click again to go back. Right-click it for tags, favourites and more.', at: '[data-hud="grid"] [data-id]', mode: 'grid' },
-  { title: 'Canvas and Library', text: 'The Library keeps everything you collect, lined up in a Grid or as one endless Infinity wall. The Canvas is where you lay out the work: notes, pictures, grids, lists and documents. Flip between them here, or with ⌘1 and ⌘2.', at: '[data-hud="switcher"]', mode: 'grid' },
+  { title: 'Canvas and Library', text: `The Library keeps everything you collect. The Canvas is where you lay out the work: notes, pictures, grids, lists and documents. Flip between them here, or with ${mod}1 and ${mod}2.`, at: '[data-hud="switcher"]', mode: 'grid' },
+  { title: 'Two ways to look', text: `Grid keeps everything neatly lined up. Infinity turns it into one endless wall to wander through. Switch here, or with ${mod}3 and ${mod}4.`, at: '[data-hud="look"]', mode: 'grid' },
   { title: 'Make boards', text: 'Press + for a new board, then drag images onto its name. Boards can go inside other boards.', at: '[data-hud="sidebar"] section:has(> header[data-out])', mode: 'grid' },
   { title: 'Find things', text: 'Search by name or tag, filter what you see, and read an image’s details up here.', at: '[data-hud="actions"]', mode: 'grid' },
-  { title: 'Change how it looks', text: 'In this corner you make images bigger or smaller, line them up in rows, columns or squares, and sort them. In Canvas it’s also where you add words, fit everything on screen and tidy up the layout.', at: '[data-hud="tools"]', mode: 'grid' },
+  { title: 'Change how it looks', text: 'In this corner you make images bigger or smaller, line them up in rows, columns or squares, and sort them.', at: '[data-hud="tools"]', mode: 'grid' },
   { title: 'And the rest', text: 'Switch libraries, change the settings and see every keyboard shortcut from here.', at: '[data-library]', mode: 'grid' },
 ];
 
@@ -103,7 +104,7 @@ export function Coach({ steps, n, to: turn, end }: { steps: Step[]; n: number; t
         : { left: size.w / 2, top: size.h / 2, width: 0, height: 0, boxShadow: '0 0 0 9999px rgb(0 0 0 / .6)' }} />
       <div ref={card} role="dialog" aria-label="Tutorial" className="pop absolute rounded-panel bg-(--s-panel) p-5 shadow-(--s-window) transition-[left,top] duration-300 ease-out" style={{ left: x, top: y, width: CARD }}>
         <h2 className="text-head font-semibold">{step.title}</h2>
-        <p className="mt-1.5 text-title leading-[19px] text-fg/75">{step.text.split(/\b(Grid|Canvas|Infinity)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
+        <p className="mt-1.5 text-title leading-[19px] text-fg/75">{step.text.split(/\b(Grid|Canvas|Infinity|Library)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
         <div className="mt-5 flex items-center gap-2 text-body">
           <span className="flex flex-1 gap-1.5" aria-label={`${n + 1} of ${steps.length}`}>
             {steps.map((t, i) => <i key={t.title} className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} />)}

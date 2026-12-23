@@ -111,6 +111,7 @@ export function App() {
         <Libraries />
         <SettingsWindow />
         <Confirm />
+        <FromBrowser />
         <NewExtension />
         <Toast />
       <Working />

@@ -2,7 +2,7 @@
 import {
   BringFront, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
-  Globe, Share } from '../icons';
+  ChevronLeft, Globe, Share } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
@@ -21,7 +21,7 @@ import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, P
 import { askNewWorkspace } from './NewWorkspace';
 import { openLibraryMenu } from '../components/menus';
 import { Frost, PlaceSwitch } from '../components/PlaceSwitch';
-import { colourWorkspace, dotOf, commit, duplicate, enter, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, useStudio, type Tool } from './state';
+import { colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, useStudio, type Tool } from './state';
 
 const panel = 'rounded-panel bg-(--s-panel) shadow-(--s-float)';
 const isMac = /Mac/.test(navigator.platform);
@@ -191,10 +191,10 @@ function dot(c: string) {
   return dots.get(c)!;
 }
 
-/** Switching between workspaces, and making, renaming and deleting them. */
+/** Under the workspace's name: switching between workspaces, sharing this one, and the settings. */
 function workspaceMenu(e: React.MouseEvent, now: string) {
   const r = e.currentTarget.getBoundingClientRect();
-  useStore.setState({ menu: { x: r.left, y: r.bottom + 6, width: 280, entries: [], panel: () => <WorkspacePanel now={now} /> } });
+  useStore.setState({ menu: { x: r.left, y: r.bottom + 6, width: 300, entries: [], panel: () => <WorkspacePanel now={now} /> } });
 }
 
 /** The workspaces: pick one; a pencil beside each opens its colour, name and delete, right there. */
@@ -203,10 +203,17 @@ function WorkspacePanel({ now }: { now: string }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [sure, setSure] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const all = workspaces(doc), close = () => useStore.setState({ menu: null });
   const open = (id: string) => { setEdit(edit === id ? null : id); setName(doc.spaces[id]?.name ?? ''); setSure(false); };
   const keep = () => { if (edit && name.trim() && name.trim() !== doc.spaces[edit]?.name) renameWorkspace(edit, name); };
   const lib = useStore((x) => x.info?.libraryName || 'Library');
+  if (sharing) return <SharePanel back={() => setSharing(false)} />;
+  const more = (Icon: typeof Image, label: string, run: () => void, end?: React.ReactNode) => (
+    <button role="menuitem" className="flex h-9 items-center gap-2.5 rounded-full px-2.5 text-left text-title hover:bg-[var(--pill-on)]" onClick={run}>
+      <Icon size={15} strokeWidth={1.9} className="opacity-80" /><span className="flex-1">{label}</span>{end}
+    </button>
+  );
   return (
     <div className="flex flex-col gap-0.5 p-0.5">
       <button title="Each library has its own pictures, boards and workspaces. Switch, or make one in a cloud folder." onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); openLibraryMenu({ x: r.left, y: r.bottom + 4, width: 260 }); }}
@@ -268,6 +275,10 @@ function WorkspacePanel({ now }: { now: string }) {
       <button className="flex h-9 items-center gap-2.5 rounded-full px-2.5 text-left text-title hover:bg-[var(--pill-on)]" onClick={() => { close(); askNewWorkspace(); }}>
         <Plus size={15} strokeWidth={1.9} className="opacity-80" />New workspace…
       </button>
+      <div className="my-1 h-px bg-[var(--line)]" />
+      {more(Share, 'Share this board', () => setSharing(true), <ChevronRight size={14} className="text-muted" />)}
+      {more(FolderOpen, 'Open a board…', () => { close(); chooseBoard(); })}
+      {more(Settings, 'Settings', () => { close(); configure('general'); }, <span className="text-small text-muted">{mod},</span>)}
     </div>
   );
 }
@@ -281,48 +292,48 @@ export function TopBar() {
     <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-30 flex h-12 items-center gap-3 shadow-(--s-bar) pr-3 [transform:translateZ(0)]" style={{ paddingLeft: isMac ? 102 : 14 }} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       <div className="absolute left-1/2 top-[6px] -translate-x-1/2"><PlaceSwitch on="canvas" /></div>
-      <button title="Workspaces" aria-haspopup="menu" onClick={(e) => workspaceMenu(e, path[0].id)} className="group flex h-8 min-w-0 max-w-[200px] shrink-0 items-center gap-2 rounded-full pl-2 pr-1.5 text-title font-medium text-(--s-ink) hover:bg-(--s-shade)/[0.08]">
+      {/* where you are, up to the switch in the middle */}
+      <div className="flex min-w-0 items-center gap-3" style={{ maxWidth: `calc(50vw - ${(isMac ? 102 : 14) + 92}px)` }}>
+      <button data-guide="workspace" title="Workspaces, sharing and settings" aria-haspopup="menu" onClick={(e) => workspaceMenu(e, path[0].id)} className="group flex h-8 min-w-16 max-w-[200px] shrink-[0.15] items-center gap-2 rounded-full pl-2 pr-1.5 text-title font-medium text-(--s-ink) hover:bg-(--s-shade)/[0.08]">
         <span className="size-2.5 shrink-0 rounded-full" style={{ background: dotOf(doc, path[0].id) }} />
         <span className="truncate">{path[0].name}</span>
         <ChevronDown size={14} className="shrink-0 text-(--s-muted) group-hover:text-(--s-ink)" />
       </button>
       <span className="h-5 w-px shrink-0 bg-(--s-shade)/[0.12]" />
-      <nav className="flex min-w-0 max-w-[calc(50%-400px)] items-center gap-1 text-title">
+      <nav className="flex min-w-0 items-center gap-1 text-title">
         {path.map((p, i) => (
-          <span key={p.id} className="flex min-w-0 items-center gap-1">
+          <span key={p.id} className={`flex min-w-0 items-center gap-1 ${i === path.length - 1 ? 'shrink-[0.15]' : ''}`}>
             {i ? <ChevronRight size={14} className="shrink-0 text-(--s-shade)/30" /> : null}
             <button title={i === 0 && path.length > 1 ? 'Back to the top of the canvas' : undefined} className={`truncate rounded-item px-1.5 py-1 ${i === path.length - 1 ? 'text-(--s-ink)' : 'text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`} onClick={() => enter(p.id)}>{i === 0 ? 'Canvas' : p.name}</button>
           </span>
         ))}
       </nav>
+      </div>
       <div data-tauri-drag-region className="flex-1 self-stretch" />
-      <span className="flex items-center gap-1.5 text-small text-(--s-muted)">
-        <span className={`size-1.5 rounded-full ${saving === 'failed' ? 'bg-danger' : saving === 'saving' ? 'bg-(--s-shade)/25' : 'bg-[var(--copied)]'}`} />
-        {saving === 'failed' ? "Couldn't save" : saving === 'saving' ? 'Saving…' : 'Saved'}
-      </span>
+      {/* everything's saved as you go, so it's only worth a word when it couldn't be */}
+      {saving === 'failed' && (
+        <button role="status" title="Your last change isn't saved yet. Click to try again" onClick={() => void flushStudio()} className="flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2 text-small font-medium text-danger hover:bg-danger/10">
+          <span className="size-1.5 rounded-full bg-danger" />Couldn't save
+        </button>
+      )}
       <FindChips />
       <div className="-mr-1 flex items-center">
-      <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
-      <Btn tight title="Everything in this workspace, side by side (O)" on={overview} onClick={() => useStudio.setState({ overview: !overview, selection: [], editing: null })}><LayoutDashboard size={16} strokeWidth={2} /></Btn>
-      <button data-guide="share" title="Share this board, or open one" aria-label="Share" aria-haspopup="menu" onClick={shareMenu} className="grid size-7 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Share size={16} strokeWidth={2} /></button>
       <Btn tight title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={2} className={past ? '' : 'opacity-30'} /></Btn>
       <Btn tight title={`Redo (⇧${mod}Z)`} onClick={redo}><Redo2 size={16} strokeWidth={2} className={future ? '' : 'opacity-30'} /></Btn>
+      <span className="mx-2 h-5 w-px bg-(--s-shade)/[0.12]" />
+      <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
+      <Btn tight title="Everything in this workspace, side by side (O)" on={overview} onClick={() => useStudio.setState({ overview: !overview, selection: [], editing: null })}><LayoutDashboard size={16} strokeWidth={2} /></Btn>
       <ClipsButton />
       <button data-guide="library" title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
         <Library size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
       </button>
-      <Btn tight title={`Settings (${mod},)`} onClick={() => configure('general')}><Settings size={16} strokeWidth={2} /></Btn>
       </div>
     </div>
   );
 }
 
-/** Sending this board to someone, and opening one they sent. */
-function shareMenu(e: React.MouseEvent) {
-  const r = e.currentTarget.getBoundingClientRect();
-  useStore.setState({ menu: { x: r.right, y: r.bottom + 6, right: true, width: 308, entries: [], panel: () => <SharePanel /> } });
-}
-function SharePanel() {
+/** Sending this board to someone: the same menu, one step further in. */
+function SharePanel({ back }: { back: () => void }) {
   const { name, folders } = useStudio(useShallow((s) => { const root = rootOf(s.doc, s.space); return { name: s.doc.spaces[root]?.name ?? 'Board', folders: within(s.doc, root).spaces.length - 1 }; }));
   const row = (Icon: typeof Image, label: string, hint: string, run: () => void) => (
     <button role="menuitem" onClick={() => { useStore.setState({ menu: null }); run(); }} className="flex w-full items-start gap-3 rounded-item px-2.5 py-2 text-left hover:bg-[var(--pill-on)]">
@@ -333,13 +344,13 @@ function SharePanel() {
   const inside = folders ? (folders === 1 ? ', with a page for its folder' : ', with a page for each folder') : '';
   return (
     <div data-share>
-      <p className="truncate px-2.5 pb-1.5 pt-1 text-small font-medium text-muted">Share “{name}”</p>
+      <button title="Back" onClick={back} className="mb-1 flex h-9 w-full items-center gap-1.5 rounded-full px-2 text-left text-small font-medium text-muted hover:bg-[var(--pill-on)] hover:text-fg">
+        <ChevronLeft size={15} className="shrink-0" /><span className="truncate">Share “{name}”</span>
+      </button>
       {row(FileText, 'PDF', `The whole board${inside}`, () => void sharePdf())}
       {row(Image, 'Picture', 'The whole board as one PNG', () => void sharePicture())}
       {row(Globe, 'Web page', 'To look around in any browser. They don’t need Silo', () => void shareWebPage())}
       {row(LayoutDashboard, 'Silo board', 'To open and change in their own Silo, pictures included', () => void shareBoard())}
-      <div className="mx-2 my-1.5 h-px bg-[var(--line)]" />
-      {row(FolderOpen, 'Open a board…', 'A .silo file someone sent you. You can also drop it here', chooseBoard)}
     </div>
   );
 }

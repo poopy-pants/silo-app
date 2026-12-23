@@ -25,7 +25,8 @@ export function TopBar() {
       <button title={`${s.sidebar ? 'Let the sidebar hide by itself' : 'Keep the sidebar in view'} (${isMac ? '⌘' : 'Ctrl+'}\\)`} onClick={() => showSidebar()} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">
         <PanelLeft size={17} strokeWidth={1.7} />
       </button>
-      <div data-tauri-drag-region className="flex min-w-0 max-w-[calc(50%-260px)] items-baseline gap-2">
+      {/* up to the switch in the middle */}
+      <div data-tauri-drag-region className="flex min-w-0 items-baseline gap-2 overflow-hidden" style={{ maxWidth: `calc(50vw - ${gap + 134}px)` }}>
         <span className="truncate text-title font-medium text-(--s-ink)">{s.title}</span>
         <span data-hud="count" className="shrink-0 text-small text-(--s-muted)">{s.count} {s.count === 1 ? 'item' : 'items'}</span>
       </div>
