@@ -1,4 +1,6 @@
 /** The Settings window: pages down the left, cards of choices on the right. Only what really does something is here. */
+import { inStores } from '../extension';
+import { StoreButtons } from './NewExtension';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { ArrowDownToLine, ChevronDown, LayoutDashboard, PenTool, ChevronsUpDown, GalleryVerticalEnd, Image, Info, Keyboard, Palette, Plug, RotateCcw, Search, SlidersHorizontal, Tag, X } from '../icons';
 import { backend, native } from '../backend';
@@ -279,6 +281,7 @@ function usePages(): Page[] {
       { title: 'From the browser', note: 'With the Silo browser extension, right-click any image and choose Send to Silo.', rows: [
         pick('Images sent from the browser', 'browserBoard', [['ask', 'Ask which boards'], ['none', 'Only the library'], ...useStore.getState().boards.filter((b) => !st.archived.includes(b.id)).map((b) => [b.id, b.name] as [string, string])], 'Ask shows a small card to pick boards and add tags.'),
       ] },
+      ...(inStores() ? [{ title: 'Silo Web Clipper', note: 'Clip colours, text, images and fonts from any website onto your canvas.', rows: [{ label: 'Browser extension', control: <StoreButtons /> }] }] : []),
       { title: 'Deleting', rows: [
         flip('Ask before moving to the Bin', 'askTrash'),
         { label: 'Deleting an image on a board', reset: back('offBoard'), control: <Choice label="Deleting an image on a board" value={st.offBoard ? 'off' : 'trash'} options={[['off', 'Takes it off the board'], ['trash', 'Moves it to the Bin']]} set={(v) => setting({ offBoard: v === 'off' })} /> },

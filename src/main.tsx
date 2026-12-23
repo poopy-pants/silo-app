@@ -11,6 +11,7 @@ import { absorb, checkMissing, configure, flushSaves, loadLibrary, refreshItems,
 import './index.css';
 import { flushStudio } from './studio/state';
 import { takeOpened } from './studio/sharing';
+import { loadClips } from './studio/clips';
 
 async function start() {
   applySettings(useStore.getState().settings); // light or dark, before anything shows
@@ -40,6 +41,11 @@ async function start() {
   if (info.mode === 'normal' && backend.onOpened) {
     backend.onOpened(() => void takeOpened());
     void takeOpened();
+  }
+  // what the web clipper sent: waiting at the side of the canvas until it's used
+  if (info.mode === 'normal' && backend.onClip) {
+    backend.onClip(() => void loadClips(true));
+    void loadClips(false);
   }
   backend.onOutside(() => void absorb());
   if (info.mode === 'normal') {

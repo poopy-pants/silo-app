@@ -179,6 +179,60 @@ fn libraries_are_remembered() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Only our own extension gets in, by the right name, and only a clip is kept.
+#[test]
+fn clips_come_from_the_clipper_only() {
+    use crate::clip;
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+    let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = door.local_addr().unwrap().port();
+    let kept: Arc<Mutex<Vec<usize>>> = Default::default();
+    let mine = kept.clone();
+    std::thread::spawn(move || {
+        for s in door.incoming().flatten() {
+            let mine = mine.clone();
+            clip::answer(s, port, |b| { mine.lock().unwrap().push(b.len()); true });
+        }
+    });
+    let ask = |method: &str, path: &str, host: &str, origin: &str, body: &[u8]| {
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let _ = write!(s, "{method} {path} HTTP/1.1\r\nHost: {host}\r\n{}Content-Length: {}\r\n\r\n", if origin.is_empty() { String::new() } else { format!("Origin: {origin}\r\n") }, body.len());
+        let _ = s.write_all(body);
+        let mut out = String::new();
+        let _ = s.read_to_string(&mut out);
+        (out.split(' ').nth(1).unwrap_or("").to_string(), out)
+    };
+    let (here, zip) = (format!("127.0.0.1:{port}"), [&b"PK\x03\x04"[..], &[7u8; 200_000]].concat());
+    assert_eq!(ask("POST", "/hello", &here, clip::OURS, b"").0, "200");
+    assert!(ask("OPTIONS", "/clip", &here, clip::OURS, b"").1.contains(&format!("Access-Control-Allow-Origin: {}", clip::OURS)));
+    assert_eq!(ask("POST", "/clip", &here, clip::OURS, &zip).0, "200");
+    assert_eq!(ask("POST", "/clip", &here, clip::OURS, b"hello").0, "400");
+    assert_eq!(ask("POST", "/hello", &here, clip::STORE, b"").0, "200");
+    assert_eq!(ask("POST", "/hello", &here, "moz-extension://0f8fad5b-d9cb-469f-a165-70867728950e", b"").0, "200");
+    for (host, origin) in [(here.as_str(), "https://evil.com"), (&here, ""), (&here, "null"), (&here, "moz-extension://evil.com"), (&here, "https://moz-extension.com"), (&here, "moz-extension://0f8fad5b-d9cb-469f-a165-70867728950e.evil.com"), (&here, "chrome-extension://abcdefghijklmnopabcdefghijklmnop"), ("evil.com", clip::OURS), (&format!("localhost:{port}"), clip::OURS)] {
+        let (code, all) = ask("POST", "/clip", host, origin, &zip[..100]);
+        assert!(code == "403" || code.is_empty(), "{host} {origin}: {code}");
+        assert!(!all.contains("Access-Control"), "{origin}");
+    }
+    assert_eq!(*kept.lock().unwrap(), vec![zip.len()]);
+}
+
+/// For trying the extension by hand: keeps the door open a while, and what comes in at /tmp/clips.
+#[test]
+#[ignore]
+fn wait_for_clips() {
+    let (door, port) = crate::clip::listen().unwrap();
+    println!("open on {port}");
+    let _ = std::fs::create_dir_all("/tmp/clips");
+    std::thread::spawn(move || {
+        for (n, s) in door.incoming().flatten().enumerate() {
+            crate::clip::answer(s, port, |b| std::fs::write(format!("/tmp/clips/{n}.zip"), b).is_ok());
+        }
+    });
+    std::thread::sleep(std::time::Duration::from_secs(600));
+}
+
 #[test]
 fn only_boards_are_opened() {
     for (p, yes) in [("/a/My board.silo", true), ("/a/B.SILO", true), ("/a/silo", false), ("/a/x.silo.app", false), ("/etc/hosts", false)] {

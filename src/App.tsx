@@ -10,6 +10,7 @@ import { Inspector } from './components/Inspector';
 import { Libraries } from './components/Libraries';
 import { SettingsWindow } from './components/Settings';
 import { FromBrowser } from './components/FromBrowser';
+import { NewExtension } from './components/NewExtension';
 import { Sidebar } from './components/Sidebar';
 import { Tour } from './components/Tour';
 import { Wall } from './components/Wall';
@@ -110,6 +111,7 @@ export function App() {
         <Libraries />
         <SettingsWindow />
         <Confirm />
+        <NewExtension />
         <Toast />
       <Working />
         <UpdateBar />
@@ -138,6 +140,7 @@ export function App() {
       <SettingsWindow />
       <Confirm />
       <FromBrowser />
+      <NewExtension />
       <Toast />
       <Working />
       <UpdateBar />

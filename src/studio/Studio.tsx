@@ -8,6 +8,8 @@ import { Guide } from './Guide';
 import { Search } from './Search';
 import { Rail, TopBar, ZoomBox } from './Bars';
 import { Canvas, fit, placeImage, zoomAt } from './Canvas';
+import { closeClips } from './clips';
+import { Clips } from './ClipTray';
 import { Drawer, importPictures } from './Drawer';
 import { Overview } from './Overview';
 import { asHex, asUrl, placed } from './model';
@@ -36,7 +38,7 @@ function useKeys() {
       if (k === 'escape' && s.overview) return did(() => useStudio.setState({ overview: false }));
       if (k === 'o') return did(() => useStudio.setState({ overview: !s.overview, selection: [], editing: null }));
       if (s.overview) return;
-      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select([]) : s.drawer ? toggleDrawer(false) : null));
+      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select([]) : s.clips ? closeClips() : s.drawer ? toggleDrawer(false) : null));
       if (k === 'backspace' || k === 'delete') return did(() => remove(s.selection));
       if (k === 'enter' && s.selection.length === 1) {
         const e1 = s.doc.els[s.selection[0]];
@@ -120,6 +122,7 @@ export function Studio() {
       <Rail />
       <ZoomBox />
       <Drawer />
+      <Clips />
       <Viewer />
       <DocEditor />
       <Search />

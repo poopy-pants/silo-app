@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Thin native layer: file dialogs, copying and watching files, thumbnails and SQLite.
 mod check;
+mod clip;
 mod db;
 mod mcp;
 mod media;
@@ -1286,6 +1287,62 @@ fn keep_link_pic(app: State<App>, request: tauri::ipc::Request<'_>) -> Res<Strin
     Ok(name)
 }
 
+/// Clips from the web clipper, each a file of its own until it's been used up; None while checking.
+struct Clips(Option<PathBuf>);
+impl Clips {
+    fn file(&self, id: &str) -> Res<PathBuf> {
+        let ok = !id.is_empty() && id.len() < 40 && id.chars().all(|c| c.is_ascii_alphanumeric());
+        Ok(self.0.as_ref().filter(|_| ok).ok_or("There's no such clip.")?.join(format!("{id}.zip")))
+    }
+}
+/// The ones waiting, oldest first.
+#[tauri::command(async)]
+fn list_clips(clips: State<Clips>) -> Vec<String> {
+    let mut all: Vec<(std::time::SystemTime, String)> = clips.0.iter().flat_map(fs::read_dir).flatten().flatten()
+        .filter(|e| media::ext_of(&e.path()) == "zip")
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path().file_stem()?.to_string_lossy().to_string()))).collect();
+    all.sort();
+    all.into_iter().map(|(_, id)| id).collect()
+}
+#[tauri::command(async)]
+fn read_clip(clips: State<Clips>, id: String) -> Res<tauri::ipc::Response> {
+    Ok(tauri::ipc::Response::new(fs::read(clips.file(&id)?).map_err(err)?))
+}
+#[tauri::command(async)]
+fn drop_clip(clips: State<Clips>, id: String) -> Res<()> {
+    fs::remove_file(clips.file(&id)?).map_err(err)
+}
+/// A picture from the web, only to look at: it joins the library once it's put to use.
+#[tauri::command(async)]
+fn fetch_picture(url: String) -> Res<tauri::ipc::Response> {
+    let found = web::fetch(&[url])?;
+    Ok(tauri::ipc::Response::new(media::convert(&found.bytes).unwrap_or(found.bytes)))
+}
+/// Opens the door for the web clipper.
+fn receive_clips(handle: &AppHandle, dir: PathBuf) {
+    let Some((door, port)) = clip::listen() else { return };
+    let handle = handle.clone();
+    std::thread::spawn(move || {
+        for s in door.incoming().flatten() {
+            let (handle, dir) = (handle.clone(), dir.clone());
+            std::thread::spawn(move || {
+                clip::answer(s, port, |bytes| {
+                    let kept = fs::create_dir_all(&dir).and_then(|_| fs::write(dir.join(format!("{}.zip", media::new_id())), bytes)).is_ok();
+                    if kept {
+                        let _ = handle.emit("clip", ());
+                        if let Some(win) = handle.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    kept
+                })
+            });
+        }
+    });
+}
+
 /// A silo:// link arrived: keep it for the window, tell the window, and bring Silo forward.
 fn browser_send(handle: &AppHandle, url: &str) {
     if !url.starts_with("silo://") {
@@ -1348,7 +1405,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
-            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, link_preview, take_opened, read_opened, keep_link_pic
+            pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, link_preview, take_opened, read_opened, keep_link_pic, list_clips, read_clip, drop_clip, fetch_picture
         ])
         .setup(move |app| {
             let checking = launch.checking();
@@ -1375,6 +1432,11 @@ fn main() {
             if !checking {
                 board_opened(app.handle(), std::env::args_os().skip(1).map(PathBuf::from));
             }
+            let clips = app.path().app_config_dir().ok().map(|d| d.join("clips")).filter(|_| !checking);
+            if let Some(dir) = &clips {
+                receive_clips(app.handle(), dir.clone());
+            }
+            app.manage(Clips(clips));
             // Which library: the one asked for, a throw-away one for checks, the last one opened, or ~/SiloLibrary.
             let home = app.path().home_dir()?;
             let default = if checking || launch.library.is_some() { home.join("SiloLibrary") } else { move_in(&home, &app.path().app_config_dir()?) };

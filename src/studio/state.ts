@@ -24,6 +24,8 @@ interface S {
   /** things lying near each other pull together; off, they can stack freely */
   magnet: boolean;
   drawer: boolean;
+  /** what the web clipper sent, open at the side: there, or the library */
+  clips: boolean;
   /** the picture open large, with its colours */
   viewing: string | null;
   /** the document open for writing in, and whether it's at the side */
@@ -61,7 +63,7 @@ export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_C
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
-  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], guide: null, filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
@@ -131,7 +133,7 @@ export const setTool = (tool: Tool) => set({ tool, editing: null });
 export const setPen = (p: Partial<Pen>) => { set({ pen: { ...get().pen, ...p } }); keepPrefs(); };
 export const setCanvas = (patch: Partial<CanvasPrefs>) => { set({ canvas: { ...get().canvas, ...patch } }); keepPrefs(); };
 export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
-export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on }); keepPrefs(); };
+export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on, ...(on ? { clips: false } : {}) }); keepPrefs(); };
 export const toggleDocked = (on = !get().docked) => { set({ docked: on }); keepPrefs(); };
 export const showStudio = (open: boolean) => { set({ open, editing: null }); keepPrefs(); };
 export const select = (ids: string[]) => set({ selection: ids, editing: ids.includes(get().editing ?? '') ? get().editing : null });

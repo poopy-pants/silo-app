@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "Silo Web Clipper",
+  "short_name": "Silo Clipper",
+  "version": "1.0.0",
+  "description": "Collect colours, text, images and fonts from any page, and drop them onto your Silo canvas.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmhII7UKwE5rgxdcOr4K4RytO3vnd4hbFlc2ra3xVpz190VlO2FHTnISP7j/ZC4MVZ6ozhTrRN/c1bzErx7OmUVbwFwKSYqTK4DLPqUMefs1A77F0ffmyL0+gE4NLoGDwE9fPuMKnlYYw5MhTIy3a/+4w5MhVbP6DhoA/GelXmT8q6vjRqpCEzNAzZgut/eXncLR1e7/rVdZLZ8ddAnfmMAjm9/7uUyBo1rObg9fPcUwGuXVTWfQI51EBL2KF1ES/4kmHjhCspS174kTv+Y5qOS6bddtdKeOihFwZWr+WikxAIHvcZjlfrU0yJrFyRrvvJyhuJDj4LEDU73a2liuv2QIDAQAB",
+  "minimum_chrome_version": "121",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Clip from this page",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      }
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "panel.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "96": "icons/96.png",
+    "128": "icons/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "silo-web-clipper@poopy-pants",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

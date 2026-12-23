@@ -15,6 +15,7 @@ import { showPicture } from './links';
 import { chooseBoard, shareBoard, sharePdf, sharePicture, shareWebPage, useWork } from './sharing';
 import { allFrames, chosenArea, exportAreas } from './exporting';
 import { fit, openPicture, placeImage, zoomAt } from './Canvas';
+import { ClipsButton } from './ClipTray';
 import { importPictures } from './Drawer';
 import { FOLDER_COLORS, FONTS, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
 import { askNewWorkspace } from './NewWorkspace';
@@ -306,6 +307,7 @@ export function TopBar() {
       <button data-guide="share" title="Share this board, or open one" aria-label="Share" aria-haspopup="menu" onClick={shareMenu} className="grid size-7 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Share size={16} strokeWidth={2} /></button>
       <Btn tight title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={2} className={past ? '' : 'opacity-30'} /></Btn>
       <Btn tight title={`Redo (⇧${mod}Z)`} onClick={redo}><Redo2 size={16} strokeWidth={2} className={future ? '' : 'opacity-30'} /></Btn>
+      <ClipsButton />
       <button data-guide="library" title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
         <Library size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
       </button>

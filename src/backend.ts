@@ -64,6 +64,13 @@ export interface Backend {
   takeOpened?(): Promise<string[]>;
   readOpened?(path: string): Promise<ArrayBuffer>;
   onOpened?(cb: () => void): void;
+  /** Clips from the web clipper, waiting: which there are, what's in one, and done with one (desktop only) */
+  listClips?(): Promise<string[]>;
+  readClip?(id: string): Promise<ArrayBuffer>;
+  dropClip?(id: string): Promise<void>;
+  onClip?(cb: () => void): void;
+  /** a picture from the web, only to look at */
+  fetchPicture(url: string): Promise<Blob>;
   /** what a browser put on the drag that was just dropped */
   dragged(): Promise<{ html: string; url: string; text: string; page: string } | null>;
   pickImages(): Promise<Item[]>;
@@ -225,6 +232,11 @@ const desktop: Backend = {
   keepLinkPic: (bytes) => invoke('keep_link_pic', bytes),
   takeOpened: () => invoke('take_opened'),
   readOpened: (path) => invoke('read_opened', { path }),
+  listClips: () => invoke('list_clips'),
+  readClip: (id) => invoke('read_clip', { id }),
+  dropClip: (id) => invoke('drop_clip', { id }),
+  onClip: (cb) => void listen('clip', () => cb()),
+  fetchPicture: async (url) => new Blob([await invoke<ArrayBuffer>('fetch_picture', { url })]),
   onOpened: (cb) => void listen('board-opened', () => cb()),
   onBrowserSend: (cb) => void listen('browser-send', () => cb()),
   onSettings: (cb) => void listen('settings', () => cb()),
@@ -513,6 +525,7 @@ function browser(): Backend {
     upsertSmart: async (s) => upsert(data.smart, s),
     async deleteSmart(id) { data.smart = data.smart.filter((s) => s.id !== id); save(); },
     reveal: async () => {},
+    fetchPicture: async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.blob(); },
     linkPreview: async () => { throw new Error('Only the app can look at other websites.'); },
     linkPic: (name) => name,
     keepLinkPic: async (bytes) => URL.createObjectURL(new Blob([bytes as BlobPart])),

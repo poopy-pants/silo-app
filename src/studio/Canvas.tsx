@@ -77,7 +77,11 @@ const dropArea = (g: El, doc: Doc): Rect => { const l = gridLayout(g, doc.els); 
 export function placeImage(item: Item, at: { x: number; y: number }, doc = useStudio.getState().doc) {
   const s = useStudio.getState();
   const w = Math.min(320, Math.max(120, item.w || 320)), h = Math.round(w * ((item.h || 1) / (item.w || 1)));
-  const e: El = { id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id };
+  return place({ id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id }, at, doc);
+}
+/** Puts something ready-made down: into the grid it's let go on, or beside what's there. */
+export function place(e: El, at: { x: number; y: number }, doc: Doc) {
+  const s = useStudio.getState();
   let next: Doc = { ...doc, els: { ...doc.els, [e.id]: e } };
   const grid = Object.values(next.els).find((g) => g.kind === 'grid' && g.space === s.space && inRect(at, dropArea(g, next)));
   if (grid) { const size = startCells(e, cellOf(grid)); next = intoGrid(next, [e.id], grid.id, slotIn(grid, next, at, size)); }
