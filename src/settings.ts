@@ -43,7 +43,8 @@ export interface Settings {
   offBoard: boolean;
   /** the words written in pictures are read, so a search finds them */
   readWords: boolean;
-  /** the switch at the top shows icons instead of the words Canvas and Library */
+  /** how the switch at the top names the two halves: words, icons, both, or just dots. `switchIcons` is how 0.22.10 kept it */
+  switchLook: 'words' | 'both' | 'icons' | 'dots';
   switchIcons: boolean;
   /** deleting for good from the Bin sends originals in linked folders to the computer's Bin too */
   binOriginals: boolean;
@@ -59,7 +60,7 @@ export const DEFAULTS: Settings = {
   theme: 'dark', tint: true, palette: [],
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
   corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
-  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, readWords: true, switchIcons: false, binOriginals: true, updates: true, browserBoard: 'ask', keys: {},
+  hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, readWords: true, switchLook: 'words', switchIcons: false, binOriginals: true, updates: true, browserBoard: 'ask', keys: {},
 };
 
 export function applySettings(s: Settings) {

@@ -458,14 +458,14 @@ function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
     return (
       <div className="flex h-full flex-col overflow-hidden" style={{ background: paper, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' }}>
         <div className="doc-mini doc-page pointer-events-none min-h-0 flex-1 overflow-hidden px-5 pt-4" style={{ color: ink }} dangerouslySetInnerHTML={{ __html: e.html || '<p style="opacity:.3">Empty</p>' }} />
-        <div className="flex shrink-0 items-center gap-2 border-t border-(--s-shade)/10 px-5 py-2.5" style={LIFT}>{label}</div>
+        <div className="flex shrink-0 items-center gap-2 border-t border-(--s-shade)/10 px-5 py-2.5" style={e.in && e.color ? inOwn(e.color) : LIFT}>{label}</div>
       </div>
     );
   }
   // the icon: a little page, its corner folded; the writing only shows as a page
   const h = Math.max(40, Math.min(r.h - 44, (r.w - 16) / 0.78)), w = h * 0.78;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { background: 'color-mix(in srgb, var(--s-shade) 9%, var(--s-paper))', boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : undefined}>
+    <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { ...(e.color ? inOwn(e.color) : { background: 'color-mix(in srgb, var(--s-shade) 9%, var(--s-paper))' }), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : undefined}>
       <div className="relative shrink-0">
       <div className="relative overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.08)]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
         <div className="absolute flex flex-col" style={{ left: w * 0.16, right: w * 0.24, top: h * 0.2, gap: h * 0.075, color: ink }}>

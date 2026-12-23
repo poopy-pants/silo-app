@@ -443,7 +443,7 @@ function FolderLook({ e }: { e: El }) {
 }
 
 /** A swatch's style: a paint chip, all colour, a circle or a wide strip; each with the size that suits it. */
-function SwatchStyle({ e }: { e: El }) {
+function SwatchStyle({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
   const [open, setOpen] = useState(false);
   const now = e.chip ?? 'chip';
   const kinds = [
@@ -458,7 +458,7 @@ function SwatchStyle({ e }: { e: El }) {
       {open ? (
         <Float className="flex gap-1 p-1.5">
           {kinds.map((k) => (
-            <button key={k.id} onClick={() => { patch([e.id], e.in ? { chip: k.id } : { chip: k.id, ...k.size }); setOpen(false); }}
+            <button key={k.id} onClick={() => { patch(ids, (x) => (x.in ? { chip: k.id } : { chip: k.id, ...k.size })); setOpen(false); }}
               className={`flex w-14 flex-col items-center gap-1 rounded-item py-1.5 text-label ${now === k.id ? 'bg-(--s-shade)/[0.07] text-(--s-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`} style={{ color: now === k.id ? undefined : undefined }}>
               <span className="grid h-5 place-items-center" style={{ color: e.color }}>{k.icon}</span>{k.label}
             </button>
@@ -473,7 +473,9 @@ function SwatchStyle({ e }: { e: El }) {
 export function SelectionBar({ at }: { at: { x: number; y: number; bottom: number } }) {
   const all = useStudio((s) => s.doc.els), selection = useStudio((s) => s.selection), cropping = useStudio((s) => s.cropping);
   const els = selection.map((id) => all[id]).filter(Boolean);
-  const one = els.length === 1 ? els[0] : null, ids = els.map((e) => e.id), locked = els.every((e) => e.locked), together = groupOf(all, ids);
+  const one = els.length === 1 ? els[0] : null, ids = els.map((e) => e.id), locked = els.every((e) => e.locked);
+  // several of one kind: what can be changed for all of them stays
+  const many = els.length > 1 && els.every((e) => e.kind === els[0].kind && !!e.in === !!els[0].in), lead = one ?? (many ? els[0] : null), together = groupOf(all, ids);
   const below = at.y < 120;
   const bar = useRef<HTMLDivElement>(null), [half, setHalf] = useState(0);
   useLayoutEffect(() => { const w = (bar.current?.offsetWidth ?? 0) / 2; if (Math.abs(w - half) > 1) setHalf(w); });
@@ -488,36 +490,38 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      {one?.kind === 'note' ? <><Dots colors={NOTE_COLORS} paint={(_, i) => `var(--s-note-${i})`} now={one.color ?? NOTE_COLORS[0]} onPick={(c) => patch(ids, { color: c })} /><Sep /></> : null}
-      {one?.kind === 'folder' ? (
+      {lead?.kind === 'note' ? <><Dots colors={NOTE_COLORS} paint={(_, i) => `var(--s-note-${i})`} now={lead.color ?? NOTE_COLORS[0]} onPick={(c) => patch(ids, { color: c })} /><Sep /></> : null}
+      {lead?.kind === 'folder' ? (
         <>
-          <Dots colors={FOLDER_COLORS} paint={(c, i) => (i === 1 ? 'var(--s-folder)' : c)} now={one.color} onPick={(c) => patch(ids, { color: c })} />
+          <Dots colors={FOLDER_COLORS} paint={(c, i) => (i === 1 ? 'var(--s-folder)' : c)} now={lead.color} onPick={(c) => patch(ids, { color: c })} />
           <Sep />
-          <FolderLook e={one} />
-          <Btn title="Open the folder (Enter)" word="Open" onClick={() => one.open && enter(one.open)}><FolderOpen size={16} strokeWidth={1.7} /></Btn>
-          <Btn title="Rename" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
-          <Sep />
-        </>
-      ) : null}
-      {one?.kind === 'doc' ? (
-        <>
-          <Btn title="Open to write (Enter)" word="Open" onClick={() => useStudio.setState({ writing: one.id })}><PenLine size={16} strokeWidth={1.7} /></Btn>
-          <Btn title={one.page ? 'Show as an icon' : 'Show as a page, with the writing on it'} on={!!one.page}
-            onClick={() => patch(ids, one.page ? { page: false, ...(one.in ? {} : { w: 150, h: 150 }) } : { page: true, ...(one.in ? {} : { w: 200, h: 260 }) })}><BookOpenText size={16} strokeWidth={1.7} /></Btn>
+          {!many && <FolderLook e={lead} />}
+          {!many && <Btn title="Open the folder (Enter)" word="Open" onClick={() => lead.open && enter(lead.open)}><FolderOpen size={16} strokeWidth={1.7} /></Btn>}
+          {!many && <Btn title="Rename" onClick={() => useStudio.setState({ editing: lead.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>}
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'arrow' ? (
+      {lead?.kind === 'doc' ? (
         <>
-          <Dots colors={INK} paint={inkVar} now={one.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
-          <Btn title={one.dash ? 'Make it solid' : 'Make it dashed'} on={!!one.dash} onClick={() => patch(ids, { dash: !one.dash })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M1.5 8h13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeDasharray="2.5 2.5" /></svg></Btn>
-          {one.bend ? <Btn title="Straighten" onClick={() => patch(ids, { bend: 0 })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 12 14 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></Btn> : null}
+          {!many && <Btn title="Open to write (Enter)" word="Open" onClick={() => useStudio.setState({ writing: lead.id })}><PenLine size={16} strokeWidth={1.7} /></Btn>}
+          {/* in a grid it has a tile of its own, which can be any colour */}
+          {lead.in ? <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: lead.color ?? 'color-mix(in srgb, var(--s-shade) 9%, var(--s-paper))' }} />} title="Background"><Swatches none colors={PAINTS} now={lead.color} pick={(c) => patch(ids, { color: c })} /></Pop> : null}
+          <Btn title={lead.page ? 'Show as an icon' : 'Show as a page, with the writing on it'} on={!!lead.page}
+            onClick={() => patch(ids, lead.page ? { page: false, ...(lead.in ? {} : { w: 150, h: 150 }) } : { page: true, ...(lead.in ? {} : { w: 200, h: 260 }) })}><BookOpenText size={16} strokeWidth={1.7} /></Btn>
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'ink' ? (
+      {lead?.kind === 'arrow' ? (
         <>
-          <Dots colors={one.marker ? MARKERS : PENS} paint={(c, i) => (one.marker || i ? c : 'var(--s-ink)')} now={one.color} onPick={(c) => patch(ids, { color: c })} />
+          <Dots colors={INK} paint={inkVar} now={lead.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
+          <Btn title={lead.dash ? 'Make it solid' : 'Make it dashed'} on={!!lead.dash} onClick={() => patch(ids, { dash: !lead.dash })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M1.5 8h13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeDasharray="2.5 2.5" /></svg></Btn>
+          {lead.bend ? <Btn title="Straighten" onClick={() => patch(ids, { bend: 0 })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M2 12 14 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></Btn> : null}
+          <Sep />
+        </>
+      ) : null}
+      {lead?.kind === 'ink' ? (
+        <>
+          <Dots colors={lead.marker ? MARKERS : PENS} paint={(c, i) => (lead.marker || i ? c : 'var(--s-ink)')} now={lead.color} onPick={(c) => patch(ids, { color: c })} />
           <Btn title="Thinner" onClick={() => patch(ids, (e) => ({ size: Math.max(1, Math.round((e.size ?? 3) / 1.4)) }))}><Minus size={16} /></Btn>
           <Btn title="Thicker" onClick={() => patch(ids, (e) => ({ size: Math.min(80, Math.ceil((e.size ?? 3) * 1.4)) }))}><Plus size={16} /></Btn>
           <Sep />
@@ -551,54 +555,54 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'link' ? (
+      {lead?.kind === 'link' ? (
         <>
-          <Btn title="Open it in your browser (Enter)" word="Open" onClick={() => one.url && void backend.openWeb(one.url).catch(() => {})}><ExternalLink size={16} strokeWidth={1.7} /></Btn>
-          <Btn title={one.pic !== false ? "Without the website's picture" : "Show the website's picture"} on={one.pic !== false} onClick={() => showPicture(one.id, one.pic === false)}><Image size={16} strokeWidth={1.7} /></Btn>
-          <Btn title="Change the address or title" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
-          <Dots colors={LINK_COLORS} now={one.color} onPick={(c) => patch(ids, { color: c })} />
+          {!many && <Btn title="Open it in your browser (Enter)" word="Open" onClick={() => lead.url && void backend.openWeb(lead.url).catch(() => {})}><ExternalLink size={16} strokeWidth={1.7} /></Btn>}
+          <Btn title={lead.pic !== false ? "Without the website's picture" : "Show the website's picture"} on={lead.pic !== false} onClick={() => ids.forEach((id) => showPicture(id, lead.pic === false))}><Image size={16} strokeWidth={1.7} /></Btn>
+          {!many && <Btn title="Change the address or title" onClick={() => useStudio.setState({ editing: lead.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>}
+          <Dots colors={LINK_COLORS} now={lead.color} onPick={(c) => patch(ids, { color: c })} />
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'quote' ? (
+      {lead?.kind === 'quote' ? (
         <>
-          <Btn title="Change the words or who said them (Enter)" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
-          <Btn title={one.font === 'sans' ? 'In serif' : 'In sans serif'} onClick={() => patch(ids, { font: one.font === 'sans' ? 'serif' : 'sans' })}><span className="text-title" style={{ fontFamily: FONTS[one.font === 'sans' ? 'serif' : 'sans'] }}>Aa</span></Btn>
+          {!many && <Btn title="Change the words or who said them (Enter)" onClick={() => useStudio.setState({ editing: lead.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>}
+          <Btn title={lead.font === 'sans' ? 'In serif' : 'In sans serif'} onClick={() => patch(ids, { font: lead.font === 'sans' ? 'serif' : 'sans' })}><span className="text-title" style={{ fontFamily: FONTS[lead.font === 'sans' ? 'serif' : 'sans'] }}>Aa</span></Btn>
           <Btn title="Smaller" onClick={() => patch(ids, (e) => ({ size: Math.max(12, Math.round((e.size ?? 20) / 1.15)) }))}><Minus size={16} /></Btn>
           <Btn title="Bigger" onClick={() => patch(ids, (e) => ({ size: Math.min(72, Math.round((e.size ?? 20) * 1.15)) }))}><Plus size={16} /></Btn>
-          <Dots colors={INK} paint={(_, i) => (i ? `var(--s-inv-${i})` : 'var(--s-lift-ink)')} now={one.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
+          <Dots colors={INK} paint={(_, i) => (i ? `var(--s-inv-${i})` : 'var(--s-lift-ink)')} now={lead.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'swatch' ? (
+      {lead?.kind === 'swatch' ? (
         <>
           <label title="Change the colour" className="relative grid size-9 cursor-pointer place-items-center rounded-full hover:bg-(--s-shade)/[0.08]">
-            <span className="size-4 rounded-full ring-1 ring-(--s-shade)/20" style={{ background: one.color }} />
-            <input type="color" value={one.color ?? '#000000'} onChange={(ev) => patch(ids, { color: ev.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+            <span className="size-4 rounded-full ring-1 ring-(--s-shade)/20" style={{ background: lead.color }} />
+            <input type="color" value={lead.color ?? '#000000'} onChange={(ev) => patch(ids, { color: ev.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
           </label>
-          <Btn title="Type or paste a colour (Enter)" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
-          <SwatchStyle e={one} />
-          <button className="h-9 rounded-full px-2.5 text-body tabular-nums text-(--s-soft) hover:bg-(--s-shade)/[0.08]" title="Copy" onClick={() => { void navigator.clipboard.writeText((one.color ?? '').toUpperCase()).catch(() => {}); useStore.setState({ toast: `Copied ${(one.color ?? '').toUpperCase()}` }); }}>{(one.color ?? '').toUpperCase()}</button>
+          {!many && <Btn title="Type or paste a colour (Enter)" onClick={() => useStudio.setState({ editing: lead.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>}
+          <SwatchStyle e={lead} ids={ids} />
+          {!many && <button className="h-9 rounded-full px-2.5 text-body tabular-nums text-(--s-soft) hover:bg-(--s-shade)/[0.08]" title="Copy" onClick={() => { void navigator.clipboard.writeText((lead.color ?? '').toUpperCase()).catch(() => {}); useStore.setState({ toast: `Copied ${(lead.color ?? '').toUpperCase()}` }); }}>{(lead.color ?? '').toUpperCase()}</button>}
           <Sep />
         </>
       ) : null}
-      {one?.kind === 'text' ? (
+      {lead?.kind === 'text' ? (
         <>
-          <Pop label={<span className="text-title" style={{ fontFamily: FONTS[one.font ?? 'sans'] }}>Aa</span>} title="Font">
+          <Pop label={<span className="text-title" style={{ fontFamily: FONTS[lead.font ?? 'sans'] }}>Aa</span>} title="Font">
             <div className="flex gap-1">
               {(['sans', 'serif', 'hand'] as Font[]).map((f) => (
                 <button key={f} onClick={() => patch(ids, { font: f })}
-                  className={`flex flex-1 flex-col items-center gap-0.5 rounded-item py-1.5 ${(one.font ?? 'sans') === f ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
+                  className={`flex flex-1 flex-col items-center gap-0.5 rounded-item py-1.5 ${(lead.font ?? 'sans') === f ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
                   <span className="text-big" style={{ fontFamily: FONTS[f] }}>Aa</span><span className="text-label">{{ sans: 'Plain', serif: 'Serif', hand: 'Hand' }[f]}</span>
                 </button>
               ))}
             </div>
           </Pop>
           <Btn title="Smaller" onClick={() => patch(ids, (e) => ({ size: Math.max(10, Math.round((e.size ?? 28) / 1.15)) }))}><Minus size={16} /></Btn>
-          <span className="w-8 text-center text-body tabular-nums text-(--s-soft)">{Math.round(one.size ?? 28)}</span>
+          <span className="w-8 text-center text-body tabular-nums text-(--s-soft)">{Math.round(lead.size ?? 28)}</span>
           <Btn title="Bigger" onClick={() => patch(ids, (e) => ({ size: Math.min(240, Math.round((e.size ?? 28) * 1.15)) }))}><Plus size={16} /></Btn>
           <Sep />
-          <Dots colors={INK} paint={inkVar} now={one.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
+          <Dots colors={INK} paint={inkVar} now={lead.color ?? INK[0]} onPick={(c) => patch(ids, { color: c })} />
           <Sep />
         </>
       ) : null}
@@ -615,9 +619,9 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           <ImageTools e={one} /><Sep />
         </>
       ) : null}
-      {one?.kind === 'todo' ? <><Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: one.color ?? 'var(--s-card)' }} />} title="Colour"><Swatches none colors={PAINTS} now={one.color} pick={(c) => patch(ids, { color: c })} /></Pop><Sep /></> : null}
-      {one?.kind === 'text' ? <><Pop label={<Bold size={16} strokeWidth={2} />} title="Bold, italic, lining up"><div className="flex flex-wrap gap-0.5"><TextStyle e={one} /></div></Pop><Sep /></> : null}
-      {one?.kind === 'arrow' ? <><HeadsPop e={one} /><Sep /></> : null}
+      {lead?.kind === 'todo' ? <><Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: lead.color ?? 'var(--s-card)' }} />} title="Colour"><Swatches none colors={PAINTS} now={lead.color} pick={(c) => patch(ids, { color: c })} /></Pop><Sep /></> : null}
+      {lead?.kind === 'text' ? <><Pop label={<Bold size={16} strokeWidth={2} />} title="Bold, italic, lining up"><div className="flex flex-wrap gap-0.5"><TextStyle e={lead} ids={ids} /></div></Pop><Sep /></> : null}
+      {lead?.kind === 'arrow' ? <><HeadsPop e={lead} ids={ids} /><Sep /></> : null}
       {one && one.kind !== 'arrow' && cropping !== one.id ? <><TagsPop e={one} /><Sep /></> : null}
       {together?.how === 'all' ? <><Btn title={`Take the group apart (⇧${mod}G)`} word="Ungroup" onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
         : together && cropping !== one?.id ? <><Btn title={`Take it out of its group (⇧${mod}G)`} onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>

@@ -159,12 +159,12 @@ const HEADS: { id: Head; label: string; d: string; fill?: boolean }[] = [
   { id: 'bar', label: 'Bar', d: 'M2 8h19M21 3v10' },
 ];
 /** An arrow's two ends: what each one looks like. */
-export function HeadsPop({ e }: { e: El }) {
+export function HeadsPop({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
   const [start, end] = headsOf(e);
   const row = (which: 'headStart' | 'headEnd', now: Head) => (
     <div className="flex gap-1">
       {HEADS.map((h) => (
-        <button key={h.id} title={h.label} onClick={() => patch([e.id], { [which]: h.id, heads: undefined })} className={`grid h-8 flex-1 place-items-center rounded-full ${now === h.id ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
+        <button key={h.id} title={h.label} onClick={() => patch(ids, { [which]: h.id, heads: undefined })} className={`grid h-8 flex-1 place-items-center rounded-full ${now === h.id ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
           <svg width="24" height="16" viewBox="0 0 24 16" style={{ transform: which === 'headStart' ? 'scaleX(-1)' : undefined }}><path d={h.d} fill={h.fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       ))}
@@ -179,12 +179,12 @@ export function HeadsPop({ e }: { e: El }) {
 }
 
 /** A text: bold, italic, underline, struck through, and which way it lines up. */
-export function TextStyle({ e }: { e: El }) {
+export function TextStyle({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
   const T = ({ k, title, children }: { k: 'bold' | 'italic' | 'underline' | 'strike'; title: string; children: React.ReactNode }) => (
-    <button title={title} onClick={() => patch([e.id], { [k]: !e[k] })} className={`grid size-9 place-items-center rounded-full ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
+    <button title={title} onClick={() => patch(ids, { [k]: !e[k] })} className={`grid size-9 place-items-center rounded-full ${e[k] ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
   );
   const A = ({ a, children }: { a: 'left' | 'center' | 'right'; children: React.ReactNode }) => (
-    <button title={`Line up ${a}`} onClick={() => patch([e.id], { align: a })} className={`grid size-9 place-items-center rounded-full ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
+    <button title={`Line up ${a}`} onClick={() => patch(ids, { align: a })} className={`grid size-9 place-items-center rounded-full ${(e.align ?? 'left') === a ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>{children}</button>
   );
   return (
     <>

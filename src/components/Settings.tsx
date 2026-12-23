@@ -199,6 +199,7 @@ function Boards() {
 function usePages(): Page[] {
   const reading = useWords((w) => w.left);
   const st = useStore((s) => s.settings);
+  const look = st.switchLook === 'words' && st.switchIcons ? 'icons' : st.switchLook;
   const accent = useStore((s) => s.accent);
   const layout = useStore((s) => s.gridLayout);
   const info = useStore((s) => s.info)!;
@@ -266,7 +267,8 @@ function usePages(): Page[] {
         flip('Show dimensions', 'sizes'),
       ] },
       { title: 'Interface', rows: [
-        flip('Icons for Canvas and Library', 'switchIcons', 'The switch at the top shows a pencil and a picture instead of the two words.'),
+        { label: 'Canvas and Library switch', words: 'icons labels words dots minimal top middle', hint: 'How the switch at the top names the two halves. Minimal is one dot for the canvas and two for the library.', reset: look !== 'words' ? () => setting({ switchLook: 'words', switchIcons: false }) : undefined,
+          control: <Choice label="Canvas and Library switch" value={look} set={(switchLook) => setting({ switchLook, switchIcons: false })} options={[['both', 'Icons and labels'], ['words', 'Labels'], ['icons', 'Icons'], ['dots', 'Minimal']]} /> },
         flip(`Zoom with ${isMac ? '⌘' : 'the Windows key'} and scroll`, 'scrollZoom', 'Pinching always zooms.'),
         flip('Remember scroll position', 'keepScroll', 'Coming back to a place in Grid, you are where you left off.'),
       ] },
