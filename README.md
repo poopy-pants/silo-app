@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/views.gif" alt="Switching between the Canvas, the Library as a grid, and the Library as an endless wall" width="900" />
+  <img src="docs/screenshots/views.gif" alt="From the canvas to the library, opening a board, wandering along the wall, and back" width="900" />
 </p>
 
 ## Why Silo?
@@ -24,6 +24,7 @@
 - **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
 - **Stacks.** Put lots of pictures on top of each other so they take up the room of one. Double-click a stack to see them all side by side, over the whole window.
+- **Boards.** Sort your library into boards, with boards inside boards. Drag pictures over the Boards button and it opens, ready to drop them in.
 - **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
@@ -39,23 +40,27 @@
 
 | The Canvas | The Library |
 | --- | --- |
-| <img src="docs/screenshots/canvas.png" alt="The canvas with notes, a picture, swatches, a grid and a to-do list" /> | <img src="docs/screenshots/grid.png" alt="The library as a grid" /> |
+| <img src="docs/screenshots/canvas.png" alt="A canvas for a project, with a note, a to-do list, pictures, colours and a stack" /> | <img src="docs/screenshots/grid.png" alt="The library as a grid, with its bar of buttons at the side" /> |
 
-| Grids with columns, spacing and corners | A picture's colours, ready to copy |
+| Stacks: lots of pictures in the room of one | Boards, as little stacks or a list |
 | --- | --- |
-| <img src="docs/screenshots/grid-tools.png" alt="A grid's layout settings" /> | <img src="docs/screenshots/colours.png" alt="A picture full screen with its palette and details" /> |
-
-| The library beside the canvas | Start blank, or with examples |
-| --- | --- |
-| <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" /> | <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" /> |
+| <img src="docs/screenshots/stack.gif" alt="Dropping a picture onto a stack, then opening it to see them all" /> | <img src="docs/screenshots/boards.png" alt="The Boards panel open over the library" /> |
 
 | Wall: everything on one endless wall | Find by tag, type or anything you remember |
 | --- | --- |
-| <img src="docs/screenshots/infinity.png" alt="The library as an endless wall" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" /> |
+| <img src="docs/screenshots/wall.png" alt="The library as an endless wall" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" /> |
 
-| Everything about a picture | Light or dark |
+| A picture's colours, ready to copy | Everything about a picture |
 | --- | --- |
-| <img src="docs/screenshots/fullscreen.png" alt="A picture full screen with its details" /> | <img src="docs/screenshots/canvas-light.png" alt="The canvas in light mode" /> |
+| <img src="docs/screenshots/colours.png" alt="A picture full screen with its palette and details" /> | <img src="docs/screenshots/fullscreen.png" alt="A picture full screen with its size, colours, boards, tags and notes" /> |
+
+| The library beside the canvas | Grids with columns, spacing and corners |
+| --- | --- |
+| <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" /> | <img src="docs/screenshots/grid-tools.png" alt="A grid's layout settings" /> |
+
+| Start blank, or with examples | Light or dark |
+| --- | --- |
+| <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" /> | <img src="docs/screenshots/canvas-light.png" alt="The canvas in light mode" /> |
 
 ## Install
 
