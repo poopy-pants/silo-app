@@ -2,17 +2,17 @@
 
 Silo is an app for collecting images, not a game, so the sheet lists what shapes how the boards feel.
 Sources: **spec** = the person's written request · **person** = what they added while it was being built ·
-**picture N** = measured in reference/picture-N.jpg (2x screenshots, in points) · **estimated** = not settled by any evidence.
+**first version** = how it was at the start · **estimated** = tried and judged by eye.
 
 ## Opening an image
 | What | Value | Source |
 |---|---|---|
-| Click on an image (Grid, Canvas, Infinity) | opens it full screen, nothing is highlighted | person |
+| Click on an image (Grid, Canvas, Wall) | opens it full screen, nothing is highlighted | person |
 | Full-screen view | only the image, on the same background as the view behind | person |
 | Going back | click again, on the image or beside it (or Esc) | person |
 | Flying to and from full screen | 420 ms | estimated |
 | Image fills | up to 92% of the window, at most twice its own size | estimated |
-| Dragging an image | highlights it until something else is clicked; never in Infinity | person |
+| Dragging an image | highlights it until something else is clicked; never in Wall | person |
 | Cropping | a frame in full screen; the original file is never changed | person (crop), rest estimated |
 | Reset button | asks first, then puts every image at normal size in one group | person |
 | Choosing several images | Cmd/Ctrl-click or Shift-click, or drag a box on the canvas | estimated |
@@ -24,11 +24,11 @@ Sources: **spec** = the person's written request · **person** = what they added
 | A pile draws an image in from | 24 px (edge to edge, on screen) | spec 5B |
 | A pile lets go at | 60 px | spec 5B |
 | Quick tug that lets go sooner | 1.8 px/ms | estimated (spec says "rapidly") |
-| Pile layout | centred rows, 14 px gaps, at least 570 px wide | pictures 2 and 3 |
+| Pile layout | centred rows, 14 px gaps, at least 570 px wide | first version |
 | Held image leans towards its slot | 30% of the way, at most 36 px | estimated |
 | Wait before a pile makes room | 45 ms | estimated |
 | Images glide to new places | about 0.25 s on the canvas, starting and stopping gently | person (smooth, then snappier), time estimated |
-| Part of a pile dragged away | becomes a neat pile of its own | picture 3 |
+| Part of a pile dragged away | becomes a neat pile of its own | first version |
 | Pictures taken out of the middle | what's left closes up into one pile, never two | person |
 | A pile that grows into another | nudges it 48 px clear | estimated |
 | Moving a whole pile | Option/Alt-drag, or box-select and drag | estimated |
@@ -39,37 +39,37 @@ Sources: **spec** = the person's written request · **person** = what they added
 | Zoom range | 0.1x to 4x | spec 4 |
 | Full-size image used above | 1.2x zoom (or when drawn larger than its thumbnail) | spec 4 |
 | Glide after letting go of a pan | 150 ms ease-out | person |
-| Zoom | Cmd (Mac) or Ctrl (Windows) + mouse wheel: canvas, infinity, grid and full screen; smooth, centred on the cursor | person |
+| Zoom | Cmd (Mac) or Ctrl (Windows) + mouse wheel: canvas, wall, grid and full screen; smooth, centred on the cursor | person |
 | Grid thumbnail size | 40 to 480 px | estimated |
 | Full-screen zoom | 1x to 8x | estimated |
 | Zoom easing | 80 ms time constant | estimated |
-| Infinity wall when untouched | still | person |
+| Wall when untouched | still | person |
 | Back to the start | Cmd/Ctrl+0 | spec 4 |
 | Canvas edge | 160 px of the board always stays reachable | estimated |
 
 ## Views
 | What | Value | Source |
 |---|---|---|
-| Sidebar width | 244 px | picture 1 |
+| Bar at the left | 60 px wide, 16 px from the edge, the same as the canvas's; its panels are 252 px, in the middle of the bar, and grow up and down with what's in them; the bar and its panels lie over the images in Grid and on the Wall | person (floats, from the middle), sizes estimated |
 | Details panel width | 280 px | person |
-| Grid row height / gap | 103 px / 8 px to start (Spacing in Settings; a 14 from before becomes 8 once) | picture 1, gap the person |
-| Canvas image height / gap | 156 / 14 px | picture 2 |
-| Canvas first layout | centred rows, at least 570 px wide | pictures 2 and 3 |
-| Infinity wall row height / gap | 198 / 8 px (the same Spacing), which is also the furthest out it zooms | person's pictures 3 and 4 |
+| Grid row height / gap | 103 px / 8 px to start (Spacing in Settings; a 14 from before becomes 8 once) | first version, gap the person |
+| Canvas image height / gap | 156 / 14 px | first version |
+| Canvas first layout | centred rows, at least 570 px wide | first version |
+| Wall row height / gap | 198 / 8 px (the same Spacing), which is also the furthest out it zooms | person |
 | Opening full screen | 300 ms; every other image on screen flies straight away from it, 40% of the window's width, and has faded to nothing half-way, and fades back in over the second half of closing | person, time estimated |
-| Rounded corners, on screen | 8 px at 1x, 6.5 px at 4x; Infinity 6 px at 1x, 4.9 px at 4x; full screen 10 px, 7.3 px at 8x | Infinity measured in the person's picture 3, the rest estimated (never sharp) |
+| Rounded corners, on screen | 8 px at 1x, 6.5 px at 4x; Wall 6 px at 1x, 4.9 px at 4x; full screen 10 px, 7.3 px at 8x | Wall from the first version, the rest estimated (never sharp) |
 | Under the mouse | an image grows 1.2% on every side and changes in no other way | person (slight), amount estimated |
 | Strip behind the top bar | dark tint (58%) and 4 px blur, gone by its bottom edge | person, amounts estimated |
-| Infinity wall order | every row starts 8/21 of the library further along and is reshuffled a little, so the same or similar images stay apart | person (never side by side), amounts estimated |
-| Selection ring | the highlight colour, 3 px with a 2 px gap; thinner when zoomed out, down to 1.5 px | size from picture 3, colour and thinning from the person |
-| Colours | workspace #1e1e1e, sidebar #2e3137, never see-through (person) | pictures 2 and 3 |
+| Wall order | every row starts 8/21 of the library further along and is reshuffled a little, so the same or similar images stay apart | person (never side by side), amounts estimated |
+| Selection ring | the highlight colour, 3 px with a 2 px gap; thinner when zoomed out, down to 1.5 px | size from the first version, colour and thinning from the person |
+| Colours | workspace #1e1e1e, sidebar #2e3137, never see-through (person) | first version |
 | Highlight colour | blue #3b82f6, or teal, purple, pink or the original's orange #ff7f44; in Settings under Appearance; a teal left from before 0.16 turns blue once | person (blue to start, five choices), exact colours estimated except the orange |
-| Details panel | title, dimensions, size, type and format, colours (the pipette turns the cursor into a magnifying loupe and a click adds that colour: the Mac's own sampler in the Mac app, anywhere on screen; elsewhere ours, over the images; Escape stops; right-click a colour to take it away), collections, tags, URL, note, when added and the file; for several: how many, their size, collections, tags and note | person's pictures 24 and 25; no author, location or context (person) |
-| Library menu | as wide as the library button, plain rather than frosted | person's picture 26 |
+| Details panel | title, dimensions, size, type and format, colours (the pipette turns the cursor into a magnifying loupe and a click adds that colour: the Mac's own sampler in the Mac app, anywhere on screen; elsewhere ours, over the images; Escape stops; right-click a colour to take it away), collections, tags, URL, note, when added and the file; for several: how many, their size, collections, tags and note | person; no author, location or context (person) |
+| Library menu | as wide as the library button, plain rather than frosted | person |
 | Super dark (OLED) | in Settings under Appearance › Theme: pure black workspace, nearly black panels | person, panel colours estimated |
 | Empty places | Silo's mark, faint, above the words | person |
 | Light mode | in Settings under Appearance; dark to start with. Workspace #f4f4f5, sidebar #e8e9ec | person, colours estimated |
-| Infinity | always the endless wall | person |
+| Wall | always the endless wall | person |
 
 ## Text
 | What | Value | Source |
@@ -84,16 +84,16 @@ Sources: **spec** = the person's written request · **person** = what they added
 |---|---|---|
 | Default folder | ~/SiloLibrary (an older library is renamed the first time Silo opens) | person |
 | More libraries | each has its own images, boards, folders and tags; switched, added, imported and renamed in the library menu, also in the web page version | person |
-| A board with boards inside it | shows their images too; search, filter, sort and Infinity cover them all; Filter can leave them out | person, leaving out estimated |
+| A board with boards inside it | shows their images too; search, filter, sort and Wall cover them all; Filter can leave them out | person, leaving out estimated |
 | The same file on a board twice | shown once, also when the copies are on boards inside it; taking it off takes the copies along | person (shown once), the rest estimated |
-| Dragging an image to a board in the sidebar | from a board it moves (Option/Alt keeps it on both), from the library it's added | person (moves), the rest estimated |
+| Dragging an image to a board (holding it over Boards opens the panel) | from a board it moves (Option/Alt keeps it on both), from the library it's added | person (moves), the rest estimated |
 | Collapsing boards | arrow beside a board with boards inside; remembered; opens by itself when an image is held over it for 650 ms | person, time estimated |
-| Tags | several can be chosen in the sidebar: images with all of them, or any; Option-click or right-click one to leave its images out (crossed out); the section folds; typing a tag suggests the ones already used, up to 8 | person (several, suggestions, leaving out, folding), the rest estimated |
+| Tags | several can be chosen in the Tags panel: images with all of them, or any; Option-click or right-click one to leave its images out (crossed out); the section folds; typing a tag suggests the ones already used, up to 8 | person (several, suggestions, leaving out, folding), the rest estimated |
 | Tags from the right-click menu | on or off for every chosen image at once; those on them when it opens come first | person |
 | Searching | suggests tags; Tab keeps one, or the words as typed, and makes room for the next; -tag, @tag, -word or @word leaves those out | person (leaving out, @), the - estimated |
 | Boards from the right-click menu | up to 5 boards: one line each, those it's on first, to take it off; more than 5: "Add to board" opens a box to find one by typing, ticked ones first; also C | person |
-| A board's name as a tag | right-click a board in the sidebar: "Tag its images"; such tags carry a board mark everywhere, and in the sidebar have their own group, Board tags, under the others | person (asked), how estimated |
-| Boards | dragged in the sidebar onto another to go inside, between two to sit there, or onto the Collections heading to come out; undoable | person (in and out), the rest estimated |
+| A board's name as a tag | right-click a board in the Boards panel: "Tag its images"; such tags carry a board mark everywhere, and in the Tags panel have their own group, Board tags, under the others | person (asked), how estimated |
+| Boards | dragged in their panel onto another to go inside, between two to sit there, or onto the top of the panel to come out; the same as little stacks and as a list; undoable | person (in and out), the rest estimated |
 | Deleting a library | asks first, then its folder goes to the Bin; a folder with other files in it is left alone | person (delete), the Bin estimated |
 | Images from a browser | dragged in, or the image or its address pasted; Silo keeps its own copy and where it came from | person |
 | New libraries live in | ~/SiloLibraries, one folder each | estimated |
@@ -104,7 +104,7 @@ Sources: **spec** = the person's written request · **person** = what they added
 ## Keys
 Space+drag pan · Cmd/Ctrl+scroll zoom · V select · T text · Backspace/Delete remove from board · Cmd/Ctrl+Z undo (spec 6).
 Cmd/Ctrl+S makes the sidebar hide by itself (person); it comes out within 6 px of the left edge and goes 300 ms after the mouse has left it (estimated).
-Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I details, Cmd/Ctrl+1/2/3 views, Cmd+Option+1…5 sidebar (picture 6).
+Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I details, Cmd/Ctrl+1/2/3 views, Cmd+Option+1…5 sidebar.
 
 ## The wiggle
 | What | Value | Source |
@@ -118,10 +118,10 @@ Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I detail
 | What | Value | Source |
 |---|---|---|
 | Right-clicking the Bin | offers to empty it, and asks first | person |
-| Settings window | pages, cards and shortcut boxes | the person's pictures 8 to 18 |
-| Corner radius slider | 0 to 24, starts at 7 | pictures 8 to 18 (start: picture 2), top estimated |
-| Spacing slider | 0 to 40, starts at 14 | pictures 8 to 18, top estimated |
-| Adding a file that's already there | asks | pictures 8 to 18 |
+| Settings window | pages, cards and shortcut boxes | person |
+| Corner radius slider | 0 to 24, starts at 7 | first version, top estimated |
+| Spacing slider | 0 to 40, starts at 14 | first version, top estimated |
+| Adding a file that's already there | asks | first version |
 | Emptying the Bin by itself | never, until it's switched on; then after 7, 30 or 90 days | estimated |
 
 ## The welcome and the tutorial
@@ -153,9 +153,9 @@ UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS
 | Drawing in full screen | the pencil at the bottom right; red, yellow, green, blue, white or black, 4 px, and clearing it all; stopping, Escape, another image or leaving full screen wipes it | person |
 | Lots of tags | your own tags show the first 20, colour and board tags the first 10, the last row fading, then "Show all N"; opened stays opened | person |
 | New versions | asks GitHub (the latest release of the repository) 5 s after opening, if allowed; offers it with Update and restart or Later (Later skips that version); the file for this computer downloads and goes in place: the Mac app swaps itself and opens again, Windows runs the installer quietly, an AppImage swaps itself, a .deb opens in the system installer | person (one click, right file for the computer), how estimated |
-| Sidebar | either in view or hiding by itself at the left edge (the button and ⌘\ switch between them); never just off | person |
-| Strip behind the top bar, Canvas and Infinity | the same tint, without the blur, which flickered over the canvas in a window filling the screen | person (flicker) |
-| Tags in the sidebar | one Tags heading (Clear and Match there), a Find a tag box that matches loosely (the letters in order: mdbrd finds moodboard), then Tags, Colour tags and Board tags, each folding | person |
+| Bar at the left | either in view or hiding by itself at the left edge (the button and ⌘\ switch between them); never just off | person |
+| Strip behind the top bar, Canvas and Wall | the same tint, without the blur, which flickered over the canvas in a window filling the screen | person (flicker) |
+| The Tags panel | one Tags heading (Clear and Match there), a Find a tag box that matches loosely (the letters in order: mdbrd finds moodboard), then Tags, Colour tags and Board tags, each folding | person |
 | How assistants tag | Settings › MCP › How they tag: the person's own words, or a start from Graphic design, Photography, Interiors or Illustration; told to assistants when they connect, with the tagging tool and in the library overview | person (graphic design, photography), the words estimated |
 | Emptying the Bin | also moves the original files of images from linked folders to the computer's own Bin (Trash on a Mac, Recycle Bin on Windows), on to start; Settings › Importing › Deleting turns it off; copies in the library are deleted as before | person |
 | Search bar (⌘F, or the search top right) | a bar at the bottom of the window, no pictures of its own: every change filters what is showing behind it at once, in whatever is open. Tags that loosely match as you type (yours, colours, boards), Enter keeps one, @ or - leaves one out, Tab keeps one and goes on, Enter keeps it and puts the bar away; Backspace takes the last back; type, Match any/all and order; the tags in use to click. Esc, ⌘F or Done puts it away and the filter stays, as chips in the search top right (× takes one off, a click opens the bar again). Add tags is ⇧⌘T | person (⌘T, Spotlight-like), the rest estimated |

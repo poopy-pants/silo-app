@@ -1,6 +1,6 @@
 /** The one switch between the two halves of Silo: the canvas you lay work out on, and the library it comes from. */
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { ChevronDown, Image, LayoutGrid, Pencil, Infinity as Endless } from '../icons';
+import { ChevronDown, LayoutGrid, Library, Shapes, Bricks } from '../icons';
 import { showStudio, useStudio } from '../studio/state';
 import { setMode, useStore } from '../store';
 import { isMac } from './bits';
@@ -49,7 +49,7 @@ export function PlaceSwitch({ on }: { on: 'canvas' | 'library' }) {
 
   const dots = look === 'dots', dim = dots ? 'text-(--s-ink)/30 hover:text-(--s-ink)/70' : OFF, lift = dots ? 'text-(--s-ink)' : 'text-(--s-on-ink)';
   const half = `relative flex h-7 items-center justify-center gap-1.5 rounded-full text-title font-medium transition-colors duration-200 ${HALF[look].seg}`;
-  const name = (Icon: typeof Pencil, word: string, n: number) => (dots ? <span className="flex gap-[3px]">{n === 2 ? <><Dot move="a" /><Dot move="b" /></> : <Dot />}</span>
+  const name = (Icon: typeof Shapes, word: string, n: number) => (dots ? <span className="flex gap-[3px]">{n === 2 ? <><Dot move="a" /><Dot move="b" /></> : <Dot />}</span>
     : <>{look !== 'words' && <Icon size={look === 'both' ? 15 : 16} strokeWidth={1.9} />}{look !== 'icons' && word}</>);
   const view = (m: 'grid' | 'infinity', title: string, Icon: typeof LayoutGrid) => (
     <button title={title} aria-label={title} aria-pressed={mode === m} onClick={() => setMode(m)}
@@ -61,7 +61,7 @@ export function PlaceSwitch({ on }: { on: 'canvas' | 'library' }) {
     <span data-hud="look" className="relative flex gap-px rounded-full">
       {/* the light behind the one that's on slides to the other */}
       {!dots && <span aria-hidden className="absolute left-0 top-0 h-[22px] w-7 rounded-full bg-(--s-on-ink)/[0.16] transition-transform duration-200 ease-out" style={{ transform: mode === 'infinity' ? 'translateX(29px)' : 'none' }} />}
-      {view('grid', `Grid (${mod}3)`, LayoutGrid)}{view('infinity', `Infinity (${mod}4)`, Endless)}
+      {view('grid', `Grid (${mod}3)`, LayoutGrid)}{view('infinity', `Wall (${mod}4)`, Bricks)}
     </span>
   );
   return (
@@ -69,12 +69,12 @@ export function PlaceSwitch({ on }: { on: 'canvas' | 'library' }) {
       {/* as dots there's nothing round them: only the dots, and which are lit */}
       <div ref={pill} data-hud="switcher" data-look={look} className={`pointer-events-auto relative flex h-9 items-center overflow-hidden rounded-full p-1 ${dots ? '' : 'well'}`} onPointerDown={(e) => e.stopPropagation()}>
         {!dots && <span ref={thumb} aria-hidden className="absolute top-1 h-7 rounded-full bg-(--s-on)" />}
-        <button ref={studio ? (lit as React.RefObject<HTMLButtonElement>) : undefined} title={`Canvas (${mod}1)`} onClick={() => go(true)} aria-label="Canvas" className={`${half} ${studio ? lift : dim}`}>{name(Pencil, 'Canvas', 1)}</button>
-        {studio ? <button title={`Library (${mod}2)`} onClick={() => go(false)} aria-label="Library" className={`${half} ${dim}`}>{name(Image, 'Library', 2)}</button>
-          // the library's two ways to look are part of it. As dots, its two dots move apart and are the two ways: Grid, then Infinity
+        <button ref={studio ? (lit as React.RefObject<HTMLButtonElement>) : undefined} title={`Canvas (${mod}1)`} onClick={() => go(true)} aria-label="Canvas" className={`${half} ${studio ? lift : dim}`}>{name(Shapes, 'Canvas', 1)}</button>
+        {studio ? <button title={`Library (${mod}2)`} onClick={() => go(false)} aria-label="Library" className={`${half} ${dim}`}>{name(Library, 'Library', 2)}</button>
+          // the library's two ways to look are part of it. As dots, its two dots move apart and are the two ways: Grid, then Wall
           : dots ? <div ref={lit as React.RefObject<HTMLDivElement>} className="relative flex h-7 items-center rounded-full px-[3px]">{views}</div> : (
             <div ref={lit as React.RefObject<HTMLDivElement>} className={`relative flex h-7 items-center rounded-full ${look === 'icons' ? 'pl-3.5' : 'pl-3'} pr-[3px] ${lift}`}>
-              <span title={`Library (${mod}2)`} className="flex items-center gap-1.5 text-title font-medium">{name(Image, 'Library', 2)}</span>
+              <span title={`Library (${mod}2)`} className="flex items-center gap-1.5 text-title font-medium">{name(Library, 'Library', 2)}</span>
               <span className="ml-2.5 mr-1.5 h-3.5 w-px bg-(--s-on-ink)/25" />
               {views}
             </div>

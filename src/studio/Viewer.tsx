@@ -1,12 +1,13 @@
 /** A picture open large, with its colours down the side: click one to copy it, or put it on the canvas. */
-import { Check, Crop, Info, Palette, Plus, X } from '../icons';
+import { Check, ChevronLeft, ChevronRight, Crop, Info, Palette, Plus, X } from '../icons';
 import { paletteOf } from '../colours';
 import { themeFrom } from '../components/Theme';
-import { inkOn } from './cards';
-import { useEffect, useState } from 'react';
+import { inkOn, stackPics } from './cards';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { backend } from '../backend';
+import { hasPoster } from '../poster';
 import { useStore } from '../store';
-import { fresh, GAP, placed, type El } from './model';
+import { fresh, GAP, placed, seenAt, type El } from './model';
 import { commit, topZ, useStudio } from './state';
 
 export function Viewer() {
@@ -16,6 +17,11 @@ export function Viewer() {
   const [copied, setCopied] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [info, setInfo] = useState(false);
+  // from an open stack: on to the next one, or back to the one before
+  const all = useStudio((s) => s.doc.els), stack = useStudio((s) => s.stack), items = useStore((s) => s.items);
+  const row = useMemo(() => (id && stack && all[stack] ? [...new Set(stackPics(all[stack], all, items).map((x) => x.item).filter((i) => !i.embed && !hasPoster(i)).map((i) => i.id))] : []), [id, stack, all, items]);
+  const at = id ? row.indexOf(id) : -1, turn = (by: number) => { if (at >= 0 && row.length > 1) useStudio.setState({ viewing: row[(at + by + row.length) % row.length] }); };
+  const turner = useRef(turn); turner.current = turn;
   useEffect(() => setPicked([]), [id]);
   useEffect(() => {
     setColors([]);
@@ -29,6 +35,7 @@ export function Viewer() {
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
       const k = e.key.toLowerCase(), plain = !e.metaKey && !e.ctrlKey && !e.altKey;
       if (k === 'escape' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); useStudio.setState({ viewing: null }); }
+      else if (plain && (k === 'arrowright' || k === 'arrowleft')) { e.preventDefault(); e.stopImmediatePropagation(); turner.current(k === 'arrowright' ? 1 : -1); }
       else if (plain && k === 'i') { e.preventDefault(); e.stopImmediatePropagation(); setInfo((x) => !x); }
       else if (plain && k === 'c') { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector<HTMLButtonElement>('[data-viewer-crop]')?.click(); }
     };
@@ -39,10 +46,10 @@ export function Viewer() {
   const close = () => useStudio.setState({ viewing: null });
   /** The picture on the canvas this is: the chosen one, or the first in this space. */
   const onCanvas = () => {
-    const s = useStudio.getState(), els = Object.values(s.doc.els).filter((e) => e.kind === 'image' && e.item === id);
+    const s = useStudio.getState(), els = Object.values(s.doc.els).filter((e) => e.kind === 'image' && e.item === id && seenAt(s.doc.els, e.id) === e.id); // not one in a stack
     return els.find((e) => s.selection.includes(e.id)) ?? els.find((e) => e.space === s.space);
   };
-  const crop = () => { const e = onCanvas(); if (e) useStudio.setState({ viewing: null, selection: [e.id], cropping: e.id }); };
+  const crop = () => { const e = onCanvas(); if (e) useStudio.setState({ viewing: null, stack: null, selection: [e.id], cropping: e.id }); };
   const copy = async (c: string) => {
     try { await navigator.clipboard.writeText(c.toUpperCase()); } catch { /* */ }
     setCopied(c);
@@ -62,7 +69,7 @@ export function Viewer() {
       made.push(e.id);
     });
     close();
-    commit(doc, { selection: made });
+    commit(doc, { selection: made, stack: null });
   };
   return (
     <div className={`fixed inset-0 z-[44] flex items-center justify-center bg-(--s-paper) p-12 ${info ? 'pr-[332px]' : ''}`} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -94,6 +101,13 @@ export function Viewer() {
         <span className="mx-0.5 h-5 w-px bg-(--s-shade)/[0.12]" />
         <button title="Close (Esc)" onClick={close} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><X size={16} /></button>
       </div>
+      {at >= 0 && row.length > 1 ? (
+        <div data-viewer-turn className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-(--s-panel) p-1 shadow-(--s-float)">
+          <button title="The one before (←)" onClick={() => turn(-1)} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><ChevronLeft size={18} /></button>
+          <span className="min-w-14 text-center text-body tabular-nums text-(--s-soft)">{at + 1} of {row.length}</span>
+          <button title="The next one (→)" onClick={() => turn(1)} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><ChevronRight size={18} /></button>
+        </div>
+      ) : null}
       {info ? <Details item={item} /> : null}
     </div>
   );

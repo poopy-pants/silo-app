@@ -8,7 +8,7 @@ import { clamp } from '../geometry';
 import { isPdf, isVideo, pageSize, tubeOf } from '../poster';
 import { getImage } from '../images';
 import { frames } from '../motion';
-import { INSPECTOR, RULES, SIDEBAR } from '../rules';
+import { INSPECTOR, RULES } from '../rules';
 import { closeImage, useStore } from '../store';
 import type { Item } from '../types';
 import { useSize } from './bits';
@@ -37,13 +37,20 @@ function Copy({ id, small }: { id: string; small?: boolean }) {
   }} />;
 }
 
+/** The other images fly out and back behind the bar at the side, as they lie under it: all of the window but the bar. */
+function behindRail() {
+  const r = document.querySelector('[data-hud="sidebar"] [data-rail]')?.getBoundingClientRect();
+  if (!r || r.right <= 0) return undefined;
+  const c = Math.min(r.width, r.height) / 2, arc = (x: number, y: number) => `A${c} ${c} 0 0 1 ${x} ${y}`;
+  return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${r.left} ${r.top + c}${arc(r.right, r.top + c)}V${r.bottom - c}${arc(r.left, r.bottom - c)}Z")`;
+}
+
 function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () => void }) {
   const size = useSize();
   const details = useStore((s) => s.inspector);
   const cropping = useStore((s) => !!s.crop);
   const { openAt, calm } = useStore((s) => s.settings);
   const flight = useStore((s) => s.flight);
-  const side = useStore((s) => (s.sidebar ? SIDEBAR : 0));
   const [shownFull, setShownFull] = useState('');
   const others = useRef<HTMLDivElement>(null);
   const turns = isPdf(item) && !item.missing && (item.pages ?? 1) > 1;
@@ -231,7 +238,7 @@ function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () 
   return (
     <div ref={box} data-preview className={`fixed inset-0 z-[45] overflow-hidden ${closing ? 'pointer-events-none' : ''}`} onPointerDown={down} onMouseDown={(e) => e.preventDefault()} onClick={click}>
       <div ref={back} className="absolute inset-0 bg-bg" />
-      <div ref={others} className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 0 0 ${side}px)` }}>
+      <div ref={others} className="pointer-events-none absolute inset-0" style={{ clipPath: flight ? behindRail() : undefined }}>
         {flight?.near.map((n) => (
           <div key={n.key} className="absolute overflow-hidden will-change-transform" style={{ left: n.box.x, top: n.box.y, width: n.box.w, height: n.box.h, borderRadius: RULES.wallCorner }}><Copy id={n.id} small={Math.max(n.box.w, n.box.h) * devicePixelRatio < 250} /></div>
         ))}

@@ -4,7 +4,7 @@
  * Pictures are never copied in: an image element only points at a picture in the Silo library.
  */
 export type Head = 'none' | 'arrow' | 'triangle' | 'dot' | 'bar';
-export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow' | 'link' | 'quote' | 'ink' | 'table' | 'frame' | 'mind';
+export type Kind = 'note' | 'text' | 'folder' | 'image' | 'grid' | 'swatch' | 'todo' | 'doc' | 'arrow' | 'link' | 'quote' | 'ink' | 'table' | 'frame' | 'mind' | 'stack';
 export type Font = 'sans' | 'serif' | 'hand';
 
 /** A mind map's topic, and the topics that branch off it. */
@@ -26,7 +26,7 @@ export interface El {
   z: number;
   /** what it's grouped with: everything here with the same one is chosen and moved together. Never in a grid */
   group?: string;
-  /** the grid it sits in, if any; then x and y don't count */
+  /** the grid or stack it sits in, if any; then x and y don't count */
   in?: string;
   /** in a grid: its column and row, and how many cells wide and tall it is */
   gc?: number;
@@ -54,7 +54,7 @@ export interface El {
   cover?: string;
   /** a swatch: a paint chip, all colour, a circle, or a wide strip */
   chip?: 'chip' | 'fill' | 'circle' | 'wide';
-  /** a grid: the size of its square cells, and what's in it */
+  /** a grid: the size of its square cells; a grid or a stack: what's in it (a stack's first is the one on top) */
   cell?: number;
   order?: string[];
   /** a to-do list's tasks */
@@ -146,6 +146,7 @@ export function leastOf(e: El): [number, number] {
     case 'doc': return e.page ? [120, 140] : [90, 100];
     case 'folder': return e.look === 'card' ? [90, 64] : [90, 90];
     case 'text': case 'image': return [40, 40];
+    case 'stack': return [90, 90];
     case 'ink': return [12, 12];
     default: return [60, 40];
   }
@@ -174,6 +175,7 @@ export function fresh(kind: Kind, space: string, x: number, y: number, z: number
     case 'ink': return { ...base, w: 1, h: 1, pts: [], vw: 1, vh: 1, color: INK[0], size: 3 };
     case 'table': return { ...base, w: 420, h: 120, head: true, rows: [['', '', ''], ['', '', ''], ['', '', '']] };
     case 'frame': return { ...base, w: 640, h: 360, ratio: '16:9', text: 'Frame' };
+    case 'stack': return { ...base, w: 240, h: 240, order: [] };
     case 'mind': return { ...base, w: 180, h: 48, node: { id: uid(), text: '', kids: [] } };
   }
 }
@@ -188,7 +190,11 @@ export const RATIOS: { id: string; label: string; r: number }[] = [
 /** A frame with a size of its own keeps that shape as it's resized. */
 export const ratioOf = (e: El) => (e.ratio === 'custom' ? e.h / Math.max(1, e.w) : 0) || (RATIOS.find((x) => x.id === (e.ratio ?? 'free'))?.r ?? 0);
 /** Kinds that never go into a grid. */
-export const LOOSE: Kind[] = ['grid', 'frame', 'mind', 'ink'];
+export const LOOSE: Kind[] = ['grid', 'frame', 'mind', 'ink', 'stack'];
+/** Kinds that hold other things. */
+export const holds = (e?: El) => e?.kind === 'grid' || e?.kind === 'stack';
+/** Where a thing is to be found on the canvas: itself, or the stack it's in, which is all that's drawn of it there. */
+export const seenAt = (els: Record<string, El>, id: string) => { const h = els[id]?.in; return h && els[h]?.kind === 'stack' ? h : id; };
 /** Pen colours: the ink of the page first, then bright ones that read on both. */
 export const PENS = ['#1d1d1f', '#e0533d', '#e0b23c', '#4cc38a', '#3b82f6', '#b896ea'];
 export const MARKERS = ['#ffe36e', '#b5e3a1', '#a8d2ff', '#ffb59e', '#d6b8ff'];
@@ -274,7 +280,7 @@ export function gridLayout(g: El, els: Record<string, El>) {
  */
 export function settleGrid(els: Record<string, El>, grid: string, first: string[] = [], close: 'all' | 'rows' = 'all') {
   const g = els[grid];
-  if (!g) return;
+  if (g?.kind !== 'grid') return;
   const cells = cellsOf(g, els), ids = Object.keys(cells);
   const order = [...ids.filter((id) => first.includes(id)), ...ids.filter((id) => !first.includes(id)).sort((a, b) => cells[a].r - cells[b].r || cells[a].c - cells[b].c)];
   const done: Cells[] = [];
@@ -335,7 +341,7 @@ export function within(doc: Doc, space: string): { spaces: string[]; els: string
   return { spaces, els };
 }
 
-export const countIn = (doc: Doc, space: string) => Object.values(doc.els).filter((e) => e.space === space && e.kind !== 'grid' && e.kind !== 'arrow').length;
+export const countIn = (doc: Doc, space: string) => Object.values(doc.els).filter((e) => e.space === space && e.kind !== 'grid' && e.kind !== 'stack' && e.kind !== 'arrow').length;
 
 /** Words in a document's writing. */
 export const wordsIn = (html?: string) => (html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').split(/\s+/).filter(Boolean).length;

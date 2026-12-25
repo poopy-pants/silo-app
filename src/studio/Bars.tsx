@@ -1,6 +1,6 @@
 /** Studio's bars: the tools on the left, the top with where you are, zoom, and the bar over what's chosen. */
 import {
-  BringFront, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, Shapes, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
+  BringFront, Stack, Unstack, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, SidePanel, MoreTools, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
   ChevronLeft, Globe, Share } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -21,9 +21,9 @@ import { FOLDER_COLORS, FONTS, groupOf, INK, inkVar, LINK_COLORS, MARKERS, NOTE_
 import { askNewWorkspace } from './NewWorkspace';
 import { useSize } from '../components/bits';
 import { openLibraryMenu } from '../components/menus';
-import { INSPECTOR, SIDEBAR } from '../rules';
+import { INSPECTOR } from '../rules';
 import { BAR_START, BarLine, Frost, PlaceSwitch, PlaceName } from '../components/PlaceSwitch';
-import { canGroup, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
+import { canGroup, canStack, stackUp, unstack, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
 
 const panel = 'rounded-panel bg-(--s-panel) shadow-(--s-float)';
 const isMac = /Mac/.test(navigator.platform);
@@ -74,7 +74,7 @@ function More({ tool }: { tool: Tool }) {
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
   }, [open]);
-  const Icon = picked?.icon ?? Shapes;
+  const Icon = picked?.icon ?? MoreTools;
   return (
     <div ref={ref} className="relative">
       <Btn big title={picked ? `${picked.label}${picked.key ? ` (${picked.key})` : ''} · more tools` : 'More tools: frame, table, mind map, quote, link, colour'} on={!!picked || open} onClick={() => setOpen(!open)}><Icon size={20} strokeWidth={1.6} /></Btn>
@@ -171,7 +171,7 @@ function Count({ icon, n, what, less, more }: { icon: React.ReactNode; n: number
 export function Rail() {
   const tool = useStudio((s) => s.tool);
   return (
-    <div data-guide="tools" className={`rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [transform:translate3d(0,-50%,0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
+    <div data-rail data-guide="tools" className={`rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [transform:translate3d(0,-50%,0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       {TOOLS.map((t) => (
         <Btn big key={t.id} title={`${t.label} (${t.key})`} on={t.id !== 'image' && tool === t.id}
@@ -324,7 +324,7 @@ export function TopBar() {
       <ClipsButton />
       <Btn tight title={`Find anything (${mod}F)`} onClick={() => dispatchEvent(new Event('studio-search'))}><Search size={16} strokeWidth={2} /></Btn>
       <button data-guide="library" title={`The library at the side, to drag from: ${library} (I)`} onClick={() => toggleDrawer()} className={`grid size-7 ${drawer ? 'bg-(--s-shade)/[0.09]' : ''} place-items-center rounded-full hover:bg-(--s-shade)/[0.08]`}>
-        <Library size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
+        <SidePanel size={16} strokeWidth={2} className={drawer ? 'text-(--s-ink)' : 'text-(--s-soft)'} />
       </button>
       </div>
     </div>
@@ -619,6 +619,14 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           <ImageTools e={one} /><Sep />
         </>
       ) : null}
+      {one?.kind === 'stack' ? (
+        <>
+          <Btn title="See them all side by side (Enter, or double-click)" word="Open" onClick={() => useStudio.setState({ stack: one.id })}><Expand size={16} strokeWidth={1.7} /></Btn>
+          <Btn title="Name it" onClick={() => useStudio.setState({ editing: one.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>
+        </>
+      ) : null}
+      {els.every((e) => e.kind === 'stack') ? <><Btn title="Put the pictures side by side on the canvas again" word="Unstack" onClick={() => unstack(ids)}><Unstack size={16} /></Btn><Sep /></> : null}
+      {canStack(all, ids) ? <><Btn title="Put these pictures on top of each other. Double-click the stack to see them all" word="Stack" onClick={() => stackUp(ids)}><Stack size={16} /></Btn><Sep /></> : null}
       {lead?.kind === 'todo' ? <><Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: lead.color ?? 'var(--s-card)' }} />} title="Colour"><Swatches none colors={PAINTS} now={lead.color} pick={(c) => patch(ids, { color: c })} /></Pop><Sep /></> : null}
       {lead?.kind === 'text' ? <><Pop label={<Bold size={16} strokeWidth={2} />} title="Bold, italic, lining up"><div className="flex flex-wrap gap-0.5"><TextStyle e={lead} ids={ids} /></div></Pop><Sep /></> : null}
       {lead?.kind === 'arrow' ? <><HeadsPop e={lead} ids={ids} /><Sep /></> : null}
@@ -640,7 +648,7 @@ export function BackToStudio() {
   const sel = useStore((s) => s.selection), items = useStore((s) => s.items), preview = useStore((s) => s.preview), cropping = useStore((s) => !!s.crop);
   const ids = preview ? [preview] : sel.filter((id) => items[id]);
   // with little room between the panels it goes above the bar at the bottom right, not over it
-  const { w } = useSize(), sides = useStore((s) => (s.sidebar ? SIDEBAR : 0) + (s.inspector ? INSPECTOR : 0)), tight = !preview && w - sides < 860;
+  const { w } = useSize(), sides = useStore((s) => (s.inspector ? INSPECTOR : 0)), tight = !preview && w - sides < 860;
   if (!ids.length || cropping) return null;
   return (
     <div data-send className={`pointer-events-none fixed ${tight ? 'bottom-[60px]' : 'bottom-5'} z-[48] flex justify-center`} style={{ left: 'var(--left, 0px)', right: 'var(--right, 0px)' }}>

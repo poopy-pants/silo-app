@@ -11,6 +11,8 @@ import { TourArt, type Art } from './TourArt';
 export interface Step { title: string; text: string; at?: string; mode?: Mode; part?: string; canvas?: boolean;
   /** it's as wide as the side panel: the light stays inside the panel's edges */
   inside?: boolean;
+  /** with the library's boards open beside its rail */
+  boards?: boolean;
   /** two things to tell apart: a picture and a few words for each, side by side */
   pair?: { art: Art; name: string; text: string }[] }
 const C = { part: 'The Canvas', canvas: true }, L = { part: 'The Library', mode: 'grid' as Mode };
@@ -26,8 +28,8 @@ export const TOUR: Step[] = [
   { ...L, title: 'Open one', text: 'Click an image to see it full size, and click again to go back. Right-click it for tags, favourites and more.', at: '[data-hud="grid"] [data-id]' },
   { ...L, title: 'Two ways to look', text: `Switch up here, or with ${mod}3 and ${mod}4.`, pair: [
     { art: 'grid', name: 'Grid', text: 'Everything neatly lined up, to sort and find things.' },
-    { art: 'infinity', name: 'Infinity', text: 'One endless wall to wander through, for new ideas.' }], at: '[data-hud="look"]' },
-  { ...L, title: 'Make boards', text: 'Press + for a new board, then drag images onto its name. Boards can go inside other boards.', at: '[data-hud="sidebar"] section:has(> header[data-out])', inside: true },
+    { art: 'infinity', name: 'Wall', text: 'All of it on one endless wall to wander along, for new ideas.' }], at: '[data-hud="look"]' },
+  { ...L, title: 'Make boards', text: 'Press New for a board, then drag images onto it. Boards can go inside other boards.', at: '[data-panel="boards"]', inside: true, boards: true },
   { ...L, title: 'Find things', text: 'Search by name or tag, filter what you see, and read an image’s details up here.', at: '[data-hud="actions"]' },
   { ...L, title: 'Change how it looks', text: 'In this corner you make images bigger or smaller, line them up in rows, columns or squares, and sort them.', at: '[data-hud="tools"]' },
   { title: 'Make it yours', text: 'Settings is in this menu, and in the one under a workspace’s name. Go light or dark, pick a colour, switch libraries, and see every keyboard shortcut.', at: '[data-library]', mode: 'grid' },
@@ -108,6 +110,7 @@ export function Coach({ steps, n, to: turn, end }: { steps: Step[]; n: number; t
   useLayoutEffect(() => {
     if (useStudio.getState().open !== !!step.canvas) showStudio(!!step.canvas);
     if (step.mode) useStore.setState({ mode: step.mode, tool: 'select' });
+    useStore.setState({ panel: step.boards ? 'boards' : null });
     const look = () => {
       const el = step.at ? document.querySelector(step.at) : null;
       setSpot(el && lightOn(el, step.inside));
@@ -163,7 +166,7 @@ export function Coach({ steps, n, to: turn, end }: { steps: Step[]; n: number; t
             ))}
           </div>
         )}
-        <p data-told className={step.pair ? 'mt-6 text-body leading-[18px] text-muted' : 'mt-1.5 text-title leading-[19px] text-fg/75'}>{step.text.split(/\b(Grid|Canvas|Infinity|Library)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
+        <p data-told className={step.pair ? 'mt-6 text-body leading-[18px] text-muted' : 'mt-1.5 text-title leading-[19px] text-fg/75'}>{step.text.split(/\b(Grid|Canvas|Wall|Library)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
         <div className="mt-5 flex items-center gap-2 text-body">
           <span className="flex flex-1 items-center gap-1.5" aria-label={`${n + 1} of ${steps.length}`}>
             {steps.map((t, i) => <Fragment key={t.title}>{i > 0 && t.part !== steps[i - 1].part && <i data-section className="mx-1 h-3 w-px bg-fg/25" />}<i className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} /></Fragment>)}

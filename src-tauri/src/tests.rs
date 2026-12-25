@@ -1,4 +1,4 @@
-//! Runs the file and database layer on real photos (the project's reference pictures).
+//! Runs the file and database layer on real photos (kept outside the project).
 use crate::{db, mcp, media, update};
 use std::path::{Path, PathBuf};
 

@@ -1,7 +1,7 @@
 /** Where the canvas is looking. Positions on screen = positions on the board * k + (x, y). */
 import { useEffect, useReducer } from 'react';
 import { clamp } from './geometry';
-import { INSPECTOR, RULES, SIDEBAR } from './rules';
+import { INSPECTOR, RULES, sideOf } from './rules';
 import { keep, pref, useStore } from './store';
 import type { Rect } from './types';
 
@@ -136,7 +136,7 @@ export class Camera {
 /** The free part of the window between the panels. */
 export function freeArea(): Rect {
   const s = useStore.getState();
-  const l = s.sidebar ? SIDEBAR : 0;
+  const l = sideOf(s);
   const r = s.inspector && !s.settings.infoOnlyOpen ? INSPECTOR + 12 : 0;
   return { x: l, y: 64, w: Math.max(200, innerWidth - l - r), h: Math.max(200, innerHeight - 64 - 64) };
 }

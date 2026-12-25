@@ -92,7 +92,7 @@ export const ACTIONS: Act[] = [
 
   { id: 'place:canvas', group: 'View', label: 'Canvas', combo: 'mod+1', open: true, run: () => { useStore.setState({ preview: null }); showStudio(true); } },
   { id: 'place:library', group: 'View', label: 'Library', combo: 'mod+2', run: () => showStudio(false) },
-  ...MODES.map((m, n) => ({ id: `mode:${m}`, group: 'View', label: ['Library as a grid', 'Library as infinity'][n], combo: `mod+${n + 3}`, run: () => setMode(m) })),
+  ...MODES.map((m, n) => ({ id: `mode:${m}`, group: 'View', label: ['Library as a grid', 'Library as a wall'][n], combo: `mod+${n + 3}`, run: () => setMode(m) })),
   { id: 'modeNext', group: 'View', label: 'Next view', combo: 'alt+mod+arrowright', run: () => turn(1) },
   { id: 'modeBack', group: 'View', label: 'Previous view', combo: 'alt+mod+arrowleft', run: () => turn(-1) },
   { id: 'details', group: 'View', label: 'Show or hide the details', combo: 'i', open: true, run: details },

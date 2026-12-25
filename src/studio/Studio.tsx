@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
+import { StackView } from './StackView';
 import { Viewer } from './Viewer';
 import { DocEditor } from './DocEditor';
 import { Search } from './Search';
@@ -23,7 +24,7 @@ function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.trouble || silo.tour !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
+      if (!s.open || s.trouble || silo.tour !== null || s.viewing || s.stack || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
       if (silo.fromBrowser && ['Escape', 'Enter'].includes(e.key)) return; // for the card that's up
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
@@ -46,6 +47,7 @@ function useKeys() {
       if (k === 'enter' && s.selection.length === 1) {
         const e1 = s.doc.els[s.selection[0]];
         if (e1?.kind === 'folder' && e1.open) return did(() => enter(e1.open!));
+        if (e1?.kind === 'stack') return did(() => useStudio.setState({ stack: e1.id }));
         if (e1?.kind === 'doc') return did(() => useStudio.setState({ writing: e1.id }));
         if (e1?.kind === 'link' && e1.url) return did(() => void backend.openWeb(e1.url!).catch(() => {}));
         if (e1 && ['note', 'text', 'grid', 'todo', 'quote', 'swatch', 'table', 'mind', 'frame'].includes(e1.kind)) return did(() => useStudio.setState({ editing: e1.id }));
@@ -65,7 +67,7 @@ function useKeys() {
     // pasting: a colour becomes a swatch, pictures go in the library and onto the canvas, words become a note
     const paste = async (e: ClipboardEvent) => {
       const s = useStudio.getState(), silo = useStore.getState();
-      if (!s.open || s.trouble || silo.tour !== null || s.viewing || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
+      if (!s.open || s.trouble || silo.tour !== null || s.viewing || s.stack || (s.writing && !s.docked) || silo.preview || silo.configuring || typing(e.target) || !e.clipboardData) return;
       e.preventDefault();
       const b = stageBox(), c = s.cam;
       if (!b) return;
@@ -127,6 +129,7 @@ export function Studio() {
       <ZoomBox />
       <Drawer />
       <Clips />
+      <StackView />
       <Viewer />
       <DocEditor />
       <Search />

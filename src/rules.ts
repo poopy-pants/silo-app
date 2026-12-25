@@ -56,7 +56,11 @@ export const RULES = {
   undoSteps: 100,
 };
 
-export const SIDEBAR = 244;
+/** The library's side: a rail of buttons, and the panel one of them opens beside it. Both with the room round them. */
+export const RAIL = 80;
+export const PANEL = 264;
+/** Both float over the images, which start at the window's edge. Only what's fitted into the window keeps clear of the rail. */
+export const sideOf = (s: { sidebar: boolean }) => (s.sidebar ? RAIL : 0);
 export const SIDEBAR_EDGE = 6; // px from the window's edge where a hidden sidebar comes out
 export const SIDEBAR_LINGER = 300; // ms it stays once the mouse is clear of it
 export const INSPECTOR = 280;

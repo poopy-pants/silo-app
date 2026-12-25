@@ -27,14 +27,14 @@
       "group": "piles",
       "value": 14,
       "unit": "px",
-      "source": "reference/picture-3.jpg"
+      "source": "first version"
     },
     {
       "name": "pile row width minimum",
       "group": "piles",
       "value": 570,
       "unit": "px",
-      "source": "reference/picture-3.jpg"
+      "source": "first version"
     },
     {
       "name": "pile border or label",
@@ -131,7 +131,7 @@
       "estimated": true
     },
     {
-      "name": "infinity view",
+      "name": "wall view",
       "group": "camera",
       "value": "always endless",
       "source": "the person's note"
@@ -143,7 +143,7 @@
       "source": "the person's note"
     },
     {
-      "name": "infinity wall moves by itself",
+      "name": "wall moves by itself",
       "group": "camera",
       "value": false,
       "source": "the person's note"
@@ -198,11 +198,11 @@
       "source": "spec 6"
     },
     {
-      "name": "sidebar width",
+      "name": "left panel width",
       "group": "layout",
-      "value": 244,
+      "value": 252,
       "unit": "px",
-      "source": "reference/picture-1.jpg"
+      "source": "person"
     },
     {
       "name": "details panel width",
@@ -216,35 +216,35 @@
       "group": "layout",
       "value": 103,
       "unit": "px",
-      "source": "reference/picture-1.jpg"
+      "source": "first version"
     },
     {
       "name": "canvas image height",
       "group": "layout",
       "value": 156,
       "unit": "px",
-      "source": "reference/picture-2.jpg"
+      "source": "first version"
     },
     {
-      "name": "infinity wall row height",
+      "name": "wall row height",
       "group": "layout",
       "value": 198,
       "unit": "px",
-      "source": "attachments/picture-4.png"
+      "source": "first version"
     },
     {
-      "name": "infinity wall gap",
+      "name": "wall gap",
       "group": "layout",
       "value": 14,
       "unit": "px",
-      "source": "attachments/picture-3.png"
+      "source": "first version"
     },
     {
-      "name": "infinity zoom minimum",
+      "name": "wall zoom minimum",
       "group": "camera",
       "value": 1,
       "unit": "x",
-      "source": "attachments/picture-4.png"
+      "source": "first version"
     },
     {
       "name": "corner radius at 1x",
@@ -261,11 +261,11 @@
       "estimated": true
     },
     {
-      "name": "infinity corner radius at 1x",
+      "name": "wall corner radius at 1x",
       "group": "layout",
       "value": 6,
       "unit": "px",
-      "source": "attachments/picture-3.png"
+      "source": "first version"
     },
     {
       "name": "hover growth",
@@ -291,7 +291,7 @@
       "group": "layout",
       "value": 14,
       "unit": "px",
-      "source": "reference/picture-1.jpg"
+      "source": "first version"
     },
     {
       "name": "text size minimum",

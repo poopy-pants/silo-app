@@ -16,7 +16,7 @@ import { NewExtension } from './components/NewExtension';
 import { Sidebar } from './components/Sidebar';
 import { Tour } from './components/Tour';
 import { Wall } from './components/Wall';
-import { INSPECTOR, SIDEBAR } from './rules';
+import { INSPECTOR } from './rules';
 import { bringIn, unload } from './incoming';
 import { isWall, say, searching, shownItems, useStore } from './store';
 import { useShortcuts } from './shortcuts';
@@ -51,9 +51,9 @@ function Empty() {
   if (n || (s.texts && s.mode !== 'grid')) return null;
   const msg = s.searching ? ['Nothing matches', 'Try another word, or clear the filter.']
     : s.view === 'trash' ? ['The Bin is empty', '']
-    : s.view === 'linked' ? ['No linked folders yet', 'Use + at the top of the sidebar to link one. Its files stay where they are.']
+    : s.view === 'linked' ? ['No linked folders yet', 'Open Linked folders at the side and press Link. The files stay where they are.']
     : s.view === 'favorites' ? ['No favourites yet', 'Right-click an image to add it here.']
-    : ['Drop images here', 'From your computer or a web page. Or paste one, or its address, or use + at the top of the sidebar.'];
+    : ['Drop images here', 'From your computer or a web page. Or paste one, or its address, or press + at the side.'];
   return (
     <div className="pointer-events-none absolute inset-y-0 right-0 z-10 grid place-items-center text-center" style={{ left: 'var(--left)' }}>
       <div className="flex flex-col items-center"><Mark /><p className="text-head font-semibold text-fg/80">{msg[0]}</p><p className="mt-1.5 max-w-72 text-body text-muted">{msg[1]}</p></div>
@@ -102,7 +102,7 @@ export function App() { return <><Window /><Tour /></>; }
 
 function Window() {
   useEffect(checkSoon, []);
-  const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), sidebar: s.sidebar, inspector: s.inspector && !s.settings.infoOnlyOpen })));
+  const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), inspector: s.inspector && !s.settings.infoOnlyOpen })));
   const view = useStore((x) => `${x.info?.libraryPath}|${x.view}`);
   const over = useDrops();
   const hints = useShortcuts();
@@ -130,7 +130,8 @@ function Window() {
       </div>
     );
   }
-  const vars = { '--left': `${s.sidebar ? SIDEBAR : 0}px`, '--right': `${s.inspector ? INSPECTOR : 0}px` } as React.CSSProperties;
+  // the bar at the left lies over the images, so they start at the window's edge
+  const vars = { '--left': '0px', '--right': `${s.inspector ? INSPECTOR : 0}px` } as React.CSSProperties;
   return (
     <div className="fixed inset-0 overflow-hidden bg-bg" data-wall={s.wall} style={vars}>
       {s.mode === 'grid' ? <Grid key={view} /> : s.wall ? <Wall key={view} /> : <Board key={view} />}

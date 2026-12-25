@@ -1,6 +1,6 @@
 @import 'tailwindcss' source('.');
 
-/* Colours and sizes measured in the reference pictures (see MECHANICS.md). */
+/* Where the sizes and timings come from: see MECHANICS.md. */
 :root {
   --accent: #3b82f6; /* see look.ts */
   --ring: #5b9bff;
@@ -124,6 +124,10 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 .slide { animation: slide 0.3s cubic-bezier(0.22, 0.8, 0.2, 1); }
 /* and away again, the way it came */
 .slide-out { animation: slide-out 0.2s cubic-bezier(0.5, 0, 0.9, 0.4) forwards; pointer-events: none; }
+/* the library's panels, out from beside the rail */
+@keyframes panel-in { from { opacity: 0; transform: translateX(-14px); } }
+.panel-in { animation: panel-in 0.24s cubic-bezier(0.22, 0.8, 0.2, 1); }
+.panel-out { animation: panel-in 0.18s ease-in reverse forwards; pointer-events: none; }
 @keyframes slide-out { to { transform: translateX(calc(100% + 24px)); opacity: 0; } }
 
 /*
@@ -136,6 +140,8 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --s-paper: #21252c; --s-panel: #292e36; --s-card: #2f343d; --s-hole: #363c46;
   --s-ink: #e9ebef; --s-body: #c5c9d0; --s-soft: #adb2bb; --s-muted: #868c96; --s-shade: #fff; --s-guide: #f0705c;
   --s-edge: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 3px rgb(0 0 0 / 0.3);
+  --s-drop: 0 2px 4px rgb(0 0 0 / 0.16), 0 10px 22px -6px rgb(0 0 0 / 0.42); /* what a card on the canvas casts */
+  --s-cast: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.32)); /* a folder and a document: less, they're small and close to their names */
   --s-float: 0 0 0 1px rgb(255 255 255 / 0.07), 0 6px 20px rgb(0 0 0 / 0.3);
   --s-window: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 60px rgb(0 0 0 / 0.45);
   --s-bar: 0 4px 14px -6px rgb(0 0 0 / 0.35); --s-veil: rgb(0 0 0 / 0.5);
@@ -158,6 +164,8 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --s-paper: #f4f3f1; --s-panel: #fff; --s-card: #fff; --s-hole: #e9e6e1;
   --s-ink: #2b2a29; --s-body: #4a4845; --s-soft: #5d5a55; --s-muted: #79756e; --s-shade: #000; --s-guide: #e0533d;
   --s-edge: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
+  --s-drop: 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 22px -6px rgb(0 0 0 / 0.17);
+  --s-cast: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.13));
   --s-float: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.09);
   --s-window: 0 0 0 1px rgb(0 0 0 / 0.06), 0 20px 60px rgb(0 0 0 / 0.2);
   --s-bar: 0 4px 14px -6px rgb(0 0 0 / 0.14); --s-veil: rgb(0 0 0 / 0.3);
@@ -195,6 +203,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
  * right). In light mode a plain line does what the shadow did, so a white card still has an edge.
  */
 [data-exporting] [data-studio-world] * { box-shadow: none !important; }
+[data-exporting] [data-studio-world] .cast { filter: none !important; }
 :root[data-exporting][data-theme='light'] [data-studio-world] [style*='--s-edge']:not([data-frame-paper]) { outline: 1px solid rgb(0 0 0 / 0.1); }
 
 /* a document's start, small, on its page card */
@@ -213,6 +222,12 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 /* the line round a picture and its caption together: drawn from the caption, up over the picture */
 .cap-ring { position: absolute; pointer-events: none; display: none; left: calc(var(--o, 1px) * -3); right: calc(var(--o, 1px) * -3); bottom: calc(var(--o, 1px) * -3); border-radius: calc(var(--r, var(--s-corner)) + var(--o, 1px) * 3); }
 [data-ring='hover']:hover .cap-ring { display: block; box-shadow: 0 0 0 var(--o, 1px) color-mix(in srgb, var(--s-outline) 50%, transparent); }
+.cast { filter: var(--s-cast); }
+/* a caption hangs under its picture, so its shadow falls only down and to the sides of it */
+.caption-bar.top-full::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: var(--s-drop); clip-path: inset(0 -32px -40px -32px); }
+/* a stack of pictures: each a little askew, and further apart under the pointer */
+.stack-pic { transform: translate(-50%, -50%) translate(calc(var(--dx) * var(--fan, 1)), calc(var(--dy) * var(--fan, 1))) rotate(calc(var(--a) * var(--fan, 1))); transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1); }
+[data-kind='stack']:hover .stack-pic, [data-kind='stack'][data-onto] .stack-pic { --fan: 1.7; }
 [data-ring='chosen'] .cap-ring { display: block; box-shadow: 0 0 0 calc(var(--o, 1px) * 1.5) var(--s-outline); }
 /* writing a document */
 .doc-write { font-size: 16px; line-height: 1.65; outline: none; }

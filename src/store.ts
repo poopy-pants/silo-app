@@ -67,6 +67,10 @@ interface State {
   gridSize: number;
   gridLayout: GridLayout;
   sidebar: boolean;
+  /** which of the library's panels is open beside its rail */
+  panel: Panel | null;
+  /** boards in their panel as a list, rather than as little stacks */
+  boardList: boolean;
   /** while it's away, the sidebar comes out when the mouse is at the edge */
   autohide: boolean;
   inspector: boolean;
@@ -169,6 +173,8 @@ export const useStore = create<State>()(() => ({
   gridSize: pref('gridSize', RULES.gridRow),
   gridLayout: pref<GridLayout>('gridLayout', 'masonry'),
   sidebar: !pref('autohide', false),
+  panel: pref<Panel | null>('panel', null),
+  boardList: pref('boardList', false),
   autohide: pref('autohide', false),
   inspector: false,
   accent: plainer(pref<Accent>('accent', 'neutral')),
@@ -369,6 +375,16 @@ export function say(toast: string) {
 }
 export const oops = (e: unknown) => say(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Something went wrong.');
 
+export type Panel = 'boards' | 'searches' | 'tags' | 'linked';
+/** Opens a panel beside the rail; the one that's open closes. */
+export function openPanel(panel: Panel | null) {
+  if (panel === get().panel) return;
+  set({ panel });
+  keep('panel', panel);
+}
+
+export function listBoards(boardList: boolean) { set({ boardList }); keep('boardList', boardList); }
+
 /** The sidebar either stays in view or hides by itself, out at the left edge; there's no third way. */
 export function showSidebar(sidebar = !get().sidebar) {
   set({ sidebar, autohide: !sidebar });
@@ -380,7 +396,7 @@ export function toggleAutohide() {
   say(autohide ? 'The sidebar now hides by itself. Move the mouse to the left edge to bring it out.' : 'The sidebar stays in view');
 }
 
-/** Which of Grid, Canvas and Infinity each place was last seen in. */
+/** Which of Grid, Canvas and Wall each place was last seen in. */
 const modes = pref<Record<string, Mode>>('modes', {});
 const placeOf = (view: View) => `${get().info?.libraryPath}|${view}`;
 
@@ -416,12 +432,12 @@ export function setAccent(accent: Accent) {
 }
 
 /** The welcome (-1) and the tutorial. Once they've been seen or skipped the tutorial only comes back when asked for. */
-let before: Pick<State, 'mode' | 'sidebar' | 'inspector' | 'view'> | null = null;
+let before: Pick<State, 'mode' | 'sidebar' | 'panel' | 'inspector' | 'view'> | null = null;
 export const isNew = () => !pref('welcomed', false);
 export function startTour(from = 0) {
-  const { mode, sidebar, inspector, view } = get();
-  before = { mode, sidebar, inspector, view };
-  set({ tour: from, view: 'all', configuring: null, menu: null, preview: null, crop: null, selection: [], editing: null, sidebar: true, inspector: false });
+  const { mode, sidebar, panel, inspector, view } = get();
+  before = { mode, sidebar, panel, inspector, view };
+  set({ tour: from, view: 'all', configuring: null, menu: null, preview: null, crop: null, selection: [], editing: null, sidebar: true, panel: null, inspector: false });
 }
 export function endTour() {
   set({ tour: null, ...before });
@@ -447,7 +463,7 @@ export function archive(id: string, on = true) {
   setting({ archived: on ? [...list, id] : list.filter((x) => !up.includes(x)) });
   if (!on) return;
   if (family(s.boards, id).includes(boardIdOf(s.view) ?? '')) setView('all');
-  say('Archived. It\'s in Settings, under Collections.');
+  say('Archived. It\'s in Settings, under Boards.');
 }
 
 let copied: string[] = [];
@@ -764,7 +780,7 @@ function putTags(to: Record<string, string[]>) {
   for (const [id, tags] of Object.entries(to)) if (get().items[id]) alike.set(JSON.stringify(tags), [...(alike.get(JSON.stringify(tags)) ?? []), id]);
   for (const [tags, ids] of alike) patchItems(ids, { tags: JSON.parse(tags) as string[] });
 }
-/** Changes tags everywhere: on every picture, those in the Trash too, in smart folders, and in what's being looked for. One step to undo. */
+/** Changes tags everywhere: on every picture, those in the Trash too, in saved searches, and in what's being looked for. One step to undo. */
 function retag(change: (t: string) => string | null) {
   const swap = (tags: string[]) => [...new Set(tags.map(change).filter((t): t is string => t !== null))];
   const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n');
@@ -1007,6 +1023,13 @@ export async function linkFolder() {
     void dressLate();
   } catch (e) { oops(e); }
 }
+export function askUnlink(id: string) {
+  const s = get(), f = s.folders.find((x) => x.id === id), n = Object.values(s.items).filter((i) => i.folderId === id).length;
+  if (!f) return;
+  // nothing in it, nothing to lose
+  if (!n) return unlinkFolder(id);
+  set({ confirm: { title: `Stop linking “${f.name}”?`, body: `${n === 1 ? 'Its image leaves' : `Its ${n} images leave`} Silo, and any board or canvas ${n === 1 ? 'it’s' : 'they’re'} on. The folder and its files stay on your computer as they are.`, action: 'Stop linking', run: () => unlinkFolder(id) } });
+}
 export function unlinkFolder(id: string) {
   set((s) => {
     const gone = new Set(Object.values(s.items).filter((i) => i.folderId === id).map((i) => i.id));
@@ -1016,7 +1039,7 @@ export function unlinkFolder(id: string) {
       folders: s.folders.filter((f) => f.id !== id),
       members: Object.fromEntries(Object.entries(s.members).map(([k, m]) => [k, m.filter((x) => !gone.has(x))])),
       docs: Object.fromEntries(Object.entries(s.docs).map(([k, d]) => [k, { ...d, items: Object.fromEntries(Object.entries(d.items).filter(([i]) => !gone.has(i))) }])),
-      ...(s.view === `folder:${id}` ? { view: 'linked' } : {}),
+      ...(s.view === `folder:${id}` ? { view: s.folders.length > 1 ? 'linked' : 'all', selection: [] } : {}),
     };
   });
   void backend.unlinkFolder(id).catch(oops);

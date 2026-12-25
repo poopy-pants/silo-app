@@ -103,7 +103,7 @@ export function Paging({ item, wide }: { item: Item; wide: boolean }) {
   );
 }
 
-/** Over an image in Canvas or Infinity, which are drawings: the same as Grid's tiles can do. `where` is asked every frame. */
+/** Over an image in Canvas or Wall, which are drawings: the same as Grid's tiles can do. `where` is asked every frame. */
 export function Hovering({ item, where }: { item: Item; where: () => (Rect & { r: number }) | null }) {
   const el = useRef<HTMLDivElement>(null);
   const asks = useRef(where);

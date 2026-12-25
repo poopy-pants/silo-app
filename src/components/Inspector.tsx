@@ -152,7 +152,7 @@ function Boards({ ids }: { ids: string[] }) {
   const boards = useStore(useShallow((s) => s.boards.filter((b) => ids.some((id) => s.members[b.id]?.includes(id)))));
   return (
     <section data-collections className="mb-5">
-      <Label act="boards">Collections</Label>
+      <Label act="boards">Boards</Label>
       <div className="flex flex-wrap gap-2">
         {boards.map((b) => (
           <span key={b.id} className="group flex h-[26px] items-center rounded-full bg-[var(--pill)] text-small text-(--s-ink)">

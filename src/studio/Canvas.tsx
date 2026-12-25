@@ -4,15 +4,15 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { hasPoster } from '../poster';
 import type { Item } from '../types';
-import { Card, inkOn, isIcon, placeIn, skin } from './cards';
+import { Card, casts, inkOn, isIcon, placeIn, skin } from './cards';
 import { useFits } from './Search';
 import { arrowBox, curveOf, endAt, endShape, thingAt } from './arrows';
-import { cellOf, fresh, gapOf, gridLayout, groupOf, headsOf, inkVar, leastOf, LOOSE, overlap, placed, ratioOf, settleGrid, shifted, startCells, union, uid, whole, type Doc, type El, type Rect } from './model';
+import { cellOf, fresh, gapOf, gridLayout, groupOf, headsOf, holds, inkVar, leastOf, LOOSE, overlap, placed, ratioOf, settleGrid, shifted, startCells, union, uid, whole, type Doc, type El, type Rect } from './model';
 import { inkPath, penInk } from './extra';
 import { isBoardFile, openBoardFile } from './sharing';
 import { nearestFree, settle, snapMove, type Guide } from './snap';
 import { SelectionBar } from './Bars';
-import { add, onAdd, commit, enter, intoGrid, live, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
+import { add, onAdd, commit, enter, intoGrid, live, ontoStack, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const ZOOM = { min: 0.1, max: 4 };
@@ -80,11 +80,17 @@ export function placeImage(item: Item, at: { x: number; y: number }, doc = useSt
   const w = Math.min(320, Math.max(120, item.w || 320)), h = Math.round(w * ((item.h || 1) / (item.w || 1)));
   return place({ id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id }, at, doc, gather);
 }
+/** The stack at this point, the one on top if there are two. */
+export function stackAt(doc: Doc, space: string, p: { x: number; y: number }, not?: Set<string>) {
+  return Object.values(doc.els).filter((e) => e.kind === 'stack' && e.space === space && !e.locked && !not?.has(e.id) && inRect(p, e)).sort((a, b) => b.z - a.z)[0]?.id ?? null;
+}
 /** Puts something ready-made down: into the grid it's let go on, or beside what's there. */
 export function place(e: El, at: { x: number; y: number }, doc: Doc, gather = false) {
   const s = useStudio.getState();
   let next: Doc = { ...doc, els: { ...doc.els, [e.id]: e } };
   const grid = Object.values(next.els).find((g) => g.kind === 'grid' && g.space === s.space && inRect(at, dropArea(g, next)));
+  const stack = grid || gather || e.kind !== 'image' ? null : stackAt(next, s.space, at);
+  if (stack) return { next: ontoStack(next, stack, [e.id]), id: stack };
   if (grid) { const size = startCells(e, cellOf(grid)); next = intoGrid(next, [e.id], grid.id, slotIn(grid, next, at, size)); }
   else if (gather) {
     const rs = placed(next.els, e.space), to = nearestFree(rs[e.id], Object.entries(rs).filter(([x]) => x !== e.id && next.els[x]?.kind !== 'frame').map(([, r]) => r));
@@ -111,7 +117,7 @@ export function onFrame(doc: Doc, frame: string, rs = placed(doc.els, doc.els[fr
 }
 
 type Drag =
-  | { kind: 'move'; ids: string[]; dx: number; dy: number; guides: Guide[]; grid: string | null; mark: Rect | null; slot: Slot | null }
+  | { kind: 'move'; ids: string[]; dx: number; dy: number; guides: Guide[]; grid: string | null; mark: Rect | null; slot: Slot | null; onto: string | null }
   | { kind: 'size'; id: string; w: number; h: number; x: number; y: number }
   | { kind: 'marquee'; r: Rect }
   | { kind: 'cells'; id: string; mark: Rect };
@@ -344,12 +350,13 @@ export function Canvas() {
     for (const f of ids.filter((x) => doc0.els[x].kind === 'frame')) for (const x of onFrame(doc0, f, rs0)) if (!ids.includes(x) && !doc0.els[x].locked) ids.push(x);
     for (const a of Object.values(doc0.els)) if (a.kind === 'arrow' && a.space === s.space && !ids.includes(a.id) && ids.length > chosen.length && (a.from?.el ? ids.includes(a.from.el) : true) && (a.to?.el ? ids.includes(a.to.el) : true) && (a.from?.el || a.to?.el)) ids.push(a.id);
     const p0 = toWorld(e.clientX, e.clientY), p0x = () => p0.x;
-    const carried = new Set(ids.flatMap((x) => [x, ...(doc0.els[x].kind === 'grid' ? doc0.els[x].order ?? [] : [])]));
+    const carried = new Set(ids.flatMap((x) => [x, ...(holds(doc0.els[x]) ? doc0.els[x].order ?? [] : [])]));
     const others = Object.entries(rs0).filter(([x]) => !carried.has(x)).map(([, r]) => r);
     // frames are lined up with, never pushed off
     const solid = Object.entries(rs0).filter(([x]) => !carried.has(x) && doc0.els[x]?.kind !== 'frame').map(([, r]) => r);
     const box0 = union(ids.map((x) => rs0[x]).filter(Boolean)) ?? { x: p0x(), y: 0, w: 0, h: 0 };
     const hasGrid = ids.some((x) => LOOSE.includes(doc0.els[x].kind) || doc0.els[x].kind === 'arrow');
+    const pics = ids.every((x) => doc0.els[x].kind === 'image' || doc0.els[x].kind === 'stack');
     const hasFrame = ids.some((x) => doc0.els[x].kind === 'frame');
     let state: Drag | null = null;
     const move = (m: PointerEvent) => {
@@ -361,15 +368,17 @@ export function Canvas() {
       // over a grid: it'll go in there, in the cell its corner is nearest
       const grid = hasGrid ? null : Object.values(doc0.els).find((g) => g.kind === 'grid' && g.space === s.space && !carried.has(g.id) && inRect(q, dropArea(g, doc0)));
       let mark: Rect | null = null, slot: Slot | null = null;
+      // pictures over a stack: they'll go on top of it
+      const onto = pics && !grid ? stackAt(doc0, s.space, q, carried) : null;
       if (grid) {
         const lead = doc0.els[ids[0]], size = startCells(lead.in === grid.id ? lead : { ...lead, in: undefined }, cellOf(grid));
         const sl = slotIn(grid, doc0, q, size, ids); mark = sl.mark; slot = sl;
       }
-      else if (free) {
+      else if (free && !onto) {
         const sn = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, 10 / k);
         dx += sn.dx; dy += sn.dy; guides = sn.guides;
       }
-      state = { kind: 'move', ids, dx, dy, guides, grid: grid?.id ?? null, mark, slot };
+      state = { kind: 'move', ids, dx, dy, guides, grid: grid?.id ?? null, mark, slot, onto };
       setDrag(state);
     };
     const upp = (u: PointerEvent) => {
@@ -380,7 +389,8 @@ export function Canvas() {
         if (!u.shiftKey && was.includes(id) && was.length > 1) select(mine);
         return;
       }
-      const { dx, dy, grid, slot } = state;
+      const { dx, dy, grid, slot, onto } = state;
+      if (onto) return commit(ontoStack(doc0, onto, [...ids].sort((a, b) => (rs0[a].y - rs0[b].y) || (rs0[a].x - rs0[b].x))), { selection: [onto] });
       let next = doc0;
       if (grid && slot) {
         // into the grid, keeping the order they were in
@@ -430,7 +440,7 @@ export function Canvas() {
       const q = toWorld(m.clientX, m.clientY), dx = q.x - p0.x, dy = q.y - p0.y;
       const [minW, minH] = el.in ? [24, 24] : leastOf(el);
       let w = Math.max(minW, r.w + (R ? dx : L ? -dx : 0)), h = Math.max(minH, r.h + (B ? dy : T ? -dy : 0));
-      const ratio = el.in ? 0 : (el.kind === 'image' || el.kind === 'ink') && !m.shiftKey ? el.h / el.w : el.kind === 'frame' ? ratioOf(el) : el.kind === 'folder' && el.look !== 'card' ? 1 : 0; // in a grid, cells: pictures crop to fit
+      const ratio = el.in ? 0 : (el.kind === 'image' || el.kind === 'ink' || el.kind === 'stack') && !m.shiftKey ? el.h / el.w : el.kind === 'frame' ? ratioOf(el) : el.kind === 'folder' && el.look !== 'card' ? 1 : 0; // in a grid, cells: pictures crop to fit
       if (ratio) { if (L || R) h = w * ratio; else w = h / ratio; }
       if (el.kind === 'grid' || el.kind === 'text' || el.kind === 'table') h = r.h;
       const x = L ? r.x + r.w - w : r.x, y = T ? r.y + r.h - h : r.y;
@@ -595,6 +605,11 @@ export function Canvas() {
       onDrop={onDrop}
     >
       <div data-studio-world className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})` }}>
+        {/* the shadows of what's in the grids, under all of it: they lie too close together to cast their own */}
+        {here.filter((el) => el.in && rects[el.id] && casts(el)).map((el) => {
+          const r = shown(el)!, g = doc.els[el.in!], up = moving?.has(el.id) || moving?.has(g.id);
+          return <div key={`${el.id}:s`} data-cast={el.id} className="pointer-events-none absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: (up ? 100000 : 0) + g.z, boxShadow: 'var(--s-drop)', borderRadius: g.radius != null ? g.radius : 'var(--s-corner)', transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease', opacity: fitting && !fitting.has(el.id) ? 0.12 : 1 }} />;
+        })}
         {here.map((el) => {
           if (el.kind === 'arrow') return null;
           const r = shown(el);
@@ -611,14 +626,15 @@ export function Canvas() {
               key={el.id}
               data-el={el.id}
               data-kind={el.kind}
+              data-onto={drag?.kind === 'move' && drag.onto === el.id ? '' : undefined}
               data-on={el.kind === 'frame' ? undefined : onAt(r.x + r.w / 2, r.y + r.h / 2)}
               data-ring={captioned ? (isChosen ? 'chosen' : tool === 'select' ? 'hover' : undefined) : undefined}
               className={`group absolute ${el.kind !== 'grid' && !icon && !captioned && !isChosen && tool === 'select' ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-outline)/50' : ''}`}
               style={{
                 left: r.x, top: r.y, width: r.w, height: el.kind === 'text' ? undefined : r.h, minHeight: el.kind === 'text' ? r.h : undefined,
-                zIndex: lifted ? 100000 + el.z : el.in ? (doc.els[el.in]?.z ?? 0) * 1 + 0.5 : el.z,
+                zIndex: lifted ? 100000 + el.z : el.in ? doc.els[el.in]?.z ?? 0 : el.z,
                 transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease',
-                opacity: lifted && drag?.kind === 'move' && drag.grid ? 0.6 : fitting && !fitting.has(el.id) ? 0.12 : 1,
+                opacity: lifted && drag?.kind === 'move' && (drag.grid || drag.onto) ? 0.6 : fitting && !fitting.has(el.id) ? 0.12 : 1,
                 ...skin(el),
                 ...(captioned ? { ['--o' as string]: `${1 / cam.k}px` } : {}),
                 ...(el.in ? { ['--r' as string]: doc.els[el.in]?.radius != null ? `${doc.els[el.in].radius}px` : 'var(--s-corner)', borderRadius: 'var(--r)' } : {}),
@@ -633,6 +649,7 @@ export function Canvas() {
                 if (together?.how === 'all' && together.ids.includes(el.id)) return select([el.id]);
                 if (el.kind === 'folder' && el.open) return enter(el.open);
                 if (el.kind === 'image' && el.item && useStore.getState().items[el.item]) return openPicture(el.item);
+                if (el.kind === 'stack') return useStudio.setState({ stack: el.id, selection: [el.id] });
                 if (el.kind === 'doc') return useStudio.setState({ writing: el.id, selection: [el.id] });
                 if (el.kind === 'link' && el.url) return void backend.openWeb(el.url).catch(() => {});
                 if (['note', 'text', 'grid', 'todo', 'link', 'quote', 'swatch', 'table', 'mind', 'frame'].includes(el.kind)) useStudio.setState({ editing: el.id, selection: [el.id] });
@@ -700,6 +717,7 @@ export function Canvas() {
           </div>
         ) : null}
         {drag?.kind === 'cells' ? <div className="pointer-events-none absolute z-[300000] rounded-[3px] border-dashed border-(--s-ink)/80 bg-(--s-ink)/[0.06]" style={{ left: drag.mark.x, top: drag.mark.y, width: drag.mark.w, height: drag.mark.h, borderWidth: 1.5 / cam.k }} /> : null}
+        {drag?.kind === 'move' && drag.onto && rects[drag.onto] ? (() => { const o = rects[drag.onto], g = 10 / cam.k; return <div data-onto-ring className="pointer-events-none absolute z-[300000] border-(--s-select)" style={{ left: o.x - g, top: o.y - g, width: o.w + g * 2, height: o.h + g * 2, borderWidth: 2 / cam.k, borderRadius: 14 / cam.k }} />; })() : null}
         {drag?.kind === 'move' && drag.mark ? <div className="pointer-events-none absolute z-[300000] rounded-full bg-(--s-select)" style={drag.mark.w > drag.mark.h
           ? { left: drag.mark.x, top: drag.mark.y - 0.5 / cam.k, width: drag.mark.w, height: 3 / cam.k }
           : { left: drag.mark.x - 1.5 / cam.k, top: drag.mark.y, width: 3 / cam.k, height: drag.mark.h }} /> : null}

@@ -13,12 +13,12 @@ import { cleanTag, fuzzy } from '../components/tags';
 import { useStore } from '../store';
 import type { Item } from '../types';
 import { fit } from './Canvas';
-import type { El, Topic } from './model';
+import { seenAt, type El, type Topic } from './model';
 import { enter, select, useStudio } from './state';
 
 type Kind = 'all' | 'note' | 'doc' | 'todo' | 'image' | 'swatch' | 'folder' | 'text';
 const KINDS: [Kind, string][] = [['all', 'All'], ['note', 'Notes'], ['doc', 'Documents'], ['todo', 'To-dos'], ['image', 'Pictures'], ['swatch', 'Colours'], ['folder', 'Folders'], ['text', 'Text']];
-const NAME: Record<string, string> = { note: 'Note', text: 'Text', folder: 'Folder', image: 'Picture', grid: 'Grid', swatch: 'Colour', todo: 'To-do list', doc: 'Document', link: 'Link', quote: 'Quote', table: 'Table', frame: 'Frame', mind: 'Mind map' };
+const NAME: Record<string, string> = { note: 'Note', text: 'Text', folder: 'Folder', image: 'Picture', grid: 'Grid', swatch: 'Colour', todo: 'To-do list', doc: 'Document', link: 'Link', quote: 'Quote', table: 'Table', frame: 'Frame', mind: 'Mind map', stack: 'Stack' };
 
 interface Find { open: boolean; query: string; tags: string[]; without: string[]; terms: string[]; kind: Kind }
 export const useFind = create<Find>(() => ({ open: false, query: '', tags: [], without: [], terms: [], kind: 'all' }));
@@ -44,7 +44,7 @@ export function wordsOf(e: El, items: Record<string, Item>) {
 
 /** Whether a thing fits what's being looked for. */
 export function fits(e: El, f: Find, items: Record<string, Item>) {
-  if (e.kind === 'arrow' || e.kind === 'grid' || e.kind === 'ink') return false;
+  if (e.kind === 'arrow' || e.kind === 'grid' || e.kind === 'ink' || (e.kind === 'stack' && !e.text)) return false;
   if (f.kind !== 'all' && e.kind !== f.kind) return false;
   const tags = tagsOf(e, items), { all } = wordsOf(e, items);
   const words = [...f.terms, ...(f.query.trim() && !/^\s*[-@]/.test(f.query) ? [f.query.trim()] : [])];
@@ -108,8 +108,9 @@ export function Search() {
     setF({ query: '' }); setAt(0); box.current?.focus();
   };
   const go = (e: El) => {
-    enter(e.space); select([e.id]); setOthers(false);
-    requestAnimationFrame(() => fit(document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null, [e.in ?? e.id]));
+    const at = seenAt(useStudio.getState().doc.els, e.id);
+    enter(e.space); select([at]); setOthers(false);
+    requestAnimationFrame(() => fit(document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null, [at === e.id ? e.in ?? e.id : at]));
   };
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();

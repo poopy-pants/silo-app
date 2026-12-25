@@ -1,5 +1,6 @@
 /** How each kind of element looks, and how its words are written in it. */
-import { Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Plus, Strikethrough, Trash2 } from '../icons';
+import type { Item } from '../types';
+import { Stack as StackIcon, Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Plus, Strikethrough, Trash2 } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
@@ -212,8 +213,8 @@ function Folder({ e, editing, r, chrome }: { e: El; editing: boolean; r: Rect; c
     <div className="flex h-full flex-col items-center justify-center px-2 text-center text-(--s-ink)">
       <div className="relative">
         {cover ? (
-          <img draggable={false} src={backend.url(cover.id, 'thumb')} alt="" className="pointer-events-none object-cover shadow-sm" style={{ width: size * 1.1, height: size * 0.85, borderRadius: 'var(--s-corner)' }} />
-        ) : <FolderShape color={color} size={size} />}
+          <img draggable={false} src={backend.url(cover.id, 'thumb')} alt="" className="pointer-events-none object-cover" style={{ width: size * 1.1, height: size * 0.85, borderRadius: 'var(--s-corner)', filter: e.in ? undefined : 'var(--s-cast)' }} />
+        ) : <span className={`block ${e.in ? '' : 'cast'}`}><FolderShape color={color} size={size} /></span>}
         {Icon && !cover ? <Icon size={size * 0.32} strokeWidth={1.8} className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2" style={{ color: inkOn(color), opacity: 0.8 }} /> : null}
         {chrome}
       </div>
@@ -276,13 +277,46 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   );
 }
 
+/** How each picture in a stack lies, from the top down: shares of its size to the side and down, and degrees. */
+const ASKEW: [number, number, number][] = [[0, 0, -1.2], [0.035, 0.012, 4.2], [-0.04, 0.02, -5.4], [0.02, -0.03, 7.6], [-0.015, 0.03, -8.4]];
+
+/** Pictures on top of each other, taking up the room of one. Double-click lays them out over the whole window. */
+function Stack({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
+  const els = useStudio((s) => s.doc.els), k = useStudio((s) => s.cam.k), items = useStore((s) => s.items);
+  const pics = stackPics(e, els, items), seen = pics.slice(0, ASKEW.length);
+  const w = r.w * 0.88, h = r.h * 0.88, sharp = Math.max(w, h) * k * (window.devicePixelRatio || 1) > 900;
+  return (
+    <div className="relative h-full w-full">
+      {seen.map(({ el, item }, i) => {
+        const shape = el.h / Math.max(1, el.w), fw = Math.min(w, h / shape), fh = fw * shape, at = placeIn(fw, fh, (item.h || 1) / (item.w || 1), el.crop), [x, y, a] = ASKEW[i];
+        return (
+          <div key={el.id} className="stack-pic pointer-events-none absolute left-1/2 top-1/2" style={{ zIndex: seen.length - i, width: fw, height: fh, '--dx': `${x * r.w}px`, '--dy': `${y * r.h}px`, '--a': `${a}deg` } as React.CSSProperties}>
+            <div className="h-full w-full overflow-hidden bg-(--s-hole)" style={{ borderRadius: 'var(--s-corner)', boxShadow: 'var(--s-edge), var(--s-drop)' }}>
+              <img draggable={false} src={backend.url(item.id, i === 0 && (sharp || isGif(item)) ? 'full' : 'thumb')} alt="" className="absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
+            </div>
+          </div>
+        );
+      })}
+      {seen.length ? null : <div className="grid h-full place-items-center rounded-(--s-corner) bg-(--s-shade)/[0.06] p-3 text-center text-small text-(--s-muted)">These pictures are no longer in your library</div>}
+      <span data-stack-count className="pointer-events-none absolute bottom-0 right-0 z-10 flex h-6 items-center gap-1 rounded-full bg-black/65 px-2 text-small font-medium tabular-nums text-white"><StackIcon size={13} />{pics.length}</span>
+      {editing || e.text ? (
+        <div className={`absolute inset-x-0 top-full pt-2 text-center text-body font-medium text-(--s-ink) ${editing ? '' : 'pointer-events-none'}`}>
+          {editing ? <Writing single value={e.text ?? ''} place="Name" className="text-center text-body font-medium" onDone={(v) => { if (v.trim() !== (e.text ?? '')) patch([e.id], { text: v.trim() || undefined }); doneEditing(); }} /> : <div className="truncate">{e.text}</div>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+/** A stack's pictures that are still in the library, the one on top first. */
+export const stackPics = (e: El, els: Record<string, El>, items: Record<string, Item>) => (e.order ?? []).flatMap((id) => { const el = els[id], item = el?.item ? items[el.item] : undefined; return item && !item.trashed ? [{ el, item }] : []; });
+
 function Grid({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const chosen = useStudio((s) => s.selection.includes(e.id));
   const empty = !e.order?.length;
   return (
     <div className={`flex h-full w-full flex-col rounded-[3px] outline-offset-4 ${chosen ? 'outline-dashed outline-1 outline-(--s-shade)/25' : 'has-[[data-head]:hover]:outline-dashed has-[[data-head]:hover]:outline-1 has-[[data-head]:hover]:outline-(--s-select)/60'}`} style={{ minHeight: r.h, gap: gapOf(e) }}>
       {e.title != null ? (
-        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto grid shrink-0 cursor-grab place-items-center px-4 text-center" style={{ height: HEAD, ...(e.headColor ? inOwn(e.headColor) : LIFT), boxShadow: 'var(--s-edge)', borderRadius: e.radius != null ? e.radius : 'var(--s-corner)' }}>
+        <div data-head title="Click here to choose the whole grid" className="pointer-events-auto grid shrink-0 cursor-grab place-items-center px-4 text-center" style={{ height: HEAD, ...(e.headColor ? inOwn(e.headColor) : LIFT), boxShadow: 'var(--s-edge), var(--s-drop)', borderRadius: e.radius != null ? e.radius : 'var(--s-corner)' }}>
           {editing ? (
             <Writing single value={e.title} place="Heading" className="text-center text-head font-medium text-(--s-ink)" onDone={(v) => { if (v !== e.title) patch([e.id], { title: v }); doneEditing(); }} />
           ) : <div className="w-full truncate text-head font-medium" style={{ color: e.headColor ? inkOn(e.headColor) : 'var(--s-ink)' }}>{e.title || <span className="opacity-30">Heading</span>}</div>}
@@ -312,7 +346,7 @@ function Swatch({ e, r }: { e: El; r: Rect }) {
     case 'circle':
       return (
         <div className="flex h-full flex-col items-center text-center">
-          <div className="shrink-0 rounded-full" style={{ background: c, boxShadow: 'var(--s-edge)', width: Math.max(20, Math.min(r.w, r.h - 44)), height: Math.max(20, Math.min(r.w, r.h - 44)) }} />
+          <div className="shrink-0 rounded-full" style={{ background: c, boxShadow: e.in ? 'var(--s-edge)' : 'var(--s-edge), var(--s-drop)', width: Math.max(20, Math.min(r.w, r.h - 44)), height: Math.max(20, Math.min(r.w, r.h - 44)) }} />
           <div className="mt-2 w-full">{words(44)}</div>
         </div>
       );
@@ -456,7 +490,7 @@ function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
   );
   if (e.page) {
     return (
-      <div className="flex h-full flex-col overflow-hidden" style={{ background: paper, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' }}>
+      <div className="flex h-full flex-col overflow-hidden" style={{ background: paper, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' }}>
         <div className="doc-mini doc-page pointer-events-none min-h-0 flex-1 overflow-hidden px-5 pt-4" style={{ color: ink }} dangerouslySetInnerHTML={{ __html: e.html || '<p style="opacity:.3">Empty</p>' }} />
         <div className="flex shrink-0 items-center gap-2 border-t border-(--s-shade)/10 px-5 py-2.5" style={e.in && e.color ? inOwn(e.color) : LIFT}>{label}</div>
       </div>
@@ -467,13 +501,13 @@ function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2" style={e.in ? { ...(e.color ? inOwn(e.color) : { background: 'color-mix(in srgb, var(--s-shade) 9%, var(--s-paper))' }), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : undefined}>
       <div className="relative shrink-0">
-      <div className="relative overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_2px_6px_rgb(0_0_0/0.08)]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
+      <div className={e.in ? '' : 'cast'}><div className="relative overflow-hidden rounded-[3px]" style={{ width: w, height: h, background: paper, clipPath: `polygon(0 0, calc(100% - ${w * 0.22}px) 0, 100% ${w * 0.22}px, 100% 100%, 0 100%)` }}>
         <div className="absolute flex flex-col" style={{ left: w * 0.16, right: w * 0.24, top: h * 0.2, gap: h * 0.075, color: ink }}>
           <span className="font-semibold leading-none" style={{ fontSize: h * 0.2 }}>T</span>
           {[1, 0.85, 1, 0.6].map((f, i) => <span key={i} className="rounded-full bg-current opacity-35" style={{ height: Math.max(1.5, h * 0.03), width: `${f * 100}%` }} />)}
         </div>
         <div className="absolute right-0 top-0" style={{ width: w * 0.22, height: w * 0.22, background: 'linear-gradient(225deg, transparent 50%, rgb(0 0 0 / 0.12) 50%)' }} />
-      </div>
+      </div></div>
       {chrome}
       </div>
       <div className="w-full px-1 text-center">{label}</div>
@@ -593,6 +627,7 @@ export function Card({ e, r, editing, chrome }: { e: El; r: Rect; editing: boole
     case 'folder': return <Folder e={e} editing={editing} r={r} chrome={chrome} />;
     case 'image': return <Picture e={e} r={r} editing={editing} />;
     case 'grid': return <Grid e={e} r={r} editing={editing} />;
+    case 'stack': return <Stack e={e} r={r} editing={editing} />;
     case 'swatch': return editing ? <SwatchEdit e={e} /> : <Swatch e={e} r={r} />;
     case 'todo': return <Todo e={e} editing={editing} />;
     case 'doc': return <Doc e={e} r={r} chrome={chrome} />;
@@ -606,17 +641,21 @@ export function Card({ e, r, editing, chrome }: { e: El; r: Rect; editing: boole
   }
 }
 
+/** A card's edge and the shadow it casts. In a grid only its edge: the canvas draws the shadows of what's in there under all of it, so none falls on a neighbour. */
+const lay = (e: El) => (e.in ? 'var(--s-edge)' : 'var(--s-edge), var(--s-drop)');
+/** In a grid: whether it's a card, to have a shadow drawn under it. */
+export const casts = (e: El) => e.kind !== 'text' && !(e.kind === 'swatch' && e.chip === 'circle');
 /** What's behind and around each kind. */
 export function skin(e: El): React.CSSProperties {
   switch (e.kind) {
-    case 'note': return !e.color || e.color === NOTE_COLORS[0] ? { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : { background: paper(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'todo': return e.color ? { ...inOwn(e.color), boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' } : { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'image': return { borderRadius: 'var(--r, var(--s-corner))', background: 'var(--s-hole)' };
-    case 'link': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'quote': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'table': return { ...LIFT, boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: 'var(--s-edge)', borderRadius: 'var(--r, var(--s-corner))' };
-    case 'folder': return e.look === 'card' ? { borderRadius: 'var(--r, var(--s-corner))', boxShadow: 'var(--s-edge)' } : e.in ? { boxShadow: 'var(--s-edge)', background: tint(e.color === FOLDER_COLORS[1] ? undefined : e.color) } : {};
+    case 'note': return !e.color || e.color === NOTE_COLORS[0] ? { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' } : { background: paper(e.color), boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'todo': return e.color ? { ...inOwn(e.color), boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' } : { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'image': return { borderRadius: 'var(--r, var(--s-corner))', background: 'var(--s-hole)', boxShadow: e.in ? undefined : 'var(--s-drop)' };
+    case 'link': return { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'quote': return { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'table': return { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'folder': return e.look === 'card' ? { borderRadius: 'var(--r, var(--s-corner))', boxShadow: lay(e) } : e.in ? { boxShadow: lay(e), background: tint(e.color === FOLDER_COLORS[1] ? undefined : e.color) } : {};
     default: return {};
   }
 }

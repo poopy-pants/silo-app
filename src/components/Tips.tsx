@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 const WAIT = 160; // ms under the mouse before it shows; moving to the next button shows it straight away
 
 export function Tips() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number; up: boolean } | null>(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; up: boolean; side?: boolean } | null>(null);
   useEffect(() => {
     let timer = 0, warm = 0, on: Element | null = null;
     const hide = () => { clearTimeout(timer); on = null; setTip(null); };
@@ -24,7 +24,10 @@ export function Tips() {
       clearTimeout(timer);
       const show = () => {
         if (on !== el || !el.isConnected) return;
-        const r = el.getBoundingClientRect(), up = r.bottom + 40 > innerHeight;
+        const r = el.getBoundingClientRect();
+        // in a rail of buttons one above the other: beside it, not over the next one
+        if (el.closest('[data-rail]')) { setTip({ text, x: r.right + 12, y: r.top + r.height / 2, up: false, side: true }); warm = Date.now(); return; }
+        const up = r.bottom + 40 > innerHeight;
         setTip({ text, x: r.left + r.width / 2, y: up ? r.top - 8 : r.bottom + 8, up });
         warm = Date.now();
       };
@@ -46,8 +49,8 @@ export function Tips() {
   if (!tip) return null;
   const half = Math.min(138, tip.text.length * 3.4 + 14), left = Math.min(Math.max(tip.x, half), innerWidth - half);
   return (
-    <div role="tooltip" key={`${tip.text}${tip.x}`} className="tip pointer-events-none fixed z-[9999] w-max max-w-[260px] -translate-x-1/2 rounded-tile bg-(--s-card) px-2.5 py-1.5 text-center text-small leading-snug text-(--s-soft) shadow-(--s-float)"
-      style={{ left, ...(tip.up ? { bottom: innerHeight - tip.y, ['--from' as string]: '2px' } : { top: tip.y }) }}>
+    <div role="tooltip" key={`${tip.text}${tip.x}`} className={`tip pointer-events-none fixed z-[9999] w-max max-w-[260px] ${tip.side ? '-translate-y-1/2' : '-translate-x-1/2'} rounded-tile bg-(--s-card) px-2.5 py-1.5 text-center text-small leading-snug text-(--s-soft) shadow-(--s-float)`}
+      style={{ left: tip.side ? tip.x : left, ...(tip.up ? { bottom: innerHeight - tip.y, ['--from' as string]: '2px' } : { top: tip.y }) }}>
       {tip.text}
     </div>
   );

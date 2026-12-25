@@ -242,7 +242,7 @@ function usePages(): Page[] {
         flip('Reduce motion', 'calm', 'Images go straight to their place, without gliding or wiggling.'),
       ] },
       { title: 'Library views', rows: [
-        flip('Same view everywhere', 'keepMode', 'Off: each board and folder in the library remembers whether it was in Grid or Infinity.'),
+        flip('Same view everywhere', 'keepMode', 'Off: each board and folder in the library remembers whether it was in Grid or Wall.'),
       ] },
       { rows: [{ label: 'Reset every setting', control: <Push red onClick={reset}>Reset…</Push> }] },
     ] },
@@ -256,7 +256,7 @@ function usePages(): Page[] {
           </label>
         </span>
       ) }, { label: 'From an image', hint: 'Matches Silo to the colours in a picture.', words: 'theme palette photo match material', reset: st.palette.length ? () => { if (st.palette.includes(accent)) setAccent('neutral'); setting({ palette: [] }); } : undefined, control: <FromImage /> } as RowDef, ...(accent !== 'neutral' ? [flip('Tint the backgrounds', 'tint', 'Off: the colour only shows on highlights, like switches and what’s chosen.')] : [])] },
-      { title: 'Images in the library', note: 'Spacing is for Grid and Infinity. Names, sizes and hearts show in Grid.', rows: [
+      { title: 'Images in the library', note: 'Spacing is for Grid and Wall. Names, sizes and hearts show in Grid.', rows: [
         { label: 'Grid layout', reset: layout !== 'masonry' ? () => useStore.setState({ gridLayout: 'masonry' }) : undefined, control: <Choice label="Grid layout" value={layout} set={(gridLayout) => useStore.setState({ gridLayout })} options={[['rows', 'Rows'], ['masonry', 'Columns'], ['square', 'Squares']]} /> },
         { label: 'Corner radius', words: 'rounded-[4px]', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },
         { label: 'Spacing', words: 'gap', reset: back('gap'), control: <Slider label="Spacing" value={st.gap} most={40} set={(gap) => setting({ gap })} /> },
@@ -272,12 +272,12 @@ function usePages(): Page[] {
         flip(`Zoom with ${isMac ? '⌘' : 'the Windows key'} and scroll`, 'scrollZoom', 'Pinching always zooms.'),
         flip('Remember scroll position', 'keepScroll', 'Coming back to a place in Grid, you are where you left off.'),
       ] },
-      { title: 'Sidebar', rows: [shows('Linked folders', 'linked'), shows('Collections', 'collections'), shows('Smart folders', 'smart'), shows('Tags', 'tags'), shows('Colour tags', 'colours')] },
+      { title: 'Sidebar', rows: [shows('Linked folders', 'linked'), shows('Boards', 'collections'), shows('Saved searches', 'smart'), shows('Tags', 'tags'), shows('Colour tags', 'colours')] },
     ] },
     { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, body: <><Shortcuts /><CanvasKeys /></> },
     { id: 'canvas', label: 'Canvas', icon: PenTool, group: 'Canvas', cards: canvas },
     { id: 'workspaces', label: 'Workspaces', icon: LayoutDashboard, group: 'Canvas', body: <Workspaces /> },
-    { id: 'collections', label: 'Collections', icon: GalleryVerticalEnd, group: 'Library', cards: [
+    { id: 'collections', label: 'Boards', icon: GalleryVerticalEnd, group: 'Library', cards: [
       { title: 'Show in the sidebar', rows: [shows('Uncategorised', 'inbox'), shows('Favourites', 'favorites'), shows('Bin', 'trash')] },
     ], body: <><h3 className="mb-2 pl-1 text-body font-medium text-muted">Boards</h3><Boards /></> },
     { id: 'tags', label: 'Tags', icon: Tag, group: 'Library', body: <TagsPage /> },
@@ -297,7 +297,7 @@ function usePages(): Page[] {
       ] },
     ] },
     { id: 'media', label: 'Media', icon: Image, group: 'Library', cards: [
-      { title: 'GIFs and videos', note: `In the library's Grid and Infinity. Videos play without sound until you open them.${native ? '' : ' In this preview GIFs always play in Grid.'}`, rows: [pick('Play by themselves', 'gifs', [['hover', 'Under the mouse'], ['always', 'Always, in Grid'], ['never', 'Never']])] },
+      { title: 'GIFs and videos', note: `In the library's Grid and Wall. Videos play without sound until you open them.${native ? '' : ' In this preview GIFs always play in Grid.'}`, rows: [pick('Play by themselves', 'gifs', [['hover', 'Under the mouse'], ['always', 'Always, in Grid'], ['never', 'Never']])] },
     ] },
     { id: 'mcp', label: 'MCP', icon: Plug, group: 'Silo', body: <AssistantsPage /> },
     { id: 'about', label: 'About', icon: Info, group: 'Silo', cards: [

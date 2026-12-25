@@ -4,7 +4,8 @@ import { useStore } from '../store';
 import { insideSpaces, welcome, welcomeDoc } from './starter';
 import type { Item } from '../types';
 import { backend } from '../backend';
-import { blank, cellOf, cellsOf, fresh, GG, gridLayout, groupOf, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, uid, within, type Cam, type Cells, type Doc, type El, type Kind } from './model';
+import { blank, cellOf, cellsOf, fresh, GAP, GG, gridLayout, groupOf, holds, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, placed, uid, union, within, type Cam, type Cells, type Doc, type El, type Kind, type Rect } from './model';
+import { nearestFree } from './snap';
 
 export type Tool = 'select' | Kind;
 type Saving = 'saved' | 'saving' | 'failed';
@@ -30,6 +31,8 @@ interface S {
   clips: boolean;
   /** the picture open large, with its colours */
   viewing: string | null;
+  /** the stack that's open, its pictures laid out in a grid */
+  stack: string | null;
   /** the document open for writing in, and whether it's at the side */
   writing: string | null;
   docked: boolean;
@@ -67,7 +70,7 @@ export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_C
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
-  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, writing: null, docked: prefs.docked ?? false, cropping: null,
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
@@ -76,7 +79,7 @@ const get = useStudio.getState, set = useStudio.setState;
 // ---------------------------------------------------------------- loading and saving
 
 /** Nothing open or chosen, for the tutorial to point at things. */
-export const calmDown = () => set({ selection: [], editing: null, tool: 'select', overview: false, viewing: null, writing: null });
+export const calmDown = () => set({ selection: [], editing: null, tool: 'select', overview: false, viewing: null, stack: null, writing: null });
 /** The tutorial has been seen or skipped: it only comes back when asked for. */
 export const guided = () => { set({ filled: false }); prefs.guided = true; keepPrefs(); };
 
@@ -85,7 +88,7 @@ export async function loadStudio(library: string, pics: Item[] = []) {
   try { text = await backend.studioRead(); } catch (e) { trouble = String((e as Error)?.message ?? e) || 'other'; }
   if (text) { try { const d = JSON.parse(text) as Doc; if (d?.spaces?.[HOME] && d.els) doc = d; else trouble = 'damaged'; } catch { trouble = 'damaged'; } }
   // never taken for an empty canvas: that would be saved over it
-  if (trouble) return set({ loaded: library, trouble, doc, space: HOME, selection: [], editing: null, writing: null, viewing: null, past: [], future: [], saving: 'saved' });
+  if (trouble) return set({ loaded: library, trouble, doc, space: HOME, selection: [], editing: null, writing: null, viewing: null, stack: null, past: [], future: [], saving: 'saved' });
   // a library with no canvas yet starts on the welcome one
   if (!text) { doc = welcomeDoc(HOME, blank, pics); set({ filled: !prefs.guided }); }
   // back in the workspace (or folder) you were in last
@@ -181,7 +184,7 @@ export function remove(ids: string[]) {
       w.els.forEach((x) => delete els[x]);
       w.spaces.forEach((x) => delete spaces[x]);
     }
-    if (e.kind === 'grid') for (const c of e.order ?? []) delete els[c];
+    if (holds(e)) for (const c of e.order ?? []) delete els[c];
     if (e.in && els[e.in]) outOfGrids(els, [id]);
     delete els[id];
   }
@@ -202,7 +205,7 @@ export function duplicate(ids: string[]) {
     copies.set(id, copy.id);
     // a copy of a group is a group of its own; a copy of one thing in it is in it too
     if (e.group && groupOf(d.els, ids.filter((x) => d.els[x]?.group === e.group))?.how === 'all') { if (!groups.has(e.group)) groups.set(e.group, uid()); copy.group = groups.get(e.group); }
-    if (e.kind === 'grid') {
+    if (holds(e)) {
       copy.order = (e.order ?? []).map((c) => { const n = { ...els[c], id: uid(), in: copy.id }; els[n.id] = n; return n.id; });
     }
     els[copy.id] = copy;
@@ -254,7 +257,7 @@ export function enter(space: string) {
   const s = get();
   if (!s.doc.spaces[space]) return;
   const spaces = { ...s.doc.spaces, [s.space]: { ...s.doc.spaces[s.space], cam: s.cam } };
-  set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select', overview: false });
+  set({ doc: { ...s.doc, spaces }, space, cam: spaces[space].cam ?? { x: 120, y: 110, k: 1 }, selection: [], editing: null, tool: 'select', overview: false, stack: null });
   save(); keepPrefs();
 }
 
@@ -328,8 +331,88 @@ export function outOfGrids(els: Record<string, El>, ids: string[]) {
     // a colour is all colour in a grid, and a chip with its name again outside it
     els[id] = { ...e, in: undefined, gc: undefined, gr: undefined, gw: undefined, gh: undefined, ...(e.kind === 'swatch' && e.chip === 'fill' ? { chip: 'chip' as const } : {}) };
   }
-  for (const g of grids) settleGrid(els, g);
+  for (const g of grids) { settleGrid(els, g); tidyStack(els, g); }
 }
+
+// ---------------------------------------------------------------- stacks
+
+/** Arrows to or from these go to (or from) that instead; one from a thing to itself goes. */
+function rejoin(els: Record<string, El>, from: string[], to: string) {
+  const was = new Set(from);
+  for (const a of Object.values(els)) {
+    if (a.kind !== 'arrow' || !(was.has(a.from?.el ?? '') || was.has(a.to?.el ?? ''))) continue;
+    const end = (p?: El['from']) => (p?.el && was.has(p.el) ? { ...p, el: to } : p), next = { ...a, from: end(a.from), to: end(a.to) };
+    if (next.from?.el && next.from.el === next.to?.el) delete els[a.id]; else els[a.id] = next;
+  }
+}
+/** A stack with one picture left is just that picture again, where the stack was; with none, it's gone. */
+export function tidyStack(els: Record<string, El>, id: string) {
+  const s = els[id], order = (s?.order ?? []).filter((x) => els[x]);
+  if (s?.kind !== 'stack' || order.length > 1) return;
+  const last = els[order[0]];
+  if (last) { els[last.id] = { ...last, in: undefined, group: s.group, x: Math.round(s.x + (s.w - last.w) / 2), y: Math.round(s.y + (s.h - last.h) / 2), z: s.z }; rejoin(els, [id], last.id); }
+  delete els[id];
+}
+/** Pictures and stacks, two or more things in all. */
+export const canStack = (els: Record<string, El>, ids: string[]) => ids.length > 1 && ids.every((id) => (els[id]?.kind === 'image' || els[id]?.kind === 'stack') && !els[id].locked);
+
+/** Puts pictures (and all that's in other stacks) on top of a stack, in this order. */
+export function ontoStack(doc: Doc, stack: string, ids: string[]): Doc {
+  const els = { ...doc.els }, pics = ids.filter((id) => id !== stack).flatMap((id) => (els[id]?.kind === 'stack' ? els[id].order ?? [] : els[id]?.kind === 'image' ? [id] : []));
+  if (!els[stack] || !pics.length) return doc;
+  outOfGrids(els, pics.filter((id) => ids.includes(id) && els[id].in)); // those of another stack come with it
+  for (const id of ids) if (id !== stack && els[id]?.kind === 'stack') delete els[id];
+  for (const id of pics) els[id] = { ...els[id], in: stack, group: undefined, locked: undefined, space: els[stack].space };
+  els[stack] = { ...els[stack], order: [...pics, ...(els[stack].order ?? []).filter((x) => !pics.includes(x))] };
+  rejoin(els, [...ids.filter((id) => id !== stack), ...pics], stack);
+  return { ...doc, els };
+}
+/** One stack of these, where they lay. When there's a stack among them already, the rest goes onto that one. */
+export function stackUp(ids = get().selection) {
+  const s = get(), d = s.doc;
+  if (!canStack(d.els, ids)) return;
+  const rs = placed(d.els, s.space), old = ids.find((id) => d.els[id].kind === 'stack');
+  // in the order they're read: the first is the one on top
+  const order = [...ids].sort((a, b) => (rs[a]?.y ?? 0) - (rs[b]?.y ?? 0) || (rs[a]?.x ?? 0) - (rs[b]?.x ?? 0));
+  if (old) return commit(ontoStack(d, old, order), { selection: [old] });
+  const box = union(ids.map((id) => rs[id]).filter(Boolean)) ?? { x: 0, y: 0, w: 240, h: 240 };
+  const side = (k: 'w' | 'h') => Math.round(Math.max(140, Math.min(300, Math.max(...ids.map((id) => rs[id]?.[k] ?? 0)))) * 1.12);
+  const w = side('w'), h = side('h'), mid = { x: Math.round(box.x + (box.w - w) / 2), y: Math.round(box.y + (box.h - h) / 2), w, h };
+  // with the magnet on, never over something that isn't part of it
+  const to = s.magnet ? nearestFree(mid, inTheWay(d.els, s.space, ids)) : mid;
+  const at: El = { ...fresh('stack', s.space, Math.round(to.x), Math.round(to.y), topZ(d, s.space)), w, h };
+  commit(ontoStack({ ...d, els: { ...d.els, [at.id]: at } }, at.id, order), { selection: [at.id] });
+}
+const inTheWay = (els: Record<string, El>, space: string, not: string[]) => Object.entries(placed(els, space)).filter(([x]) => !not.includes(x) && els[x]?.kind !== 'frame').map(([, r]) => r);
+/** Its pictures side by side on the canvas again, each the size it was, clear of what's around. */
+export function unstack(ids = get().selection) {
+  const d = get().doc, els = { ...d.els }, made: string[] = [];
+  for (const id of ids) {
+    const s = els[id], pics = (s?.order ?? []).filter((x) => els[x]);
+    if (s?.kind !== 'stack' || s.locked) continue;
+    // in rows about as wide as they are tall altogether
+    const wide = Math.max(...pics.map((x) => els[x].w), Math.sqrt(pics.reduce((n, x) => n + els[x].w * els[x].h, 0)) * 1.35);
+    const at: Record<string, Rect> = {};
+    let x = 0, y = 0, tall = 0;
+    for (const p of pics) { const e = els[p]; if (x && x + e.w > wide) { x = 0; y += tall + GAP; tall = 0; } at[p] = { x, y, w: e.w, h: e.h }; x += e.w + GAP; tall = Math.max(tall, e.h); }
+    const box = union(Object.values(at)) ?? { x: 0, y: 0, w: 0, h: 0 };
+    delete els[id];
+    const to = nearestFree({ ...box, x: Math.round(s.x + (s.w - box.w) / 2), y: Math.round(s.y + (s.h - box.h) / 2) }, inTheWay(els, s.space, pics));
+    pics.forEach((p, i) => { els[p] = { ...els[p], in: undefined, x: Math.round(to.x + at[p].x), y: Math.round(to.y + at[p].y), z: s.z + i / 100 }; made.push(p); });
+    if (pics.length) rejoin(els, [id], pics[0]);
+  }
+  if (made.length) commit({ ...d, els }, { selection: made, stack: null });
+}
+/** One picture off its stack, put down beside it. */
+export function offStack(id: string) {
+  const d = get().doc, els = { ...d.els }, stack = els[els[id]?.in ?? ''];
+  if (stack?.kind !== 'stack') return;
+  outOfGrids(els, [id]);
+  const e = els[id], to = nearestFree({ x: stack.x + stack.w + GAP, y: stack.y, w: e.w, h: e.h }, inTheWay(els, stack.space, [id]));
+  els[id] = { ...e, x: Math.round(to.x), y: Math.round(to.y), z: topZ(d, stack.space) };
+  commit({ ...d, els }, els[stack.id] ? {} : { stack: null });
+}
+export const topOfStack = (id: string) => { const s = get().doc.els[get().doc.els[id]?.in ?? '']; if (s) patch([s.id], { order: [id, ...(s.order ?? []).filter((x) => x !== id)] }); };
 
 /** Puts these into a grid with the first at this cell and the rest beside it; what's in the way moves down. */
 export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
@@ -409,4 +492,4 @@ export function quiet(id: string, p: Partial<El>) {
 }
 
 // for checks while developing: reach the canvas from the console
-if (import.meta.env.DEV) (window as unknown as { studio: unknown }).studio = { useStudio, add, commit, intoGrid, outOfGrids };
+if (import.meta.env.DEV) (window as unknown as { studio: unknown }).studio = { useStudio, add, commit, intoGrid, outOfGrids, stackUp, unstack };

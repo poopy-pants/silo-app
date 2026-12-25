@@ -1043,7 +1043,7 @@ export async function runSelfTest() {
       stepsSeen++;
       const told = [...document.querySelectorAll('[data-tour] [data-told]')], bold = told.flatMap((p) => [...p.querySelectorAll('b')]);
       named3 += bold.length;
-      plain3 += (told.map((p) => p.textContent).join(' ').match(/\b(Grid|Canvas|Infinity|Library)\b/g)?.length ?? 0) - bold.length;
+      plain3 += (told.map((p) => p.textContent).join(' ').match(/\b(Grid|Canvas|Wall|Library)\b/g)?.length ?? 0) - bold.length;
       if ((document.querySelector<HTMLElement>('[data-tour] > div')?.offsetWidth ?? 0) > 20) points++;
       onward()?.click();
       await wait(450);

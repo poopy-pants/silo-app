@@ -4,7 +4,7 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { arrowBox } from './arrows';
 import { onFrame } from './Canvas';
-import { overlap, placed, union, type Doc, type Rect } from './model';
+import { holds, overlap, placed, union, type Doc, type Rect } from './model';
 import { useStudio } from './state';
 
 const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -28,7 +28,7 @@ export function chosenArea(doc: Doc, sel: string[]): Area | null {
   if (!box) return null;
   const one = ids.size === 1 ? doc.els[[...ids][0]] : null;
   if (one?.kind === 'frame') return frameArea(doc, one.id);
-  const pad = 24, captioned = [...ids].some((x) => doc.els[x].caption);
+  const pad = 24, captioned = [...ids].some((x) => doc.els[x].caption || (doc.els[x].kind === 'stack' && doc.els[x].text));
   const name = one ? (one.kind === 'grid' ? one.title : one.text || one.title) || 'Canvas' : 'Canvas';
   return withInsides(doc, { rect: { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 + (captioned ? 40 : 0) }, ids, name });
 }
@@ -38,11 +38,11 @@ export function wholeArea(doc: Doc, space: string): Area | null {
   const box = union(els.map((e) => (e.kind === 'arrow' ? arrowBox(e, rs) : rs[e.id])).filter(Boolean) as Rect[]);
   if (!box) return null;
   const pad = 48;
-  return { rect: { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 + (els.some((e) => e.caption) ? 40 : 0) }, ids: new Set(els.map((e) => e.id)), name: doc.spaces[space]?.name ?? 'Canvas' };
+  return { rect: { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 + (els.some((e) => e.caption || (e.kind === 'stack' && e.text)) ? 40 : 0) }, ids: new Set(els.map((e) => e.id)), name: doc.spaces[space]?.name ?? 'Canvas' };
 }
 /** A grid brings what's in it. */
 function withInsides(doc: Doc, a: Area): Area {
-  for (const x of [...a.ids]) for (const c of doc.els[x]?.kind === 'grid' ? doc.els[x].order ?? [] : []) a.ids.add(c);
+  for (const x of [...a.ids]) for (const c of holds(doc.els[x]) ? doc.els[x].order ?? [] : []) a.ids.add(c);
   for (const e of Object.values(doc.els)) {
     if (e.kind !== 'arrow' || a.ids.has(e.id)) continue;
     const ends = [e.from?.el, e.to?.el].filter(Boolean) as string[];

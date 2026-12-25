@@ -23,6 +23,7 @@
 - **Canvas and Library, one switch apart.** The **Library** keeps everything you collect. The **Canvas** is where you lay the work out. Flip between them with Cmd/Ctrl+1 and 2.
 - **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
+- **Stacks.** Put lots of pictures on top of each other so they take up the room of one. Double-click a stack to see them all side by side, over the whole window.
 - **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
@@ -48,7 +49,7 @@
 | --- | --- |
 | <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" /> | <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" /> |
 
-| Infinity: one endless wall | Find by tag, type or anything you remember |
+| Wall: everything on one endless wall | Find by tag, type or anything you remember |
 | --- | --- |
 | <img src="docs/screenshots/infinity.png" alt="The library as an endless wall" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" /> |
 
@@ -104,7 +105,7 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Keys | Action |
 | --- | --- |
 | Cmd/Ctrl+1 / 2 | Canvas, Library |
-| Cmd/Ctrl+3 / 4 | Library as a Grid, as Infinity |
+| Cmd/Ctrl+3 / 4 | Library as a Grid, as a Wall |
 | Cmd/Ctrl+F | Find |
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo / redo |
 | Cmd/Ctrl+, | Settings (every shortcut is listed there too) |
@@ -140,7 +141,7 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Shift+Cmd/Ctrl+T | Add tags |
 | Option+Cmd/Ctrl+T | Tag automatically (Mac) |
 | Option+Cmd/Ctrl+C | Crop |
-| Cmd/Ctrl+S | Let the sidebar hide by itself |
+| Cmd/Ctrl+S | Let the bars at the sides hide by themselves |
 
 
 ---
@@ -152,7 +153,7 @@ Silo is built with [Tauri v2](https://tauri.app) and Rust, with a React 19 + Typ
 - **Desktop shell:** Tauri v2 (Rust)
 - **Front end:** React 19, TypeScript, Vite, Tailwind CSS, Zustand
 - **The canvas:** plain HTML elements under a moving camera, saved as `studio/spaces.json` inside each library
-- **The Infinity wall:** Konva (`react-konva`)
+- **The wall:** Konva (`react-konva`)
 - **Storage and watching:** SQLite (`rusqlite`) and native file watchers (`notify`)
 
 Libraries live in `~/SiloLibrary` (more libraries go in `~/SiloLibraries`, one folder each, or wherever you choose). `MECHANICS.md` lists the numbers behind how Silo feels: zoom ranges, pile distances, animation timings and so on.

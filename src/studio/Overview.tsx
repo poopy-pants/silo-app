@@ -1,10 +1,10 @@
-/** Everything in a workspace side by side: what's in its grids and folders too, like Infinity in the library. Click something to go to it. */
+/** Everything in a workspace side by side: what's in its grids and folders too, like the library's Wall. Click something to go to it. */
 import { FileText, Folder, Link2, ListTodo, Network, Table } from '../icons';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { useStore } from '../store';
 import { fit } from './Canvas';
-import { FONTS, linkTitle, NOTE_COLORS, within, wordsIn, type Doc, type El } from './model';
+import { FONTS, linkTitle, NOTE_COLORS, seenAt, within, wordsIn, type Doc, type El } from './model';
 import { pictureOf } from './links';
 import { dotOf, enter, rootOf, select, useStudio } from './state';
 
@@ -19,6 +19,7 @@ const overviewShape = (p: { w: number; h: number }) => Math.min(2.6, Math.max(1.
 function goTo(id: string) {
   const e = useStudio.getState().doc.els[id];
   if (!e) return;
+  id = seenAt(useStudio.getState().doc.els, id);
   if (e.space !== useStudio.getState().space) enter(e.space);
   useStudio.setState({ overview: false });
   fit(document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null, [id]);

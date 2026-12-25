@@ -119,7 +119,7 @@ export function Frame({ e, editing }: { e: El; editing: boolean }) {
   const ratio = RATIOS.find((x) => x.id === (e.ratio ?? 'free'));
   return (
     <>
-      <div data-frame-paper className="absolute inset-0" style={{ background: e.color ?? 'var(--s-frame)', boxShadow: 'var(--s-edge)', borderRadius: 'var(--s-corner)' }} />
+      <div data-frame-paper className="absolute inset-0" style={{ background: e.color ?? 'var(--s-frame)', boxShadow: 'var(--s-edge), var(--s-drop)', borderRadius: 'var(--s-corner)' }} />
       {/* its name, above it at the same size however far you zoom; it's what you take hold of */}
       <div data-frame-label className="pointer-events-auto absolute bottom-full left-0 flex max-w-full items-baseline gap-2 whitespace-nowrap" style={{ fontSize: 12 / k, paddingBottom: 6 / k, cursor: 'move' }}>
         {editing ? (
@@ -246,7 +246,7 @@ export function MindMap({ e, editing }: { e: El; editing: boolean }) {
       </svg>
       {lay.boxes.map((b) => {
         const root = !b.depth;
-        const look: React.CSSProperties = { left: b.x, top: b.y, width: b.w, height: b.h, background: fill, color: words, boxShadow: 'var(--s-edge)' };
+        const look: React.CSSProperties = { left: b.x, top: b.y, width: b.w, height: b.h, background: fill, color: words, boxShadow: 'var(--s-edge), var(--s-drop)' };
         const cls = `absolute flex items-center justify-center rounded-full px-3.5 ${root ? 'text-head font-semibold' : 'text-body font-medium'}`;
         return editing ? (
           <div key={b.t.id} className={cls} style={look}>

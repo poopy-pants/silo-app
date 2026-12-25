@@ -10,7 +10,7 @@ import { clamp, gridRects } from '../geometry';
 import { chase, frames, resting, sway, upright, type Moving, type Sway } from '../motion';
 import { hasPoster, isGif, isPdf, isVideo, lively } from '../poster';
 import { ringAt } from '../paint';
-import { INSPECTOR, RULES, SIDEBAR } from '../rules';
+import { INSPECTOR, RULES } from '../rules';
 import { dropOn, openImage, reorder, select, shownItems, toggle, useStore } from '../store';
 import type { Settings } from '../settings';
 import type { Item, Rect } from '../types';
@@ -56,14 +56,14 @@ export function Grid() {
     const at = new Map(trial.map((id, n) => [id, n]));
     return [...shown].sort((a, b) => (at.get(a.id) ?? trial.length) - (at.get(b.id) ?? trial.length));
   }, [shown, trial]);
-  const s = useStore(useShallow((s) => ({ sidebar: s.sidebar, inspector: s.inspector && !s.settings.infoOnlyOpen, size: s.gridSize, set: s.settings, place: `${s.info?.libraryPath}|${s.view}`, layout: s.gridLayout, selection: s.selection, view: s.view })));
+  const s = useStore(useShallow((s) => ({ inspector: s.inspector && !s.settings.infoOnlyOpen, size: s.gridSize, set: s.settings, place: `${s.info?.libraryPath}|${s.view}`, layout: s.gridLayout, selection: s.selection, view: s.view })));
   const win = useSize();
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const anchor = useRef<string | null>(null);
   const [ghost, setGhost] = useState<Carried | null>(null);
 
-  const left = (s.sidebar ? SIDEBAR : 0) + 18;
+  const left = 14; // as at the right; the bar at the side lies over them
   const width = Math.max(160, win.w - left - 14 - (s.inspector ? INSPECTOR + 4 : 0));
   const { rects, height } = useMemo(() => gridRects(items, width, s.size, s.layout), [items, width, s.size, s.layout, s.set.gap]);
   const picked = useMemo(() => new Set(s.selection), [s.selection]);

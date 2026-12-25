@@ -6,7 +6,7 @@ import {
 import { findLookalikes } from '../alike';
 import { useShallow } from 'zustand/react/shallow';
 import { Camera, stage, useCam } from '../camera';
-import { RULES, SIDEBAR } from '../rules';
+import { RULES } from '../rules';
 import { applyCrop, askReset, canCrop, isWall, restoreCrop, saveSmart, searching, setFavorite, setMode, setTool, shownItems, showSidebar, startCrop, undo, useStore, viewTitle } from '../store';
 import type { GridLayout, Kind, Mode, Sort } from '../types';
 import { below, IconButton, isMac, mod } from './bits';
@@ -60,7 +60,7 @@ export function TopRight() {
       { sep: true },
       ...(s.inside ? [{ label: 'Leave out sub-boards', icon: GalleryVerticalEnd, checked: s.ownOnly, run: () => useStore.setState({ ownOnly: !s.ownOnly }) }, { sep: true }] : []),
       { label: 'Find lookalikes…', icon: Images, run: () => void findLookalikes() },
-      { label: 'Save as smart folder…', icon: SlidersHorizontal, disabled: s.plain, run: () => saveSmart('New Smart Folder') },
+      { label: 'Save this search…', icon: SlidersHorizontal, disabled: s.plain, run: () => saveSmart('New saved search') },
     ] } });
   };
   /** Where a picture is on screen, for flying out of it. */
@@ -122,9 +122,6 @@ export function BottomBar() {
 
   return (
     <>
-      {(s.mode === 'grid' || s.wall) && (
-        <button title="Shuffle" onClick={shuffle} className={`${pill} absolute bottom-3 z-20 w-9 justify-center hover:brightness-125`} style={{ left: 'calc(var(--left) + 16px)' }}><Shuffle size={17} strokeWidth={1.9} /></button>
-      )}
       <div data-hud="tools" className="absolute bottom-3 z-20 flex" style={{ right: 'calc(var(--right) + 12px)' }}>
         <div className={`${pill} gap-1 px-1`}>
           {s.n > 0 && <button data-export title="As separate items, a contact sheet or one filled page" onClick={askExport} className="h-7 rounded-full px-3 text-title font-medium hover:bg-[var(--pill-on)]">Export {s.n} {s.n === 1 ? 'file' : 'files'}</button>}
@@ -141,6 +138,7 @@ export function BottomBar() {
               <IconButton title="Sort" onClick={sortMenu}><ArrowDownWideNarrow size={17} strokeWidth={1.8} /></IconButton>
             </>
           )}
+          {(s.mode === 'grid' || s.wall) && <IconButton title="Shuffle" onClick={shuffle}><Shuffle size={16} strokeWidth={1.9} /></IconButton>}
           {s.mode !== 'grid' && <IconButton title={s.wall ? 'Back to the start' : 'Fit to screen (Shift+1)'} onClick={() => stage.fit()}><Maximize size={15} strokeWidth={1.9} /></IconButton>}
           {s.mode === 'canvas' && <IconButton title="Reset the layout" onClick={() => askReset(() => stage.fit())}><RefreshCw size={15} strokeWidth={1.9} /></IconButton>}
           {s.mode === 'canvas' && s.undo && <IconButton title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={1.9} /></IconButton>}
@@ -152,7 +150,7 @@ export function BottomBar() {
 
 function Zoom({ cam }: { cam: Camera }) {
   useCam(cam);
-  const mid = (): [number, number] => [(useStore.getState().sidebar ? SIDEBAR / 2 : 0) + innerWidth / 2, innerHeight / 2];
+  const mid = (): [number, number] => [innerWidth / 2, innerHeight / 2];
   return (
     <>
       <IconButton title="Zoom out" onClick={() => cam.zoomBy(...mid(), 0.8)}><Minus size={14} /></IconButton>

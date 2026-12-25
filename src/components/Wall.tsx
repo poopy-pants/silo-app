@@ -1,4 +1,4 @@
-/** Infinity view of the library: every picture in endless repeating rows. Still until it's touched. */
+/** The library as a wall: every picture in endless repeating rows. Still until it's touched. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layer, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
