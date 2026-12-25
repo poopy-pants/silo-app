@@ -40,27 +40,27 @@
 
 | The Canvas | The Library |
 | --- | --- |
-| <img src="docs/screenshots/canvas.png" alt="A canvas for a project, with a note, a to-do list, pictures, colours and a stack" /> | <img src="docs/screenshots/grid.png" alt="The library as a grid, with its bar of buttons at the side" /> |
+| <img src="docs/screenshots/canvas.png" alt="A canvas for a project, with a note, a to-do list, pictures, colours and a stack" width="1440" /> | <img src="docs/screenshots/grid.png" alt="The library as a grid, with its bar of buttons at the side" width="1440" /> |
 
 | Stacks: lots of pictures in the room of one | Boards, as little stacks or a list |
 | --- | --- |
-| <img src="docs/screenshots/stack.gif" alt="Dropping a picture onto a stack, then opening it to see them all" /> | <img src="docs/screenshots/boards.png" alt="The Boards panel open over the library" /> |
+| <img src="docs/screenshots/stack.gif" alt="Dropping a picture onto a stack, then opening it to see them all" width="1440" /> | <img src="docs/screenshots/boards.png" alt="The Boards panel open over the library" width="1440" /> |
 
 | Wall: everything on one endless wall | Find by tag, type or anything you remember |
 | --- | --- |
-| <img src="docs/screenshots/wall.png" alt="The library as an endless wall" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" /> |
+| <img src="docs/screenshots/wall.png" alt="The library as an endless wall" width="1440" /> | <img src="docs/screenshots/filter.png" alt="The filter in the library" width="1440" /> |
 
 | A picture's colours, ready to copy | Everything about a picture |
 | --- | --- |
-| <img src="docs/screenshots/colours.png" alt="A picture full screen with its palette and details" /> | <img src="docs/screenshots/fullscreen.png" alt="A picture full screen with its size, colours, boards, tags and notes" /> |
+| <img src="docs/screenshots/colours.png" alt="A picture full screen with its palette and details" width="1440" /> | <img src="docs/screenshots/fullscreen.png" alt="A picture full screen with its size, colours, boards, tags and notes" width="1440" /> |
 
 | The library beside the canvas | Grids with columns, spacing and corners |
 | --- | --- |
-| <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" /> | <img src="docs/screenshots/grid-tools.png" alt="A grid's layout settings" /> |
+| <img src="docs/screenshots/side-library.png" alt="The library open at the side of the canvas" width="1440" /> | <img src="docs/screenshots/grid-tools.png" alt="A grid's layout settings" width="1440" /> |
 
 | Start blank, or with examples | Light or dark |
 | --- | --- |
-| <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" /> | <img src="docs/screenshots/canvas-light.png" alt="The canvas in light mode" /> |
+| <img src="docs/screenshots/new-workspace.png" alt="Making a new workspace" width="1440" /> | <img src="docs/screenshots/canvas-light.png" alt="The canvas in light mode" width="1440" /> |
 
 ## Install
 

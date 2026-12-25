@@ -168,11 +168,11 @@ export function Coach({ steps, n, to: turn, end }: { steps: Step[]; n: number; t
         )}
         <p data-told className={step.pair ? 'mt-6 text-body leading-[18px] text-muted' : 'mt-1.5 text-title leading-[19px] text-fg/75'}>{step.text.split(/\b(Grid|Canvas|Wall|Library)\b/).map((t, i) => (i % 2 ? <b key={i} className="font-bold text-accent">{t}</b> : t))}</p>
         <div className="mt-5 flex items-center gap-2 text-body">
-          <span className="flex flex-1 items-center gap-1.5" aria-label={`${n + 1} of ${steps.length}`}>
-            {steps.map((t, i) => <Fragment key={t.title}>{i > 0 && t.part !== steps[i - 1].part && <i data-section className="mx-1 h-3 w-px bg-fg/25" />}<i className={`h-1.5 rounded-full transition-all duration-300 ${i === n ? 'w-4 bg-accent' : 'w-1.5 bg-fg/20'}`} /></Fragment>)}
+          <span className="flex min-w-0 flex-1 items-center gap-[5px]" aria-label={`${n + 1} of ${steps.length}`}>
+            {steps.map((t, i) => <Fragment key={t.title}>{i > 0 && t.part !== steps[i - 1].part && <i data-section className="mx-0.5 h-3 w-px shrink-0 bg-fg/25" />}<i className={`h-[5px] shrink-0 rounded-full transition-all duration-300 ${i === n ? 'w-3.5 bg-accent' : 'w-[5px] bg-fg/20'}`} /></Fragment>)}
           </span>
-          {!last && <button onClick={end} className="h-8 rounded-full px-3 text-muted hover:text-fg">Skip</button>}
-          <button ref={next} onClick={() => go(n + 1)} className="h-8 rounded-full bg-accent px-4 font-medium text-(--on-accent) hover:brightness-110">{last ? 'Done' : 'Next'}</button>
+          {!last && <button onClick={end} className="h-8 shrink-0 rounded-full px-3 text-muted hover:text-fg">Skip</button>}
+          <button ref={next} onClick={() => go(n + 1)} className="h-8 shrink-0 rounded-full bg-accent px-4 font-medium text-(--on-accent) hover:brightness-110">{last ? 'Done' : 'Next'}</button>
         </div>
       </div>
     </div>
