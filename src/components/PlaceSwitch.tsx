@@ -53,14 +53,13 @@ export function PlaceSwitch({ on }: { on: 'canvas' | 'library' }) {
     : <>{look !== 'words' && <Icon size={look === 'both' ? 15 : 16} strokeWidth={1.9} />}{look !== 'icons' && word}</>);
   const view = (m: 'grid' | 'infinity', title: string, Icon: typeof LayoutGrid) => (
     <button title={title} aria-label={title} aria-pressed={mode === m} onClick={() => setMode(m)}
-      className={`relative grid h-[22px] w-7 place-items-center rounded-full transition-[color,opacity] duration-200 ${dots ? (mode === m ? 'text-(--s-ink)' : 'text-(--s-ink)/45 hover:text-(--s-ink)/80') : mode === m ? '' : 'opacity-60 hover:opacity-100'}`}>
+      className={`relative grid h-[22px] w-[26px] place-items-center rounded-full transition-[color,opacity] duration-200 ${dots ? (mode === m ? 'text-(--s-ink)' : 'text-(--s-ink)/45 hover:text-(--s-ink)/80') : mode === m ? '' : 'opacity-45 hover:opacity-100'}`}>
       {dots ? <Dot move={m === 'grid' ? 'a' : 'b'} /> : <Icon size={14} strokeWidth={1.9} />}
     </button>
   );
   const views = (
     <span data-hud="look" className="relative flex gap-px rounded-full">
-      {/* the light behind the one that's on slides to the other */}
-      {!dots && <span aria-hidden className="absolute left-0 top-0 h-[22px] w-7 rounded-full bg-(--s-on-ink)/[0.16] transition-transform duration-200 ease-out" style={{ transform: mode === 'infinity' ? 'translateX(29px)' : 'none' }} />}
+      {/* nothing behind them: the one that's on is bright, the other dim */}
       {view('grid', `Grid (${mod}3)`, LayoutGrid)}{view('infinity', `Wall (${mod}4)`, Bricks)}
     </span>
   );
@@ -73,7 +72,7 @@ export function PlaceSwitch({ on }: { on: 'canvas' | 'library' }) {
         {studio ? <button title={`Library (${mod}2)`} onClick={() => go(false)} aria-label="Library" className={`${half} ${dim}`}>{name(Library, 'Library', 2)}</button>
           // the library's two ways to look are part of it. As dots, its two dots move apart and are the two ways: Grid, then Wall
           : dots ? <div ref={lit as React.RefObject<HTMLDivElement>} className="relative flex h-7 items-center rounded-full px-[3px]">{views}</div> : (
-            <div ref={lit as React.RefObject<HTMLDivElement>} className={`relative flex h-7 items-center rounded-full ${look === 'icons' ? 'pl-3.5' : 'pl-3'} pr-[3px] ${lift}`}>
+            <div ref={lit as React.RefObject<HTMLDivElement>} className={`relative flex h-7 items-center rounded-full ${look === 'icons' ? 'pl-3.5' : 'pl-3'} pr-[5px] ${lift}`}>
               <span title={`Library (${mod}2)`} className="flex items-center gap-1.5 text-title font-medium">{name(Library, 'Library', 2)}</span>
               <span className="ml-2.5 mr-1.5 h-3.5 w-px bg-(--s-on-ink)/25" />
               {views}

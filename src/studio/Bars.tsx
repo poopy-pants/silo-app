@@ -2,7 +2,7 @@
 import {
   BringFront, Stack, Unstack, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, SidePanel, MoreTools, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
-  ChevronLeft, Globe, Share } from '../icons';
+  ChevronLeft, Globe, Share, FolderInput, FolderPlus, Zen } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { backend } from '../backend';
@@ -14,14 +14,17 @@ import { reshape } from './extra';
 import { showPicture } from './links';
 import { chooseBoard, shareBoard, sharePdf, sharePicture, shareWebPage, useWork } from './sharing';
 import { allFrames, chosenArea, exportAreas } from './exporting';
-import { fit, openPicture, placeImage, zoomAt } from './Canvas';
+import { fit, openPicture, placeImage } from './Canvas';
 import { ClipsButton } from './ClipTray';
 import { importPictures } from './Drawer';
 import { FOLDER_COLORS, FONTS, groupOf, INK, inkVar, LINK_COLORS, MARKERS, NOTE_COLORS, PENS, RATIOS, WORKSPACE_COLORS, within, type El, type Font } from './model';
+import { intoNewFolder, movable, moveTo } from './move';
 import { askNewWorkspace } from './NewWorkspace';
 import { useSize } from '../components/bits';
 import { openLibraryMenu } from '../components/menus';
 import { INSPECTOR } from '../rules';
+import { usePeek } from '../components/peek';
+import { zen } from '../zen';
 import { BAR_START, BarLine, Frost, PlaceSwitch, PlaceName } from '../components/PlaceSwitch';
 import { canGroup, canStack, stackUp, unstack, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
 
@@ -169,9 +172,9 @@ function Count({ icon, n, what, less, more }: { icon: React.ReactNode; n: number
 }
 
 export function Rail() {
-  const tool = useStudio((s) => s.tool);
+  const tool = useStudio((s) => s.tool), calm = useStore((s) => s.zen), peek = usePeek(calm, 'left', () => 88), out = !calm || peek;
   return (
-    <div data-rail data-guide="tools" className={`rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [transform:translate3d(0,-50%,0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
+    <div data-rail data-guide="tools" aria-hidden={!out} style={{ transform: `translate3d(${out ? 0 : -100}px, -50%, 0)` }} className={`transition-transform duration-300 ease-out rounded-full shadow-(--s-float) absolute left-4 top-1/2 z-30 flex flex-col items-center gap-1.5 p-2 [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       {TOOLS.map((t) => (
         <Btn big key={t.id} title={`${t.label} (${t.key})`} on={t.id !== 'image' && tool === t.id}
@@ -180,6 +183,7 @@ export function Rail() {
         </Btn>
       ))}
       <More tool={tool} />
+      {calm ? <Btn big on title="Leave zen mode (Esc)" onClick={() => void zen(false)}><Zen size={20} /></Btn> : null}
       {tool === 'ink' ? <PenBar /> : null}
     </div>
   );
@@ -287,7 +291,7 @@ function WorkspacePanel({ now }: { now: string }) {
 
 export function TopBar() {
   const { doc, space, saving, past, future, drawer, overview } = useStudio(useShallow((s) => ({ doc: s.doc, space: s.space, saving: s.saving, past: s.past.length, future: s.future.length, drawer: s.drawer, overview: s.overview })));
-  const library = useStore((s) => s.info?.libraryName || 'Library');
+  const library = useStore((s) => s.info?.libraryName || 'Library'), aim = useStudio((s) => s.aim);
   const path: { id: string; name: string }[] = [];
   for (let sp = doc.spaces[space]; sp; sp = sp.parent ? doc.spaces[sp.parent] : (undefined as never)) path.unshift({ id: sp.id, name: sp.name });
   return (
@@ -303,7 +307,7 @@ export function TopBar() {
         {path.map((p, i) => (
           <span key={p.id} className={`flex min-w-0 items-center gap-1 ${i === path.length - 1 ? 'shrink-[0.15]' : ''}`}>
             {i ? <ChevronRight size={14} className="shrink-0 text-(--s-shade)/30" /> : null}
-            <button title={i === 0 && path.length > 1 ? 'Back to the top of the canvas' : undefined} className={`truncate rounded-item px-1.5 py-1 ${i === path.length - 1 ? 'text-(--s-ink)' : 'text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`} onClick={() => enter(p.id)}>{i === 0 ? 'Canvas' : p.name}</button>
+            <button data-to-space={p.id} title={i === 0 && path.length > 1 ? 'Back to the top of the canvas. Drag things here to take them out of the folder' : undefined} className={`truncate rounded-item px-1.5 py-1 ${aim === p.id ? 'bg-accent text-(--on-accent)' : i === path.length - 1 ? 'text-(--s-ink)' : 'text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`} onClick={() => enter(p.id)}>{i === 0 ? 'Canvas' : p.name}</button>
           </span>
         ))}
       </nav>
@@ -364,19 +368,15 @@ export function Working() {
   ) : null;
 }
 
-/** Bottom right: how things behave and how close you are; the tools themselves are on the left. */
+/** Bottom right: how things behave and what's in view; the tools themselves are on the left. */
 export function ZoomBox() {
   const magnet = useStudio((s) => s.magnet);
-  const k = useStudio((s) => s.cam.k), beside = useStudio((s) => !!s.writing && s.docked); // a document at the side: next to it, not over it
-  const mid = () => { const b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect(); return [b.width / 2, b.height / 2] as const; };
+  const beside = useStudio((s) => !!s.writing && s.docked); // a document at the side: next to it, not over it
   return (
     <div className={`rounded-full shadow-(--s-float) absolute bottom-3 ${beside ? 'right-[484px]' : 'right-3'} z-30 flex items-center p-1 [transform:translateZ(0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
       <Btn mini title={magnet ? `Magnet on: things line up and lie side by side. Hold ⌥ to stack just once (M or ${mod}U)` : `Magnet off: things can stack freely (M or ${mod}U)`} on={magnet} onClick={toggleMagnet}><Magnet size={15} strokeWidth={1.7} /></Btn>
-      <span className="mx-1 h-3.5 w-px bg-(--s-shade)/[0.12]" />
-      <Btn mini title="Zoom out" onClick={() => zoomAt(k / 1.25, ...mid())}><Minus size={15} /></Btn>
-      <button className="w-9 text-center text-small tabular-nums text-(--s-soft)" title="Back to 100%" onClick={() => zoomAt(1, ...mid())}>{Math.round(k * 100)}%</button>
-      <Btn mini title="Zoom in" onClick={() => zoomAt(k * 1.25, ...mid())}><Plus size={15} /></Btn>
+      <Btn mini title={`Zen mode: only your canvas, over the whole screen (⇧${mod}F)`} onClick={() => void zen()}><Zen size={16} /></Btn>
       <Btn mini title={`Fit everything on screen (${mod}0)`} onClick={() => fit(document.querySelector('[data-studio-stage]')!.getBoundingClientRect())}><Maximize size={15} /></Btn>
     </div>
   );
@@ -469,6 +469,32 @@ function SwatchStyle({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
   );
 }
 
+/** Where what's chosen can go: a new folder, or any other place in any workspace. */
+function MovePop({ ids }: { ids: string[] }) {
+  const doc = useStudio((s) => s.doc), here = useStudio((s) => s.space);
+  const rows: { id: string; name: string; deep: number; top: boolean }[] = [];
+  const walk = (id: string, deep: number) => {
+    rows.push({ id, name: doc.spaces[id].name || 'Folder', deep, top: !deep });
+    Object.values(doc.els).filter((e) => e.kind === 'folder' && e.space === id && e.open && doc.spaces[e.open]).sort((a, b) => (a.text ?? '').localeCompare(b.text ?? '')).forEach((e) => walk(e.open!, deep + 1));
+  };
+  workspaces(doc).forEach((w) => walk(w.id, 0));
+  const row = 'flex h-8 w-full items-center gap-2 rounded-item pr-2 text-left text-body text-(--s-ink) enabled:hover:bg-(--s-shade)/[0.08] disabled:text-(--s-muted)';
+  return (
+    <Pop label={<FolderInput size={16} strokeWidth={1.7} />} title="Move to a folder or another workspace">
+      <div data-move className="-m-2 max-h-[300px] overflow-y-auto">
+        <button className={`${row} pl-2`} onClick={() => intoNewFolder(ids)}><FolderPlus size={16} strokeWidth={1.7} className="shrink-0" />New folder with {ids.length > 1 ? 'these' : 'this'}</button>
+        <div className="mx-2 my-1.5 h-px bg-(--s-shade)/10" />
+        {rows.map((r) => (
+          <button key={r.id} disabled={r.id === here || !movable(doc, ids, r.id).length} className={row} style={{ paddingLeft: 8 + r.deep * 18 }} onClick={() => moveTo(ids, r.id)}>
+            {r.top ? <span className="grid size-4 shrink-0 place-items-center"><span className="size-2.5 rounded-full" style={{ background: dotOf(doc, r.id) }} /></span> : <Folder size={16} strokeWidth={1.7} className="shrink-0" />}
+            <span className="truncate">{r.name}</span>{r.id === here ? <span className="ml-auto shrink-0 text-small text-(--s-muted)">here</span> : null}
+          </button>
+        ))}
+      </div>
+    </Pop>
+  );
+}
+
 /** Over what's chosen: what can be done to it. */
 export function SelectionBar({ at }: { at: { x: number; y: number; bottom: number } }) {
   const all = useStudio((s) => s.doc.els), selection = useStudio((s) => s.selection), cropping = useStudio((s) => s.cropping);
@@ -485,8 +511,8 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
   return (
     <div
       ref={bar}
-      className={`${panel} absolute z-[25] flex items-center gap-0.5 !rounded-full px-2 py-1.5 [transform:translate3d(-50%,0,0)] [will-change:transform]`}
-      style={{ left, top: below ? at.bottom + 14 : at.y - 62 }}
+      className={`${panel} absolute z-[25] flex w-max items-center gap-0.5 whitespace-nowrap !rounded-full px-2 py-1.5 [transform:translate3d(-50%,0,0)] [will-change:transform]`}
+      style={{ left, top: below ? Math.max(62, Math.min(at.bottom + 14, innerHeight - 150)) : at.y - 62 }} // in sight, even under something taller than the window
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
@@ -634,6 +660,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       {together?.how === 'all' ? <><Btn title={`Take the group apart (⇧${mod}G)`} word="Ungroup" onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
         : together && cropping !== one?.id ? <><Btn title={`Take it out of its group (⇧${mod}G)`} onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
         : canGroup(all, ids) ? <><Btn title={`Make these one group: they’re chosen and moved together (${mod}G)`} word="Group" onClick={() => group(ids)}><Group size={16} /></Btn><Sep /></> : null}
+      {!cropping && els.some((e) => !e.locked && e.kind !== 'arrow') ? <MovePop ids={ids} /> : null}
       {!cropping ? <ExportPop ids={ids} /> : null}
       <Btn title={locked ? 'Unlock' : 'Lock in place'} onClick={() => patch(ids, { locked: !locked })}>{locked ? <Lock size={16} strokeWidth={1.7} /> : <LockOpen size={16} strokeWidth={1.7} />}</Btn>
       {!els.some((e) => e.in || e.kind === 'frame') ? <Btn title="Bring to front" onClick={() => toFront(ids)}><BringFront size={16} /></Btn> : null}

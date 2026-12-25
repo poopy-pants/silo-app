@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowDownWideNarrow, BadgeAlert, Columns3, Crop, FileText, Film, GalleryVerticalEnd, Grid2x2, Heart, Image, Images, Info, LayoutGrid, ListFilter, Maximize, Menu, Minus, PanelLeft, Plus,
-  RefreshCw, Rows3, Shuffle, SlidersHorizontal, Square, TriangleAlert, Type, Undo2, ZoomIn,
-} from '../icons';
+  RefreshCw, Rows3, Shuffle, SlidersHorizontal, Square, TriangleAlert, Type, Undo2, ZoomIn, Zen } from '../icons';
 import { findLookalikes } from '../alike';
 import { useShallow } from 'zustand/react/shallow';
 import { Camera, stage, useCam } from '../camera';
+import { zen } from '../zen';
 import { RULES } from '../rules';
 import { applyCrop, askReset, canCrop, isWall, restoreCrop, saveSmart, searching, setFavorite, setMode, setTool, shownItems, showSidebar, startCrop, undo, useStore, viewTitle } from '../store';
 import type { GridLayout, Kind, Mode, Sort } from '../types';
@@ -140,6 +140,7 @@ export function BottomBar() {
           )}
           {(s.mode === 'grid' || s.wall) && <IconButton title="Shuffle" onClick={shuffle}><Shuffle size={16} strokeWidth={1.9} /></IconButton>}
           {s.mode !== 'grid' && <IconButton title={s.wall ? 'Back to the start' : 'Fit to screen (Shift+1)'} onClick={() => stage.fit()}><Maximize size={15} strokeWidth={1.9} /></IconButton>}
+          <IconButton title={`Zen mode: only your images, over the whole screen (⇧${mod}F)`} onClick={() => void zen()}><Zen size={17} /></IconButton>
           {s.mode === 'canvas' && <IconButton title="Reset the layout" onClick={() => askReset(() => stage.fit())}><RefreshCw size={15} strokeWidth={1.9} /></IconButton>}
           {s.mode === 'canvas' && s.undo && <IconButton title={`Undo (${mod}Z)`} onClick={undo}><Undo2 size={16} strokeWidth={1.9} /></IconButton>}
         </div>

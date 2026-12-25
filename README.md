@@ -25,6 +25,8 @@
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
 - **Stacks.** Put lots of pictures on top of each other so they take up the room of one. Double-click a stack to see them all side by side, over the whole window.
 - **Boards.** Sort your library into boards, with boards inside boards. Drag pictures over the Boards button and it opens, ready to drop them in.
+- **Folders on the canvas.** Drag things onto a folder to tuck them away, and drag them out again from inside it. Cut, copy and paste work between folders and workspaces too.
+- **Zen mode.** Only your work, over the whole screen. Move the mouse to an edge for the menus that belong there, and press Esc to leave. Tab hides the menus without filling the screen.
 - **Workspaces.** Keep separate canvases for separate projects, each with its own colour. Start one blank, or with examples of everything to learn from.
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
@@ -112,6 +114,8 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | Cmd/Ctrl+1 / 2 | Canvas, Library |
 | Cmd/Ctrl+3 / 4 | Library as a Grid, as a Wall |
 | Cmd/Ctrl+F | Find |
+| Shift+Cmd/Ctrl+F | Zen mode (Esc leaves it) |
+| Tab | Hide or show the menus |
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo / redo |
 | Cmd/Ctrl+, | Settings (every shortcut is listed there too) |
 
@@ -128,6 +132,7 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | M or Cmd/Ctrl+U | Magnet on or off |
 | Enter | Open or edit what's chosen |
 | U | Up out of a folder |
+| Cmd/Ctrl+X, C, V | Cut, copy, paste |
 | Cmd/Ctrl+D | Duplicate |
 | Cmd/Ctrl+G, Shift+Cmd/Ctrl+G | Group, ungroup |
 | Cmd/Ctrl+0 | Show everything |

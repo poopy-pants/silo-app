@@ -73,6 +73,10 @@ interface State {
   boardList: boolean;
   /** while it's away, the sidebar comes out when the mouse is at the edge */
   autohide: boolean;
+  /** zen mode: only the work, over the whole screen */
+  zen: boolean;
+  /** the card that says where the menus went, and how they come back: only until it's been understood once */
+  hid: { wide: boolean } | null;
   inspector: boolean;
   accent: Accent;
   /** the picture open in full screen */
@@ -176,6 +180,8 @@ export const useStore = create<State>()(() => ({
   panel: pref<Panel | null>('panel', null),
   boardList: pref('boardList', false),
   autohide: pref('autohide', false),
+  zen: false,
+  hid: null,
   inspector: false,
   accent: plainer(pref<Accent>('accent', 'neutral')),
   preview: null,
@@ -368,6 +374,12 @@ export function viewTitle(s: State): string {
 // ---------------------------------------------------------------- small actions
 
 let toastTimer = 0;
+/** Every message goes by itself after a moment, whoever put it up. One that ends in … is about something still going on, and goes when that's done. */
+useStore.subscribe((s, was) => {
+  if (s.toast === was.toast || !s.toast || s.toast.endsWith('…')) return;
+  const mine = s.toast;
+  setTimeout(() => { if (useStore.getState().toast === mine) useStore.setState({ toast: null }); }, 3600);
+});
 export function say(toast: string) {
   set({ toast });
   clearTimeout(toastTimer);

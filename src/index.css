@@ -113,6 +113,9 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 
 @keyframes pop { from { opacity: 0; transform: scale(0.97); } }
 .pop { animation: pop 0.18s cubic-bezier(0.22, 0.8, 0.2, 1); }
+/* the card after the menus are hidden: once they've slid away, up from where they went */
+@keyframes hidden-card { from { opacity: 0; transform: translateY(28px) scale(0.96); } }
+.hidden-card { animation: hidden-card 0.45s cubic-bezier(0.22, 1.2, 0.36, 1) 0.18s backwards; }
 /* a tooltip: a fade, with the smallest step away from what it's about */
 @keyframes tip { from { opacity: 0; transform: translateY(var(--from, -2px)); } }
 .tip { animation: tip 0.2s ease-out; }
@@ -141,6 +144,8 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --s-ink: #e9ebef; --s-body: #c5c9d0; --s-soft: #adb2bb; --s-muted: #868c96; --s-shade: #fff; --s-guide: #f0705c;
   --s-edge: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 3px rgb(0 0 0 / 0.3);
   --s-drop: 0 2px 4px rgb(0 0 0 / 0.16), 0 10px 22px -6px rgb(0 0 0 / 0.42); /* what a card on the canvas casts */
+  --s-raised: 0 8px 14px rgb(0 0 0 / 0.2), 0 30px 46px -10px rgb(0 0 0 / 0.55); /* and picked up */
+  --s-cast-raised: drop-shadow(0 8px 9px rgb(0 0 0 / 0.36));
   --s-cast: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.32)); /* a folder and a document: less, they're small and close to their names */
   --s-float: 0 0 0 1px rgb(255 255 255 / 0.07), 0 6px 20px rgb(0 0 0 / 0.3);
   --s-window: 0 0 0 1px rgb(255 255 255 / 0.07), 0 20px 60px rgb(0 0 0 / 0.45);
@@ -165,6 +170,8 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
   --s-ink: #2b2a29; --s-body: #4a4845; --s-soft: #5d5a55; --s-muted: #79756e; --s-shade: #000; --s-guide: #e0533d;
   --s-edge: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.05);
   --s-drop: 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 22px -6px rgb(0 0 0 / 0.17);
+  --s-raised: 0 8px 14px rgb(0 0 0 / 0.07), 0 30px 46px -10px rgb(0 0 0 / 0.26);
+  --s-cast-raised: drop-shadow(0 8px 9px rgb(0 0 0 / 0.16));
   --s-cast: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.13));
   --s-float: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.09);
   --s-window: 0 0 0 1px rgb(0 0 0 / 0.06), 0 20px 60px rgb(0 0 0 / 0.2);
@@ -246,9 +253,9 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 .md p { margin: 0 0 .5em; } .md > :last-child { margin-bottom: 0; }
 .md ul { list-style: disc; padding-left: 1.2em; margin: 0 0 .5em; } .md ol { list-style: decimal; padding-left: 1.3em; margin: 0 0 .5em; }
 .md ul.ticks, .doc-write ul.ticks { list-style: none; padding-left: 0; }
-.md li[data-done], .doc-write li[data-done] { display: flex; gap: .5em; align-items: baseline; }
+.md li[data-done], .doc-write li[data-done] { display: block; position: relative; padding-left: 1.5em; } /* not side by side: a line split in two would lie beside itself */
 .md li[data-done='true'], .doc-write li[data-done='true'] { opacity: .55; text-decoration: line-through; }
-.tick { flex: none; width: .95em; height: .95em; border: 1.5px solid currentColor; border-radius: 3px; opacity: .6; transform: translateY(.12em); cursor: pointer; }
+.tick { position: absolute; left: 0; top: .28em; width: .95em; height: .95em; border: 1.5px solid currentColor; border-radius: 3px; opacity: .6; cursor: pointer; user-select: none; }
 li[data-done='true'] > .tick { background: currentColor; opacity: .9; }
 .md blockquote { border-left: 2px solid currentColor; padding-left: .7em; opacity: .8; margin: 0 0 .5em; }
 .md code, .doc-write code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: rgb(0 0 0 / .07); padding: .05em .3em; border-radius: 4px; }

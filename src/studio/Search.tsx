@@ -23,7 +23,7 @@ const NAME: Record<string, string> = { note: 'Note', text: 'Text', folder: 'Fold
 interface Find { open: boolean; query: string; tags: string[]; without: string[]; terms: string[]; kind: Kind }
 export const useFind = create<Find>(() => ({ open: false, query: '', tags: [], without: [], terms: [], kind: 'all' }));
 const setF = useFind.setState;
-export const filtering = (f: Find) => f.tags.length + f.without.length + f.terms.length > 0 || f.kind !== 'all' || !!f.query.trim();
+export const filtering = (f: Find) => f.tags.length + f.without.length + f.terms.length > 0 || f.kind !== 'all' || hasWords(f.query);
 export const clearFind = () => setF({ query: '', tags: [], without: [], terms: [], kind: 'all' });
 
 /** A thing's tags: its own, or a picture's in Silo. */
@@ -63,6 +63,14 @@ export function useFits(space: string): Set<string> | null {
   }, [f, els, items, space]);
 }
 
+/** Whether there are words in what's typed: a space, or only the - or @ that leaves something out, isn't anything to look for. */
+export const hasWords = (q: string) => !!cleanTag(q.replace(/^\s*[-@]/, ''));
+/** Puts the search away. Words still being typed become part of the filter, so the chips at the top say all of it; nothing is just nothing. */
+function putAway() {
+  const f = useFind.getState(), w = f.query.trim().replace(/^@/, '-');
+  setF({ open: false, query: '', ...(hasWords(f.query) && !f.terms.includes(w) ? { terms: [...f.terms, w] } : {}) });
+}
+
 export function Search() {
   const f = useFind(), doc = useStudio((s) => s.doc), space = useStudio((s) => s.space), items = useStore((s) => s.items);
   const [at, setAt] = useState(0);
@@ -70,15 +78,15 @@ export function Search() {
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && useStudio.getState().open) { e.preventDefault(); e.stopImmediatePropagation(); setF({ open: !useFind.getState().open }); }
-      else if (e.key === 'Escape' && useFind.getState().open) { e.preventDefault(); e.stopImmediatePropagation(); setF({ open: false }); }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'f' && useStudio.getState().open) { e.preventDefault(); e.stopImmediatePropagation(); if (useFind.getState().open) putAway(); else setF({ open: true }); }
+      else if (e.key === 'Escape' && useFind.getState().open) { e.preventDefault(); e.stopImmediatePropagation(); putAway(); }
     };
     const ask = () => setF({ open: true });
     // a click anywhere else puts it away; what's chosen stays, as chips at the top
     const away = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!useFind.getState().open || !t?.closest || t.closest('[data-studio-find], [aria-label^="Find anything"], [data-find-chips]')) return;
-      setF({ open: false });
+      putAway();
     };
     addEventListener('keydown', key, true); addEventListener('studio-search', ask); addEventListener('pointerdown', away, true);
     return () => { removeEventListener('keydown', key, true); removeEventListener('studio-search', ask); removeEventListener('pointerdown', away, true); };
@@ -104,7 +112,7 @@ export function Search() {
   };
   const take = (i: number) => {
     if (i < last) toggle(found[i][0], out);
-    else if (f.query.trim()) { const w = f.query.trim().replace(/^@/, '-'); if (!f.terms.includes(w)) setF({ terms: [...f.terms, w] }); }
+    else if (hasWords(f.query)) { const w = f.query.trim().replace(/^@/, '-'); if (!f.terms.includes(w)) setF({ terms: [...f.terms, w] }); }
     setF({ query: '' }); setAt(0); box.current?.focus();
   };
   const go = (e: El) => {
@@ -114,10 +122,10 @@ export function Search() {
   };
   const keys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return setF({ open: false }); }
-    if (e.key === 'Escape') { e.preventDefault(); return setF({ open: false }); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); return putAway(); }
+    if (e.key === 'Escape') { e.preventDefault(); return putAway(); }
     if (e.key === 'Tab' && typed) { e.preventDefault(); return take(pick); }
-    if (e.key === 'Enter') { e.preventDefault(); if (typed) take(pick); return setF({ open: false }); }
+    if (e.key === 'Enter') { e.preventDefault(); if (typed) take(pick); return putAway(); }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (typed) setAt((pick + (e.key === 'ArrowUp' ? 1 : last)) % (last + 1)); }
     if (e.key === 'Backspace' && !f.query) {
       if (f.terms.length) setF({ terms: f.terms.slice(0, -1) });
@@ -201,7 +209,7 @@ export function Search() {
               {away.length ? <button onClick={() => setOthers(!others)} className="rounded-full px-2 py-0.5 hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">· {away.length} in other spaces</button> : null}
             </span>
           ) : null}
-          <button onClick={() => setF({ open: false })} title="Done (esc). The filter stays." className="ml-1 h-7 shrink-0 rounded-full bg-(--s-select) px-3 text-body font-medium text-(--on-accent) hover:brightness-110">Done</button>
+          <button onClick={() => putAway()} title="Done (esc). The filter stays." className="ml-1 h-7 shrink-0 rounded-full bg-(--s-select) px-3 text-body font-medium text-(--on-accent) hover:brightness-110">Done</button>
         </div>
       </div>
     </div>

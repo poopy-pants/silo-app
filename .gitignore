@@ -5,6 +5,3 @@ shots
 Silo to share
 .DS_Store
 *.tsbuildinfo
-
-# browser extension upload files
-send-to-silo-*.zip

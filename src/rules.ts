@@ -62,6 +62,8 @@ export const PANEL = 264;
 /** Both float over the images, which start at the window's edge. Only what's fitted into the window keeps clear of the rail. */
 export const sideOf = (s: { sidebar: boolean }) => (s.sidebar ? RAIL : 0);
 export const SIDEBAR_EDGE = 6; // px from the window's edge where a hidden sidebar comes out
+export const MENU_EDGE = 16; // px from the top, or the bottom, where the menus come out in zen mode: a little before the Mac's own menu bar and Dock do
+export const MENU_CORNER = { w: 260, h: 64 }; // and the bottom right corner, where that menu is
 export const SIDEBAR_LINGER = 300; // ms it stays once the mouse is clear of it
 export const INSPECTOR = 280;
 

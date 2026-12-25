@@ -1,5 +1,6 @@
 /** What the web clipper sent, in the same little window it was gathered in: drag each thing where you want it, or click to put it in the middle. */
 import { Check, Link2, Loader, Scissors, X } from '../icons';
+import { holdOver } from './Canvas';
 import { clearClips, closeClips, putAll, putDown, takeOut, useClips, type Clip } from './clips';
 import { useStudio } from './state';
 import { useLinger } from '../components/bits';
@@ -42,11 +43,13 @@ function pickUp(e: React.PointerEvent<HTMLElement>, t: Clip) {
       Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', width: `${b.width}px`, pointerEvents: 'none', zIndex: '99', opacity: '0.95' });
       document.querySelector('[data-studio]')!.appendChild(ghost);
     }
+    holdOver(m.clientX, m.clientY);
     ghost.style.transform = `translate(${m.clientX - (sx - b.left)}px, ${m.clientY - (sy - b.top)}px) rotate(-2deg)`;
   };
   const end = () => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', end); removeEventListener('keydown', esc, true);
     ghost?.remove();
+    holdOver(null);
   };
   const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopImmediatePropagation(); k.preventDefault(); end(); } };
   const up = (u: PointerEvent) => {
@@ -56,7 +59,7 @@ function pickUp(e: React.PointerEvent<HTMLElement>, t: Clip) {
     const stage = document.querySelector('[data-studio-stage]')!.getBoundingClientRect(), a = aside.getBoundingClientRect(), c = useStudio.getState().cam;
     const over = (r: DOMRect) => u.clientX >= r.left && u.clientX <= r.right && u.clientY >= r.top && u.clientY <= r.bottom;
     if (over(a) || !over(stage)) return; // let go back in the window, or off the canvas: nothing
-    void putDown(t.id, { x: (u.clientX - stage.left - c.x) / c.k, y: (u.clientY - stage.top - c.y) / c.k });
+    void putDown(t.id, { x: (u.clientX - stage.left - c.x) / c.k, y: (u.clientY - stage.top - c.y) / c.k, drop: true });
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', end); addEventListener('keydown', esc, true);
 }

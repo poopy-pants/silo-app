@@ -285,9 +285,6 @@ function usePages(): Page[] {
       { title: 'Adding', rows: [pick('When you already have an image', 'duplicates', [['ask', 'Ask'], ['mine', 'Use the one I have'], ['both', 'Keep both']], 'For adding the very same file twice.'),
         { label: 'Lookalikes', words: 'duplicates same twice similar clean', hint: 'The same picture more than once, in another size or quality.', control: <Push onClick={() => { configure(null); void findLookalikes(); }}>Find…</Push> }] },
       ...(canRead() ? [{ title: 'Searching', rows: [flip('Find pictures by the words in them', 'readWords', reading ? `Reading what’s written in your pictures: ${reading} to go.` : 'Your computer reads them by itself. Nothing leaves it.')] }] : []),
-      { title: 'From the browser', note: 'With the Silo browser extension, right-click any image and choose Send to Silo.', rows: [
-        pick('Images sent from the browser', 'browserBoard', [['ask', 'Ask which boards'], ['none', 'Only the library'], ...useStore.getState().boards.filter((b) => !st.archived.includes(b.id)).map((b) => [b.id, b.name] as [string, string])], 'Ask shows a small card to pick boards and add tags.'),
-      ] },
       ...(inStores() ? [{ title: 'Silo Web Clipper', note: 'Clip colours, text, images and fonts from any website onto your canvas.', rows: [{ label: 'Browser extension', control: <StoreButtons /> }] }] : []),
       { title: 'Deleting', rows: [
         flip('Ask before moving to the Bin', 'askTrash'),

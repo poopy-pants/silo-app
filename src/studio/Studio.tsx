@@ -13,6 +13,10 @@ import { closeClips } from './clips';
 import { Clips } from './ClipTray';
 import { Drawer, importPictures } from './Drawer';
 import { Overview } from './Overview';
+import { pasteClip, take, uncut } from './move';
+import { zen } from '../zen';
+import { Edge } from '../components/Edge';
+import { usePeek } from '../components/peek';
 import { asHex, asUrl, groupOf, placed, shifted } from './model';
 import { welcomePicks } from './starter';
 import { add, commit, duplicate, enter, flushStudio, group, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, ungroup, useStudio } from './state';
@@ -26,11 +30,14 @@ function useKeys() {
       const s = useStudio.getState(), silo = useStore.getState();
       if (!s.open || s.trouble || silo.tour !== null || s.viewing || s.stack || (s.writing && !s.docked) || silo.preview || silo.configuring || silo.confirm || silo.managing || typing(e.target)) return;
       if (silo.fromBrowser && ['Escape', 'Enter'].includes(e.key)) return; // for the card that's up
+      if (silo.menu && e.key === 'Escape') return; // for the menu that's open
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
       const did = (f: () => void) => { e.preventDefault(); e.stopImmediatePropagation(); f(); };
       if (mod && k === 'z') return did(e.shiftKey ? redo : undo);
       if (mod && k === 'y') return did(redo);
       if (mod && k === 'd') return did(() => duplicate(s.selection));
+      // words chosen somewhere are copied as words
+      if (mod && !e.shiftKey && !e.altKey && (k === 'x' || k === 'c') && s.selection.length && !s.overview && !String(getSelection() ?? '').trim()) return did(() => take(k === 'x' ? 'cut' : 'copy'));
       if (mod && k === 'g') return did(() => (e.shiftKey ? ungroup() : group()));
       if (mod && k === 'u') return did(toggleMagnet);
       if (mod && k === 'a') return did(() => select(Object.keys(placed(s.doc.els, s.space)).filter((id) => !s.doc.els[id]?.in)));
@@ -41,8 +48,9 @@ function useKeys() {
       if (k === 'escape' && s.overview) return did(() => useStudio.setState({ overview: false }));
       if (k === 'o') return did(() => useStudio.setState({ overview: !s.overview, selection: [], editing: null }));
       if (s.overview) return;
+      if (k === 'escape' && s.cut.length) return did(uncut);
       const inside = groupOf(s.doc.els, s.selection); // out of a group first, then nothing chosen
-      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select(inside?.how === 'part' ? inside.ids : []) : s.clips ? closeClips() : s.drawer ? toggleDrawer(false) : null));
+      if (k === 'escape') return did(() => (s.tool !== 'select' ? setTool('select') : s.selection.length ? select(inside?.how === 'part' ? inside.ids : []) : s.clips ? closeClips() : s.drawer ? toggleDrawer(false) : silo.zen ? void zen(false) : null));
       if (k === 'backspace' || k === 'delete') return did(() => remove(s.selection));
       if (k === 'enter' && s.selection.length === 1) {
         const e1 = s.doc.els[s.selection[0]];
@@ -74,6 +82,8 @@ function useKeys() {
       const mid = { x: (b.width / 2 - c.x) / c.k, y: (b.height / 2 - c.y) / c.k };
       const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
       const text = e.clipboardData.getData('text/plain');
+      if (s.overview) return;
+      if (pasteClip(text, files.length > 0)) return;
       const hex = asHex(text);
       if (hex) return void add('swatch', Math.round(mid.x - 75), Math.round(mid.y - 75), { color: hex });
       if (files.length) {
@@ -112,7 +122,7 @@ function useKeys() {
 
 export function Studio() {
   const library = useStore((s) => s.info?.libraryPath || 'here');
-  const loaded = useStudio((s) => s.loaded), trouble = useStudio((s) => s.trouble), corners = useStudio((s) => s.canvas.corners);
+  const loaded = useStudio((s) => s.loaded), trouble = useStudio((s) => s.trouble), corners = useStudio((s) => s.canvas.corners), calm = useStore((s) => s.zen), top = usePeek(calm, 'top'), low = usePeek(calm, 'bottom');
   useKeys();
   useEffect(() => {
     if (loaded !== library) void flushStudio().then(() => loadStudio(library, welcomePicks(useStore.getState().items)));
@@ -120,13 +130,13 @@ export function Studio() {
   if (loaded !== library) return null;
   if (trouble) return <Trouble />;
   return (
-    <div data-studio style={{ '--s-corner': `${corners}px` } as React.CSSProperties} className="fixed inset-0 z-[40] select-none overflow-hidden text-(--s-ink)">
+    <div data-studio style={{ '--s-corner': `${corners}px` } as React.CSSProperties} className="fixed inset-0 z-[40] select-none overflow-clip text-(--s-ink)">
       {/* the canvas runs up behind the top bar, which it shows through */}
       <div className="absolute inset-0 isolate z-0 overflow-hidden bg-(--s-paper) [transform:translateZ(0)]"><Canvas /></div>
       <Overview />
-      <TopBar />
+      <Edge at="top" hides={calm} out={top}><TopBar /></Edge>
       <Rail />
-      <ZoomBox />
+      <Edge at="bottom" hides={calm} out={low}><ZoomBox /></Edge>
       <Drawer />
       <Clips />
       <StackView />

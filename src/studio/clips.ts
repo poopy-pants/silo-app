@@ -147,7 +147,7 @@ async function itemOf(id: string): Promise<Item | null> {
   return useStore.getState().items[item.id];
 }
 
-type Spot = { x: number; y: number };
+type Spot = { x: number; y: number; drop?: boolean };
 type Put = (doc: Doc) => { next: Doc; id: string };
 /** How to put this thing on a canvas with its middle at `at`; null when its picture can't be had. */
 async function making(t: Clip, at: Spot): Promise<Put | null> {
@@ -163,7 +163,7 @@ async function making(t: Clip, at: Spot): Promise<Put | null> {
   if (!item) return null;
   return (doc) => {
     const r = placeImage(item, at, doc);
-    return t.kind === 'font' ? { ...r, next: { ...r.next, els: { ...r.next.els, [r.id]: { ...r.next.els[r.id], caption: `${t.name} · ${t.says}` } } } } : r;
+    return t.kind === 'font' ? { ...r, next: { ...r.next, els: { ...r.next.els, [r.el]: { ...r.next.els[r.el], caption: `${t.name} · ${t.says}` } } } } : r;
   };
 }
 const setBusy = (ids: string[], on: boolean) => useClips.setState((s) => { const busy = { ...s.busy }; for (const id of ids) if (on) busy[id] = true; else delete busy[id]; return { busy }; });

@@ -5,6 +5,7 @@ import { isMac } from './components/bits';
 import { actionFor, comboOf } from './keys';
 import { bringIn, unload } from './incoming';
 import { useStudio } from './studio/state';
+import { zen } from './zen';
 import { applyCrop, arrive, closeImage, commitDoc, configure, docKey, docOf, during, isWall, oops, openImage, redo, removeSelected, say, select, setTool, shownItems, useStore } from './store';
 
 const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -26,9 +27,17 @@ export function useShortcuts() {
       if (e.key === (isMac ? 'Meta' : 'Control')) { clearTimeout(wait); wait = window.setTimeout(() => setHints(true), 350); }
       const s = useStore.getState();
       const combo = comboOf(e), act = actionFor(combo);
+      // Tab is for writing too, and for going through a window's boxes: only when nothing like that's going on does it hide the menus
+      if (act?.id === 'hide') {
+        const st = useStudio.getState();
+        if (typing(e) || (e.target as Element | null)?.closest?.('[contenteditable], select') || s.confirm || s.menu || s.managing || s.configuring || s.tour !== null || s.crop || (st.open && (st.trouble || st.editing || st.viewing || st.stack || (st.writing && !st.docked))) || document.querySelector('[role="dialog"]')) return;
+        e.preventDefault();
+        if (!e.repeat) act.run();
+        return;
+      }
       // on the canvas, only the library's own windows answer to keys (and the switch back); the canvas has its own
       if (useStudio.getState().open && !s.preview && !s.configuring && !s.managing) {
-        if (act?.id === 'place:library' && !typing(e)) { e.preventDefault(); act.run(); }
+        if ((act?.id === 'place:library' || act?.id === 'zen') && !typing(e)) { e.preventDefault(); act.run(); }
         if (act?.id !== 'settings') return;
       }
       const spatial = s.mode !== 'grid';
@@ -52,7 +61,7 @@ export function useShortcuts() {
       // the paste itself comes as an event of its own; this is for when it doesn't
       if (combo === 'mod+v' && native && !s.preview) { clearTimeout(pasting); pasting = window.setTimeout(() => void board(), 250); return; }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (k === 'escape') return did(() => (s.preview ? closeImage() : s.tool === 'text' ? setTool('select') : s.like && !s.selection.length ? useStore.setState({ like: null }) : select([])));
+      if (k === 'escape') return did(() => (s.preview ? closeImage() : s.tool === 'text' ? setTool('select') : s.like && !s.selection.length ? useStore.setState({ like: null }) : s.panel && s.zen ? useStore.setState({ panel: null }) : s.zen && !s.selection.length ? void zen(false) : select([])));
       if (s.preview && /^(page(up|down)|home|end|arrow.*)$/.test(k)) {
         // through a PDF's pages first; past its ends, on to the next image
         const by = { arrowleft: -1, arrowup: -1, pageup: -1, home: -Infinity, end: Infinity }[k] ?? 1;

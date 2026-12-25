@@ -247,8 +247,8 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   return (
     <div className="relative h-full w-full" style={{ borderRadius: under ? 'var(--r, var(--s-corner)) var(--r, var(--s-corner)) 0 0' : 'var(--r, var(--s-corner))' }}>
       <div className={`relative h-full w-full ${cropping ? '' : 'overflow-hidden'}`} style={{ borderRadius: under ? 'var(--r, var(--s-corner)) var(--r, var(--s-corner)) 0 0' : 'var(--r, var(--s-corner))' }}>
-        {cropping ? <img draggable={false} src={backend.url(item.id, 'thumb')} alt="" className="pointer-events-none absolute max-w-none opacity-35" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} /> : null}
-        <div className="absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
+        {cropping ? <img draggable={false} src={backend.url(item.id, 'thumb')} alt="" className="pointer-events-auto absolute max-w-none cursor-grab opacity-35" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} /> : null}
+        <div className={`absolute inset-0 overflow-hidden ${cropping ? 'cursor-grab' : ''}`} style={{ borderRadius: 'inherit' }}>
           <img draggable={false} src={backend.url(item.id, big || isGif(item) ? 'full' : 'thumb')} alt={item.name} className="pointer-events-none absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
         </div>
         {/* what it is, when it's more than a still: double-click plays it, or turns its pages */}
@@ -261,7 +261,13 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
           </div>
         ) : null}
         {!cropping && isPdf(item) ? <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/55 px-1.5 py-0.5 text-label font-medium text-white">PDF{item.pages ? ` · ${item.pages} ${item.pages === 1 ? 'page' : 'pages'}` : ''}</span> : null}
-        {cropping ? <div className="pointer-events-none absolute inset-0 outline outline-2 outline-white" style={{ outlineWidth: 2 / k }} /> : null}
+        {cropping ? (
+          <div className="pointer-events-none absolute inset-0 outline outline-white" style={{ outlineWidth: 1.5 / k }}>
+            {/* what to pull: the corners, and the middle of each side */}
+            {[['top', 'left'], ['top', 'right'], ['bottom', 'left'], ['bottom', 'right']].map(([a, b]) => <i key={a + b} className="absolute border-white" style={{ [a]: -4 / k, [b]: -4 / k, width: 16 / k, height: 16 / k, [`border-${a}-width`.replace(/-(\w)/g, (_, c) => c.toUpperCase())]: 4 / k, [`border-${b}-width`.replace(/-(\w)/g, (_, c) => c.toUpperCase())]: 4 / k }} />)}
+            {e.in ? null : (['top', 'bottom', 'left', 'right'] as const).map((a) => { const flat = a === 'top' || a === 'bottom'; return <i key={a} className="absolute bg-white" style={{ [a]: -4 / k, [flat ? 'left' : 'top']: `calc(50% - ${9 / k}px)`, width: (flat ? 18 : 4) / k, height: (flat ? 4 : 18) / k }} />; })}
+          </div>
+        ) : null}
       </div>
       {/* the caption: under a picture on the canvas, over the bottom of one in a grid */}
       {editing ? (

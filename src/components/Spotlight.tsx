@@ -30,8 +30,9 @@ function Bar() {
   const [at, setAt] = useState(0);
   const box = useRef<HTMLInputElement>(null);
   const boardTags = useBoardTags();
-  const close = () => useSpot.setState({ open: false });
   const set = useStore.setState;
+  // only a space, or the - or @ that leaves something out, isn't a search
+  const close = () => { if (!cleanTag(useStore.getState().query.replace(/^\s*[-@]/, ''))) set({ query: '' }); useSpot.setState({ open: false }); };
 
   const counts = useMemo(() => tagCounts(s.items), [s.items]);
   const colours = useMemo(() => colourCounts(s.items), [s.items]);
@@ -45,7 +46,7 @@ function Bar() {
 
   const take = (i: number) => {
     if (i < last) toggleTag(found[i][0], out);
-    else if (s.query.trim()) { const w = s.query.trim().replace(/^@/, '-'); if (!s.terms.includes(w)) set({ terms: [...s.terms, w] }); }
+    else if (typed) { const w = s.query.trim().replace(/^@/, '-'); if (!s.terms.includes(w)) set({ terms: [...s.terms, w] }); }
     set({ query: '' });
     setAt(0);
     box.current?.focus();

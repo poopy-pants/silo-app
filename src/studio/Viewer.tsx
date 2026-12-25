@@ -6,9 +6,27 @@ import { inkOn, stackPics } from './cards';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { backend } from '../backend';
 import { hasPoster } from '../poster';
+import { INSPECTOR } from '../rules';
 import { useStore } from '../store';
 import { fresh, GAP, placed, seenAt, type El } from './model';
 import { commit, topZ, useStudio } from './state';
+
+/** These colours onto the canvas as a row of swatches: under the picture when it's there, else in the middle. */
+export function putSwatches(id: string, list: string[]) {
+  const s = useStudio.getState(), cam = s.cam, b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect();
+  const rs = placed(s.doc.els, s.space);
+  const pic = Object.values(s.doc.els).find((e) => e.space === s.space && e.kind === 'image' && e.item === id && rs[e.id]);
+  const at = pic ? { x: rs[pic.id].x, y: rs[pic.id].y + rs[pic.id].h + GAP } : { x: (b.width / 2 - cam.x) / cam.k - (list.length * (120 + GAP)) / 2, y: (b.height / 2 - 60 - cam.y) / cam.k };
+  let doc = s.doc, z = topZ(doc, s.space);
+  const made: string[] = [];
+  list.forEach((c, i) => {
+    const e: El = { ...fresh('swatch', s.space, Math.round(at.x + i * (120 + GAP)), Math.round(at.y), z++), w: 120, h: 120, color: c };
+    doc = { ...doc, els: { ...doc.els, [e.id]: e } };
+    made.push(e.id);
+  });
+  useStudio.setState({ viewing: null });
+  commit(doc, { selection: made, stack: null });
+}
 
 export function Viewer() {
   const id = useStudio((s) => s.viewing);
@@ -16,7 +34,7 @@ export function Viewer() {
   const [colors, setColors] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [info, setInfo] = useState(false);
+  const info = useStore((s) => s.inspector), setInfo = (on: boolean) => useStore.setState({ inspector: on }); // the same details, open or not, as in the library
   // from an open stack: on to the next one, or back to the one before
   const all = useStudio((s) => s.doc.els), stack = useStudio((s) => s.stack), items = useStore((s) => s.items);
   const row = useMemo(() => (id && stack && all[stack] ? [...new Set(stackPics(all[stack], all, items).map((x) => x.item).filter((i) => !i.embed && !hasPoster(i)).map((i) => i.id))] : []), [id, stack, all, items]);
@@ -32,11 +50,12 @@ export function Viewer() {
   useEffect(() => {
     if (!id) return;
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
+      const lib = useStore.getState();
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea') || lib.menu || lib.confirm) return;
       const k = e.key.toLowerCase(), plain = !e.metaKey && !e.ctrlKey && !e.altKey;
       if (k === 'escape' || k === ' ') { e.preventDefault(); e.stopImmediatePropagation(); useStudio.setState({ viewing: null }); }
       else if (plain && (k === 'arrowright' || k === 'arrowleft')) { e.preventDefault(); e.stopImmediatePropagation(); turner.current(k === 'arrowright' ? 1 : -1); }
-      else if (plain && k === 'i') { e.preventDefault(); e.stopImmediatePropagation(); setInfo((x) => !x); }
+      else if (plain && k === 'i') { e.preventDefault(); e.stopImmediatePropagation(); useStore.setState((x) => ({ inspector: !x.inspector })); }
       else if (plain && k === 'c') { e.preventDefault(); e.stopImmediatePropagation(); document.querySelector<HTMLButtonElement>('[data-viewer-crop]')?.click(); }
     };
     addEventListener('keydown', key, true);
@@ -55,27 +74,12 @@ export function Viewer() {
     setCopied(c);
     setTimeout(() => setCopied((x) => (x === c ? null : x)), 1400);
   };
-  /** These colours onto the canvas as a row of swatches: under the picture when it's there, else in the middle. */
-  const place = (list: string[]) => {
-    const s = useStudio.getState(), cam = s.cam, b = document.querySelector('[data-studio-stage]')!.getBoundingClientRect();
-    const rs = placed(s.doc.els, s.space);
-    const pic = Object.values(s.doc.els).find((e) => e.space === s.space && e.kind === 'image' && e.item === id && rs[e.id]);
-    const at = pic ? { x: rs[pic.id].x, y: rs[pic.id].y + rs[pic.id].h + GAP } : { x: (b.width / 2 - cam.x) / cam.k - (list.length * (120 + GAP)) / 2, y: (b.height / 2 - 60 - cam.y) / cam.k };
-    let doc = s.doc, z = topZ(doc, s.space);
-    const made: string[] = [];
-    list.forEach((c, i) => {
-      const e: El = { ...fresh('swatch', s.space, Math.round(at.x + i * (120 + GAP)), Math.round(at.y), z++), w: 120, h: 120, color: c };
-      doc = { ...doc, els: { ...doc.els, [e.id]: e } };
-      made.push(e.id);
-    });
-    close();
-    commit(doc, { selection: made, stack: null });
-  };
+  const place = (list: string[]) => putSwatches(id, list);
   return (
-    <div className={`fixed inset-0 z-[44] flex items-center justify-center bg-(--s-paper) p-12 ${info ? 'pr-[332px]' : ''}`} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <div className={`fixed inset-0 z-[44] flex items-center justify-center bg-(--s-paper) p-12`} style={{ paddingRight: info ? INSPECTOR + 32 : undefined }} onPointerDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="flex max-h-full max-w-full items-center gap-6">
-        {/* the colours, lined up beside the picture */}
-        <div className="flex shrink-0 flex-col gap-3">
+        {/* the colours, lined up beside the picture; with the details open they're in there */}
+        <div className={`${info ? 'hidden' : 'flex'} shrink-0 flex-col gap-3`}>
           {colors.map((c) => (
             <div key={c} className="group relative">
               <button title={`Copy ${c.toUpperCase()}. ⇧-click to pick several.`} onClick={(ev) => (ev.shiftKey ? setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c])) : void copy(c))}
@@ -92,9 +96,9 @@ export function Viewer() {
             </button>
           ) : null}
         </div>
-        <img src={backend.url(item.id, 'full')} alt={item.name} className={`max-h-[calc(100vh-96px)] min-w-0 ${info ? 'max-w-[calc(100vw-500px)]' : 'max-w-[calc(100vw-180px)]'} rounded-item object-contain shadow-(--s-float)`} />
+        <img src={backend.url(item.id, 'full')} alt={item.name} className={`max-h-[calc(100vh-96px)] min-w-0 ${info ? 'max-w-full' : 'max-w-[calc(100vw-180px)]'} rounded-item object-contain shadow-(--s-float)`} />
       </div>
-      <div className="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-full bg-(--s-panel) p-1 shadow-(--s-float)">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full bg-(--s-panel) p-1 shadow-(--s-float)">
         <button title="Details (I)" aria-pressed={info} onClick={() => setInfo(!info)} className={`grid size-8 place-items-center rounded-full ${info ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`}><Info size={16} strokeWidth={1.8} /></button>
         <button title={onCanvas() ? 'Crop it on the canvas (C)' : 'Only a picture on the canvas can be cropped here'} data-viewer-crop disabled={!onCanvas()} onClick={crop} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink) disabled:opacity-30"><Crop size={16} strokeWidth={1.8} /></button>
         <button title="Colour Silo to match this picture" data-viewer-theme onClick={() => void themeFrom(item)} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><Palette size={16} strokeWidth={1.8} /></button>
@@ -108,26 +112,6 @@ export function Viewer() {
           <button title="The next one (→)" onClick={() => turn(1)} className="grid size-8 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><ChevronRight size={18} /></button>
         </div>
       ) : null}
-      {info ? <Details item={item} /> : null}
     </div>
-  );
-}
-
-const sizeOf = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
-
-/** What's known about the picture, at the side. */
-function Details({ item }: { item: NonNullable<ReturnType<typeof useStore.getState>['items'][string]> }) {
-  const row = (label: string, value: React.ReactNode) => (value ? <div className="py-2"><div className="text-small font-medium text-(--s-muted)">{label}</div><div className="mt-0.5 break-words text-body text-(--s-ink)">{value}</div></div> : null);
-  return (
-    <aside className="absolute bottom-4 right-4 top-[68px] w-[300px] overflow-y-auto rounded-panel bg-(--s-panel) px-5 py-3 shadow-(--s-float)" onPointerDown={(e) => e.stopPropagation()}>
-      {row('Name', item.name)}
-      {row('Size', `${item.w} × ${item.h} · ${item.ext.toUpperCase()} · ${sizeOf(item.size)}`)}
-      {row('Added', new Date(item.addedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))}
-      {row('Tags', item.tags.length ? <span className="flex flex-wrap gap-1 pt-0.5">{item.tags.map((t) => <span key={t} className="rounded-full bg-(--s-shade)/[0.08] px-2 py-0.5 text-small">{t}</span>)}</span> : null)}
-      {row('Notes', item.notes)}
-      {row('By', item.author)}
-      {row('From', item.sourceUrl ? <a href={item.sourceUrl} onClick={(e) => { e.preventDefault(); void backend.openWeb?.(item.sourceUrl).catch(() => {}); }} className="text-(--s-select) underline">{item.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)}</a> : null)}
-      {row('Kept', item.storage === 'linked' ? 'In a linked folder' : 'In the library')}
-    </aside>
   );
 }

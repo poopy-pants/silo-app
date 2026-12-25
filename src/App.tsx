@@ -1,3 +1,6 @@
+import { Edge } from './components/Edge';
+import { Hidden } from './components/Hidden';
+import { usePeek } from './components/peek';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { stage } from './camera';
@@ -102,17 +105,19 @@ export function App() { return <><Window /><Tour /></>; }
 
 function Window() {
   useEffect(checkSoon, []);
-  const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), inspector: s.inspector && !s.settings.infoOnlyOpen })));
+  const s = useStore(useShallow((s) => ({ ready: s.ready, mode: s.mode, wall: isWall(s), large: !!s.preview, inspector: s.inspector && !s.settings.infoOnlyOpen, zen: s.zen })));
   const view = useStore((x) => `${x.info?.libraryPath}|${x.view}`);
   const over = useDrops();
   const hints = useShortcuts();
   const studio = useStudio((x) => x.open);
+  const top = usePeek(s.zen, 'top'), low = usePeek(s.zen, 'bottom');
   if (!s.ready) return null;
   if (studio) {
     return (
       <div className="fixed inset-0 overflow-hidden bg-bg">
         <Studio />
         <Preview />
+        <Inspector canvas />
         <Libraries />
         <SettingsWindow />
         <Lookalikes />
@@ -121,6 +126,7 @@ function Window() {
         <FromBrowser />
         <NewExtension />
         <Toast />
+        <Hidden />
       <Working />
         <UpdateBar />
         <Sampler />
@@ -136,14 +142,14 @@ function Window() {
     <div className="fixed inset-0 overflow-hidden bg-bg" data-wall={s.wall} style={vars}>
       {s.mode === 'grid' ? <Grid key={view} /> : s.wall ? <Wall key={view} /> : <Board key={view} />}
       <Empty />
-      <TopBar />
-      <BottomBar key={`${view}${s.mode}${s.wall}`} />
+      <Edge at="top" hides={s.zen} out={top}><TopBar /></Edge>
+      <Edge at="bottom" hides={s.zen} out={low} z={20}><BottomBar key={`${view}${s.mode}${s.wall}`} /></Edge>
       <Inspector />
       <Sidebar hints={hints} />
       {over && <div className="pointer-events-none fixed inset-2 z-50 rounded-dialog border-2 border-accent bg-accent/5" />}
       <Preview />
       <BackToStudio />
-      <TopRight />
+      <Edge at="top" hides={s.zen} out={top} z={31} off={s.large}><TopRight /></Edge>
       <Libraries />
       <SettingsWindow />
       <Lookalikes />
@@ -152,6 +158,7 @@ function Window() {
       <FromBrowser />
       <NewExtension />
       <Toast />
+      <Hidden />
       <Working />
       <UpdateBar />
       <Spotlight />

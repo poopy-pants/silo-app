@@ -8,6 +8,8 @@ import { caps, comboFor } from '../keys';
 import { clock, isGif, isPdf, isVideo, tubeOf } from '../poster';
 import { INSPECTOR } from '../rules';
 import { autoTag, canAutoTag, oops, patchItems, say, setView, takeOffBoard, useStore } from '../store';
+import { showStudio, useStudio } from '../studio/state';
+import { putSwatches } from '../studio/Viewer';
 import type { Item } from '../types';
 import { isMac, useLinger } from './bits';
 import { openBoardsMenu } from './menus';
@@ -46,7 +48,8 @@ const square = 'grid size-[26px] place-items-center rounded-full bg-[var(--pill)
 
 /** A heading, small and quiet; `act` shows the keys that go straight to it. */
 function Label({ children, act, className = '' }: { children: ReactNode; act?: string; className?: string }) {
-  const keys = useStore((s) => (act ? comboFor(act, s.settings.keys) : ''));
+  const away = useStudio((s) => !!s.viewing); // those keys are the library's
+  const keys = useStore((s) => (act && !away ? comboFor(act, s.settings.keys) : ''));
   return (
     <div className={`mb-2 flex items-center gap-2 text-small font-medium text-(--s-muted) ${className}`}>
       {children}
@@ -106,7 +109,7 @@ function WritingField({ ids, k, value, many, hint, done }: { ids: string[]; k: W
 const copy = (hex: string) => navigator.clipboard.writeText(hex).then(() => say(`Copied ${hex}`), () => say(hex));
 
 /** The colours in it: click one to copy it, right-click to take it away; the pipette picks another off the screen. */
-function Palette({ item }: { item: Item }) {
+function Palette({ item, onCanvas }: { item: Item; onCanvas?: boolean }) {
   const put = (colors: string[]) => patchItems([item.id], { colors });
   const menu = (e: React.MouseEvent, c: string) => {
     e.preventDefault();
@@ -119,9 +122,11 @@ function Palette({ item }: { item: Item }) {
     <section data-palette className="mb-5">
       <Label>Colours</Label>
       <div className="flex flex-wrap gap-2.5">
-        {item.colors.map((c) => <button key={c} data-colour={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} onContextMenu={(e) => menu(e, c)} className="size-[26px] rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />)}
+        {item.colors.map((c) => <span key={c} className="group relative size-[26px]"><button data-colour={c} title={`Copy ${c}`} aria-label={`Copy ${c}`} onClick={() => void copy(c)} onContextMenu={(e) => menu(e, c)} className="size-[26px] rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)] transition-transform hover:scale-110" style={{ background: c }} />
+          {onCanvas && <button title="Put this colour on the canvas" aria-label={`Put ${c} on the canvas`} onClick={() => putSwatches(item.id, [c])} className="absolute -right-1.5 -top-1.5 hidden size-[18px] place-items-center rounded-full bg-(--s-on) text-(--s-on-ink) shadow-(--s-float) group-hover:grid"><Plus size={11} /></button>}</span>)}
         <button data-add-colour title="Pick a colour from the screen" aria-label="Pick a colour from the screen" onClick={() => void addPickedColour(item.id)} className="grid size-[26px] place-items-center rounded-full text-muted ring-1 ring-inset ring-[var(--line)] hover:text-fg"><Pipette size={14} /></button>
       </div>
+      {onCanvas && item.colors.length > 0 && <button data-add-swatches title="Put these colours on the canvas, as swatches under the picture" onClick={() => putSwatches(item.id, item.colors)} className="mt-3 flex h-[26px] items-center gap-1.5 rounded-full bg-[var(--pill)] pl-2 pr-3 text-small text-(--s-ink) hover:bg-[var(--pill-on)]"><Plus size={13} />Add to canvas</button>}
     </section>
   );
 }
@@ -156,7 +161,7 @@ function Boards({ ids }: { ids: string[] }) {
       <div className="flex flex-wrap gap-2">
         {boards.map((b) => (
           <span key={b.id} className="group flex h-[26px] items-center rounded-full bg-[var(--pill)] text-small text-(--s-ink)">
-            <button title={`Go to ${b.name}`} onClick={() => { useStore.setState({ preview: null }); setView(`board:${b.id}`); }} className="max-w-[180px] truncate pl-2.5 pr-2.5 group-hover:pr-1">{b.name}</button>
+            <button title={`Go to ${b.name}`} onClick={() => { useStore.setState({ preview: null }); if (useStudio.getState().open) { useStudio.setState({ viewing: null, stack: null }); showStudio(false); } setView(`board:${b.id}`); }} className="max-w-[180px] truncate pl-2.5 pr-2.5 group-hover:pr-1">{b.name}</button>
             <button aria-label={`Take off ${b.name}`} title={`Take off ${b.name}`} onClick={() => takeOffBoard(ids, b.id)} className="hidden pr-1.5 text-muted hover:text-fg group-hover:block"><X size={12} /></button>
           </span>
         ))}
@@ -189,7 +194,7 @@ function Title({ item }: { item: Item }) {
     className="-mx-1 w-[calc(100%+8px)] resize-none overflow-hidden rounded-item bg-transparent px-1 text-big leading-[25px] outline-none focus:bg-[var(--field)]" />;
 }
 
-function One({ item }: { item: Item }) {
+function One({ item, onCanvas }: { item: Item; onCanvas?: boolean }) {
   const added = new Date(item.addedAt), file = item.path.split(/[\\/]/).pop() ?? item.name;
   return (
     <>
@@ -204,7 +209,7 @@ function One({ item }: { item: Item }) {
         <div><Label className="!mb-1">Format</Label><span className="inline-block rounded-full bg-[var(--pill)] px-2 text-small font-medium leading-[22px]">{(item.ext === 'jpeg' ? 'jpg' : item.ext).toUpperCase()}</span></div>
       </div>
       {line}
-      <Palette item={item} />
+      <Palette item={item} onCanvas={onCanvas} />
       <Boards ids={[item.id]} />
       <Tags ids={[item.id]} />
       <Source item={item} />
@@ -237,20 +242,22 @@ function Several({ ids }: { ids: string[] }) {
   );
 }
 
-export function Inspector() {
-  const open = useStore((s) => s.inspector && (!s.settings.infoOnlyOpen || !!s.preview));
+/** `canvas`: over the canvas, for the picture that's open large there; its colours can go on the canvas as well. */
+export function Inspector({ canvas }: { canvas?: boolean }) {
+  const viewing = useStudio((s) => (canvas ? s.viewing : null));
+  const open = useStore((s) => s.inspector && (canvas ? !!s.preview || !!viewing : !s.settings.infoOnlyOpen || !!s.preview));
   const items = useStore((s) => s.items);
   const selection = useStore((s) => s.selection);
   const last = useStore((s) => s.lastOpened);
-  const preview = useStore((s) => (s.preview && s.items[s.preview] ? s.preview : null));
+  const preview = useStore((s) => (s.preview && s.items[s.preview] ? s.preview : viewing && s.items[viewing] ? viewing : null));
   const [there, leaving] = useLinger(open);
-  if (!there) return null;
+  if (!there || (canvas && !preview)) return null;
   const chosen = preview ? [preview] : selection.filter((id) => items[id]);
   // nothing chosen: the picture that was last opened full screen
   const picked = !chosen.length && last && items[last] ? [last] : chosen;
   return (
     <aside data-hud="inspector" className={`${leaving ? 'slide-out' : 'slide'} scroll absolute bottom-3 right-3 rounded-panel bg-(--s-panel) shadow-(--s-float) ${preview ? 'z-[46]' : 'z-[19]'} top-[60px] overflow-y-auto px-5 pt-4 pb-8`} style={{ width: INSPECTOR - 12 }}>
-      {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} />
+      {picked.length === 1 ? <One key={picked[0]} item={items[picked[0]]} onCanvas={!!viewing && picked[0] === viewing} />
         : picked.length ? <Several key={picked.join()} ids={picked} />
         : <p className="mt-24 text-center text-body text-muted">Open an image to see its details here.</p>}
     </aside>

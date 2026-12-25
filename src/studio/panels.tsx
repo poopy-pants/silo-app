@@ -100,17 +100,16 @@ export function ImageTools({ e }: { e: El }) {
     const c = e.crop ?? { x: 0.5, y: 0.5, s: 1 };
     return (
       <>
-        <span className="px-1.5 text-small text-(--s-muted)">Drag to move · scroll to zoom</span>
+        <span className="px-1.5 text-small text-(--s-muted)">{e.in ? 'Drag to move · scroll to zoom' : 'Pull the edges · drag to move'}</span>
         <input type="range" min={1} max={6} step={0.01} value={c.s} onChange={(ev) => quiet(e.id, { crop: { ...c, s: +ev.target.value } })} className="mx-1 w-24" style={{ '--part': (c.s - 1) / 5 } as React.CSSProperties} />
         <button className={chip} title="The whole picture again, in its own shape" onClick={() => { original(); useStudio.setState({ cropping: null }); }}>Reset</button>
         <button className={`${chip} flex items-center gap-1 text-(--s-ink)`} onClick={() => useStudio.setState({ cropping: null })}><Check size={16} />Done</button>
-        <span className="mx-0.5 h-4 w-px bg-(--s-shade)/10" />
       </>
     );
   }
   return (
     <>
-      <button className={icon} title="Crop: move and zoom the picture inside its shape" aria-label="Crop" onClick={() => useStudio.setState({ cropping: e.id })}><Crop size={16} strokeWidth={1.7} /></button>
+      <button className={icon} title="Crop: any shape you like, and what shows in it" aria-label="Crop" onClick={() => useStudio.setState({ cropping: e.id })}><Crop size={16} strokeWidth={1.7} /></button>
       {e.in ? <button className={icon} title="Original: back to the picture's own shape, uncropped" aria-label="Original" onClick={original}><ImageUpscale size={16} strokeWidth={1.7} /></button> : null}
       <button className={icon} title="Caption" aria-label="Caption" onClick={() => useStudio.setState({ editing: e.id })}><Caption size={16} strokeWidth={1.7} /></button>
     </>

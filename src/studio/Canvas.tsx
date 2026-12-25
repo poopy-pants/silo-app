@@ -12,6 +12,8 @@ import { inkPath, penInk } from './extra';
 import { isBoardFile, openBoardFile } from './sharing';
 import { nearestFree, settle, snapMove, type Guide } from './snap';
 import { SelectionBar } from './Bars';
+import { folderAt, movable, moved, moveTo } from './move';
+import { LANDING, liftOf, PICK_UP, PUT_DOWN, type Lift } from './lift';
 import { add, onAdd, commit, enter, intoGrid, live, ontoStack, outOfGrids, quiet, undo, select, setCam, topZ, useStudio, type Slot } from './state';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -74,8 +76,16 @@ export function openPicture(id: string) {
 const dropArea = (g: El, doc: Doc): Rect => { const l = gridLayout(g, doc.els); return { x: g.x - l.cell / 2, y: g.y, w: l.w + l.cell * 1.5, h: l.h + l.cell }; };
 
 /** A picture from the library, put down at this point; into a grid if it's over one. */
+/** `drop`: let go there by hand, so into a folder if it's over one. */
+type Spot = { x: number; y: number; drop?: boolean };
+/** Something from outside is held over this point on screen: the folder under it shows that it'll go in there. */
+export function holdOver(x: number | null, y = 0) {
+  const b = x === null ? null : document.querySelector('[data-studio-stage]')?.getBoundingClientRect(), s = useStudio.getState();
+  const over = x === null || !b ? null : folderAt(s.doc, s.space, { x: (x - b.left - s.cam.x) / s.cam.k, y: (y - b.top - s.cam.y) / s.cam.k }, placed(s.doc.els, s.space))?.id ?? null;
+  if (over !== s.over) useStudio.setState({ over });
+}
 /** `gather`: when it would land on something, it goes to the nearest free place beside it, magnet or no magnet. */
-export function placeImage(item: Item, at: { x: number; y: number }, doc = useStudio.getState().doc, gather = false) {
+export function placeImage(item: Item, at: Spot, doc = useStudio.getState().doc, gather = false) {
   const s = useStudio.getState();
   const w = Math.min(320, Math.max(120, item.w || 320)), h = Math.round(w * ((item.h || 1) / (item.w || 1)));
   return place({ id: uid(), kind: 'image', space: s.space, x: at.x - w / 2, y: at.y - h / 2, w, h, z: topZ(doc, s.space), item: item.id }, at, doc, gather);
@@ -84,19 +94,21 @@ export function placeImage(item: Item, at: { x: number; y: number }, doc = useSt
 export function stackAt(doc: Doc, space: string, p: { x: number; y: number }, not?: Set<string>) {
   return Object.values(doc.els).filter((e) => e.kind === 'stack' && e.space === space && !e.locked && !not?.has(e.id) && inRect(p, e)).sort((a, b) => b.z - a.z)[0]?.id ?? null;
 }
-/** Puts something ready-made down: into the grid it's let go on, or beside what's there. */
-export function place(e: El, at: { x: number; y: number }, doc: Doc, gather = false) {
+/** Puts something ready-made down: into the folder or grid it's let go on, or beside what's there. `id` is what to choose after: what took it in, or itself (`el`). */
+export function place(e: El, at: Spot, doc: Doc, gather = false) {
   const s = useStudio.getState();
+  const folder = at.drop ? folderAt(doc, s.space, at, placed(doc.els, s.space)) : null;
+  if (folder) { const got = moved({ ...doc, els: { ...doc.els, [e.id]: e } }, [e.id], folder.open!, undefined, true); if (got) return { next: got.doc, id: folder.id, el: e.id }; }
   let next: Doc = { ...doc, els: { ...doc.els, [e.id]: e } };
   const grid = Object.values(next.els).find((g) => g.kind === 'grid' && g.space === s.space && inRect(at, dropArea(g, next)));
   const stack = grid || gather || e.kind !== 'image' ? null : stackAt(next, s.space, at);
-  if (stack) return { next: ontoStack(next, stack, [e.id]), id: stack };
+  if (stack) return { next: ontoStack(next, stack, [e.id]), id: stack, el: e.id };
   if (grid) { const size = startCells(e, cellOf(grid)); next = intoGrid(next, [e.id], grid.id, slotIn(grid, next, at, size)); }
   else if (gather) {
     const rs = placed(next.els, e.space), to = nearestFree(rs[e.id], Object.entries(rs).filter(([x]) => x !== e.id && next.els[x]?.kind !== 'frame').map(([, r]) => r));
     next = { ...next, els: { ...next.els, [e.id]: { ...e, x: Math.round(to.x), y: Math.round(to.y) } } };
   } else next = beside(next, e.id);
-  return { next, id: e.id };
+  return { next, id: e.id, el: e.id };
 }
 /** With the magnet on, something new that lands on something else slides off to lie beside it. */
 export function beside(doc: Doc, id: string): Doc {
@@ -117,7 +129,8 @@ export function onFrame(doc: Doc, frame: string, rs = placed(doc.els, doc.els[fr
 }
 
 type Drag =
-  | { kind: 'move'; ids: string[]; dx: number; dy: number; guides: Guide[]; grid: string | null; mark: Rect | null; slot: Slot | null; onto: string | null }
+  | { kind: 'move'; ids: string[]; dx: number; dy: number; guides: Guide[]; grid: string | null; mark: Rect | null; slot: Slot | null; onto: string | null;
+      /** the folder it'll go into, or the place at the top it'll go to */ into: string | null; lift: Lift | null }
   | { kind: 'size'; id: string; w: number; h: number; x: number; y: number }
   | { kind: 'marquee'; r: Rect }
   | { kind: 'cells'; id: string; mark: Rect };
@@ -126,10 +139,13 @@ export function Canvas() {
   const stage = useRef<HTMLDivElement>(null);
   const { doc, space, cam, selection, editing, tool, magnet } = useStudio();
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** just let go: on their way down, still over the rest */
+  const [landing, setLanding] = useState<{ ids: Set<string>; lift: Lift } | null>(null), down = useRef(0), held = useRef<Record<string, Rect>>({});
   const [panning, setPanning] = useState(false);
   /** a stroke being drawn with the pen, in the space's coordinates */
   const [inking, setInking] = useState<number[] | null>(null);
-  const pen = useStudio((s) => s.pen);
+  const pen = useStudio((s) => s.pen), cut = useStudio((s) => s.cut), aim = useStudio((s) => s.aim);
+  const over = useStudio((s) => s.over), calm = useStore((s) => s.zen);
   const spaceKey = useRef(false);
   const rects = useMemo(() => placed(doc.els, space), [doc.els, space]);
   const fitting = useFits(space); // while searching: what fits stays, the rest fades
@@ -171,16 +187,16 @@ export function Canvas() {
     addEventListener('pointermove', move); addEventListener('pointerup', upp);
   };
 
-  /** Cropping: dragging moves the picture inside its frame. */
+  /** Cropping: dragging moves the picture, on the frame or beside it; the frame stays where it is and only its edges are pulled. */
   const cropDrag = (e: React.PointerEvent, id: string) => {
     e.stopPropagation();
     const d0 = useStudio.getState().doc, el = d0.els[id], r = rects[id], item = useStore.getState().items[el.item ?? ''];
     if (!item || !r) return;
-    const p0 = toWorld(e.clientX, e.clientY), c0 = el.crop ?? { x: 0.5, y: 0.5, s: 1 }, at = placeIn(r.w, r.h, (item.h || 1) / (item.w || 1), c0);
+    const p0 = toWorld(e.clientX, e.clientY), c0 = el.crop ?? { x: 0.5, y: 0.5, s: 1 }, at = placeIn(r.w, r.h, (item.h || 1) / (item.w || 1), c0), mx = at.w - r.w, my = at.h - r.h;
     let first = true;
     const move = (m: PointerEvent) => {
       const q = toWorld(m.clientX, m.clientY);
-      const x = at.w - r.w > 1 ? clamp(c0.x - (q.x - p0.x) / (at.w - r.w), 0, 1) : 0.5, y = at.h - r.h > 1 ? clamp(c0.y - (q.y - p0.y) / (at.h - r.h), 0, 1) : 0.5;
+      const x = mx > 1 ? clamp(c0.x - (q.x - p0.x) / mx, 0, 1) : 0.5, y = my > 1 ? clamp(c0.y - (q.y - p0.y) / my, 0, 1) : 0.5;
       live({ ...d0, els: { ...d0.els, [id]: { ...el, crop: { ...c0, x, y } } } }, first);
       first = false;
     };
@@ -358,38 +374,55 @@ export function Canvas() {
     const hasGrid = ids.some((x) => LOOSE.includes(doc0.els[x].kind) || doc0.els[x].kind === 'arrow');
     const pics = ids.every((x) => doc0.els[x].kind === 'image' || doc0.els[x].kind === 'stack');
     const hasFrame = ids.some((x) => doc0.els[x].kind === 'frame');
-    let state: Drag | null = null;
+    let state: Drag | null = null, lift: Lift | null = null;
     const move = (m: PointerEvent) => {
       const k = useStudio.getState().cam.k, q = toWorld(m.clientX, m.clientY);
       let dx = q.x - p0.x, dy = q.y - p0.y;
       if (!state && Math.hypot(dx, dy) * k < 3) return;
+      if (!state) {
+        clearTimeout(down.current); setLanding(null);
+        held.current = rs0;
+        // gathered only when nothing holds them apart: not on a frame, nor with arrows between them
+        const loose = !hasFrame && !Object.values(doc0.els).some((a) => a.kind === 'arrow' && a.space === s.space && (ids.includes(a.id) || [a.from?.el, a.to?.el].some((x) => x && carried.has(x))));
+        lift = liftOf(loose ? Object.fromEntries(ids.filter((x) => rs0[x]).map((x) => [x, rs0[x]])) : {}, ids.includes(id) ? id : doc0.els[id]?.in ?? null, p0, box0, k);
+      }
       let guides: Guide[] = [];
       const free = useStudio.getState().magnet && !m.altKey;
+      // over the path at the top: it'll go there; over a folder: into it
+      const up = [...document.querySelectorAll<HTMLElement>('[data-to-space]')].find((b) => { const r = b.getBoundingClientRect(); return m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top - 6 && m.clientY <= r.bottom + 6; })?.dataset.toSpace ?? null;
+      const aimed = up && up !== s.space ? up : null;
+      if (useStudio.getState().aim !== aimed) useStudio.setState({ aim: aimed });
+      const folder = aimed ? null : folderAt(doc0, s.space, q, rs0, carried), into = folder && movable(doc0, ids, folder.open!).length ? folder.id : null;
       // over a grid: it'll go in there, in the cell its corner is nearest
-      const grid = hasGrid ? null : Object.values(doc0.els).find((g) => g.kind === 'grid' && g.space === s.space && !carried.has(g.id) && inRect(q, dropArea(g, doc0)));
+      const grid = hasGrid || into || aimed ? null : Object.values(doc0.els).find((g) => g.kind === 'grid' && g.space === s.space && !carried.has(g.id) && inRect(q, dropArea(g, doc0)));
       let mark: Rect | null = null, slot: Slot | null = null;
       // pictures over a stack: they'll go on top of it
-      const onto = pics && !grid ? stackAt(doc0, s.space, q, carried) : null;
+      const onto = pics && !grid && !into && !aimed ? stackAt(doc0, s.space, q, carried) : null;
       if (grid) {
         const lead = doc0.els[ids[0]], size = startCells(lead.in === grid.id ? lead : { ...lead, in: undefined }, cellOf(grid));
         const sl = slotIn(grid, doc0, q, size, ids); mark = sl.mark; slot = sl;
       }
-      else if (free && !onto) {
+      else if (free && !onto && !into && !aimed) {
         const sn = snapMove({ ...box0, x: box0.x + dx, y: box0.y + dy }, others, 10 / k);
         dx += sn.dx; dy += sn.dy; guides = sn.guides;
       }
-      state = { kind: 'move', ids, dx, dy, guides, grid: grid?.id ?? null, mark, slot, onto };
+      state = { kind: 'move', ids, dx, dy, guides, grid: grid?.id ?? null, mark, slot, onto, into, lift };
       setDrag(state);
     };
     const upp = (u: PointerEvent) => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', upp);
       setDrag(null);
+      const aimed = useStudio.getState().aim;
+      useStudio.setState({ aim: null });
       if (!state || state.kind !== 'move') {
         // a click on one of several chosen: just that one, or its group
         if (!u.shiftKey && was.includes(id) && was.length > 1) select(mine);
         return;
       }
-      const { dx, dy, grid, slot, onto } = state;
+      const { dx, dy, grid, slot, onto, into } = state;
+      if (lift && !aimed && !into && !onto) { setLanding({ ids: carried, lift }); down.current = window.setTimeout(() => setLanding(null), LANDING); }
+      if (aimed) return moveTo(ids, aimed);
+      if (into) return moveTo(ids, doc0.els[into].open!);
       if (onto) return commit(ontoStack(doc0, onto, [...ids].sort((a, b) => (rs0[a].y - rs0[b].y) || (rs0[a].x - rs0[b].x))), { selection: [onto] });
       let next = doc0;
       if (grid && slot) {
@@ -436,8 +469,29 @@ export function Canvas() {
     select([id]);
     const L = dir.includes('w'), R = dir.includes('e'), T = dir.includes('n'), B = dir.includes('s');
     let first = true, cells: { gw: number; gh: number } | null = null;
+    // cropping: the picture stays where it is and the edges go anywhere on it (⇧ keeps the shape)
+    const item = el.item ? useStore.getState().items[el.item] : undefined, cropped = useStudio.getState().cropping === id && !el.in && item ? placeIn(r.w, r.h, (item.h || 1) / (item.w || 1), el.crop) : null;
     const move = (m: PointerEvent) => {
       const q = toWorld(m.clientX, m.clientY), dx = q.x - p0.x, dy = q.y - p0.y;
+      if (cropped) {
+        const p = { x: r.x + cropped.left, y: r.y + cropped.top, w: cropped.w, h: cropped.h }, least = 24;
+        let x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
+        if (L) x0 = clamp(x0 + dx, p.x, x1 - least);
+        if (R) x1 = clamp(x1 + dx, x0 + least, p.x + p.w);
+        if (T) y0 = clamp(y0 + dy, p.y, y1 - least);
+        if (B) y1 = clamp(y1 + dy, y0 + least, p.y + p.h);
+        if (m.shiftKey && (L || R) && (T || B)) {
+          const k = Math.min((x1 - x0) / r.w, (y1 - y0) / r.h);
+          if (L) x0 = x1 - r.w * k; else x1 = x0 + r.w * k;
+          if (T) y0 = y1 - r.h * k; else y1 = y0 + r.h * k;
+        }
+        const w = Math.round(x1 - x0), h = Math.round(y1 - y0), x = Math.round(x0), y = Math.round(y0), whole = Math.max(w, h / (p.h / p.w));
+        const share = (room: number, off: number) => (room < 0.5 ? 0.5 : clamp(off / room, 0, 1));
+        setDrag({ kind: 'size', id, w, h, x, y });
+        live({ ...d0, els: { ...d0.els, [id]: { ...el, x, y, w, h, crop: { s: Math.max(1, p.w / whole), x: share(p.w - w, x - p.x), y: share(p.h - h, y - p.y) } } } }, first);
+        first = false;
+        return;
+      }
       const [minW, minH] = el.in ? [24, 24] : leastOf(el);
       let w = Math.max(minW, r.w + (R ? dx : L ? -dx : 0)), h = Math.max(minH, r.h + (B ? dy : T ? -dy : 0));
       const ratio = el.in ? 0 : (el.kind === 'image' || el.kind === 'ink' || el.kind === 'stack') && !m.shiftKey ? el.h / el.w : el.kind === 'frame' ? ratioOf(el) : el.kind === 'folder' && el.look !== 'card' ? 1 : 0; // in a grid, cells: pictures crop to fit
@@ -540,11 +594,12 @@ export function Canvas() {
   };
 
   // pictures dragged in from the library drawer, or files from the computer
-  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; holdOver(e.clientX, e.clientY); };
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const at = toWorld(e.clientX, e.clientY);
+    const at = { ...toWorld(e.clientX, e.clientY), drop: true }, inFolder = !!useStudio.getState().over;
+    holdOver(null);
     const id = e.dataTransfer.getData('application/x-silo-item');
     const items = useStore.getState().items;
     if (id && items[id]) {
@@ -564,7 +619,7 @@ export function Canvas() {
     useStore.setState((s) => ({ toast: null, items: { ...s.items, ...Object.fromEntries(got.map((i) => [i.id, i])) } }));
     let doc = useStudio.getState().doc;
     const made: string[] = [];
-    got.forEach((item, i) => { const r = placeImage(item, { x: at.x + i * 30, y: at.y + i * 30 }, doc); doc = r.next; made.push(r.id); });
+    got.forEach((item, i) => { const r = placeImage(item, inFolder ? at : { x: at.x + i * 30, y: at.y + i * 30 }, doc); doc = r.next; made.push(r.id); });
     commit(doc, { selection: made });
   };
 
@@ -590,6 +645,15 @@ export function Canvas() {
     return isLight === light ? undefined : isLight ? 'light' : 'dark';
   };
   const lively = moving ? Object.fromEntries(Object.entries(rects).map(([id, r]) => [id, doc.els[id] ? shown(doc.els[id]) ?? r : r])) : rects;
+  /** What picking it up, or putting it down, does to how it's drawn. */
+  const raised = (el: El): React.CSSProperties => {
+    const up = drag?.kind === 'move' && drag.lift && (moving!.has(el.id) || (el.in && moving!.has(el.in))) ? drag.lift : null, was = up ?? (landing?.ids.has(el.id) ? landing.lift : null), r = rects[el.id];
+    if (!was || !r) return {};
+    const by = up ? up.by[el.id] ?? (el.in ? up.by[el.in] : undefined) : undefined;
+    // it all grows from the one place it's held by, so what's in a grid stays together
+    const from = held.current[el.id] ?? r;
+    return { transformOrigin: `${was.at.x - from.x}px ${was.at.y - from.y}px`, scale: up ? String(up.s) : '1', translate: by ? `${by.x}px ${by.y}px` : '0px 0px', ...(up ? { ['--s-drop' as string]: 'var(--s-raised)', ['--s-cast' as string]: 'var(--s-cast-raised)' } : {}) };
+  };
   const slid = (end?: El['from']) => (end && !end.el && drag?.kind === 'move' ? { ...end, x: end.x + drag.dx, y: end.y + drag.dy } : end);
   const together = groupOf(doc.els, selection);
   const chosenBox = union(selection.map((id) => (doc.els[id]?.kind === 'arrow' ? arrowBox(doc.els[id], rects) : doc.els[id] ? shown(doc.els[id]) : null)).filter(Boolean) as Rect[]);
@@ -603,12 +667,15 @@ export function Canvas() {
       onPointerDown={onStage}
       onDragOver={onDragOver}
       onDrop={onDrop}
+      onDragLeave={() => holdOver(null)}
     >
+      {/* with the bar at the top away, its strip is canvas too */}
+      {calm ? <div className="absolute inset-x-0 -top-12 h-12" /> : null}
       <div data-studio-world className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})` }}>
         {/* the shadows of what's in the grids, under all of it: they lie too close together to cast their own */}
         {here.filter((el) => el.in && rects[el.id] && casts(el)).map((el) => {
-          const r = shown(el)!, g = doc.els[el.in!], up = moving?.has(el.id) || moving?.has(g.id);
-          return <div key={`${el.id}:s`} data-cast={el.id} className="pointer-events-none absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: (up ? 100000 : 0) + g.z, boxShadow: 'var(--s-drop)', borderRadius: g.radius != null ? g.radius : 'var(--s-corner)', transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease', opacity: fitting && !fitting.has(el.id) ? 0.12 : 1 }} />;
+          const r = shown(el)!, g = doc.els[el.in!], up = moving?.has(el.id) || moving?.has(g.id), high = up || landing?.ids.has(el.id);
+          return <div key={`${el.id}:s`} data-cast={el.id} className="pointer-events-none absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: (high ? 100000 : 0) + g.z, boxShadow: 'var(--s-drop)', borderRadius: g.radius != null ? g.radius : 'var(--s-corner)', transition: drag ? PICK_UP : `left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease, ${PUT_DOWN}`, opacity: fitting && !fitting.has(el.id) ? 0.12 : 1, ...raised(el), ...(up && drag?.kind === 'move' && drag.lift ? { boxShadow: 'var(--s-raised)' } : {}) }} />;
         })}
         {here.map((el) => {
           if (el.kind === 'arrow') return null;
@@ -616,7 +683,7 @@ export function Canvas() {
           if (!r) return null;
           const lifted = moving?.has(el.id) || (el.in && moving?.has(el.in));
           // a whole group has one line round it, not one round each
-          const isChosen = selection.includes(el.id) && together?.how !== 'all', icon = isIcon(el);
+          const isChosen = selection.includes(el.id) && together?.how !== 'all' && !(drag?.kind === 'move' && drag.lift && drag.ids.length > 1), icon = isIcon(el);
           // a picture with words under it: the line goes round both, and the caption draws it (it knows how tall it is)
           const captioned = el.kind === 'image' && !el.in && (!!el.caption || editing === el.id);
           const box = captioned ? null : isChosen ? <div data-chrome className="pointer-events-none absolute" style={{ borderRadius: el.kind === 'grid' || icon ? 6 : `calc(var(--r, var(--s-corner)) + ${3 / cam.k}px)`, inset: (icon ? -6 : -3) / cam.k, boxShadow: `0 0 0 ${1.5 / cam.k}px var(--s-outline)` }} />
@@ -628,14 +695,15 @@ export function Canvas() {
               data-kind={el.kind}
               data-onto={drag?.kind === 'move' && drag.onto === el.id ? '' : undefined}
               data-on={el.kind === 'frame' ? undefined : onAt(r.x + r.w / 2, r.y + r.h / 2)}
-              data-ring={captioned ? (isChosen ? 'chosen' : tool === 'select' ? 'hover' : undefined) : undefined}
-              className={`group absolute ${el.kind !== 'grid' && !icon && !captioned && !isChosen && tool === 'select' ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-outline)/50' : ''}`}
+              data-ring={captioned ? (isChosen ? 'chosen' : tool === 'select' && !drag ? 'hover' : undefined) : undefined}
+              className={`group absolute ${el.kind !== 'grid' && !icon && !captioned && !isChosen && !drag && tool === 'select' ? 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-(--s-outline)/50' : ''}`}
               style={{
                 left: r.x, top: r.y, width: r.w, height: el.kind === 'text' ? undefined : r.h, minHeight: el.kind === 'text' ? r.h : undefined,
-                zIndex: lifted ? 100000 + el.z : el.in ? doc.els[el.in]?.z ?? 0 : el.z,
-                transition: drag ? 'none' : 'left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease',
-                opacity: lifted && drag?.kind === 'move' && (drag.grid || drag.onto) ? 0.6 : fitting && !fitting.has(el.id) ? 0.12 : 1,
+                zIndex: lifted || landing?.ids.has(el.id) ? 100000 + (el.in && !lifted ? doc.els[el.in]?.z ?? 0 : el.z) : el.in ? doc.els[el.in]?.z ?? 0 : el.z,
+                transition: drag ? PICK_UP : `left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease, ${PUT_DOWN}`,
+                opacity: lifted && drag?.kind === 'move' && (drag.grid || drag.onto || drag.into || aim) ? 0.6 : cut.includes(el.id) || (el.in && cut.includes(el.in)) ? 0.35 : fitting && !fitting.has(el.id) ? 0.12 : 1,
                 ...skin(el),
+                ...raised(el),
                 ...(captioned ? { ['--o' as string]: `${1 / cam.k}px` } : {}),
                 ...(el.in ? { ['--r' as string]: doc.els[el.in]?.radius != null ? `${doc.els[el.in].radius}px` : 'var(--s-corner)', borderRadius: 'var(--r)' } : {}),
                 // a grid is taken by its heading; what's in it, each on its own
@@ -717,7 +785,7 @@ export function Canvas() {
           </div>
         ) : null}
         {drag?.kind === 'cells' ? <div className="pointer-events-none absolute z-[300000] rounded-[3px] border-dashed border-(--s-ink)/80 bg-(--s-ink)/[0.06]" style={{ left: drag.mark.x, top: drag.mark.y, width: drag.mark.w, height: drag.mark.h, borderWidth: 1.5 / cam.k }} /> : null}
-        {drag?.kind === 'move' && drag.onto && rects[drag.onto] ? (() => { const o = rects[drag.onto], g = 10 / cam.k; return <div data-onto-ring className="pointer-events-none absolute z-[300000] border-(--s-select)" style={{ left: o.x - g, top: o.y - g, width: o.w + g * 2, height: o.h + g * 2, borderWidth: 2 / cam.k, borderRadius: 14 / cam.k }} />; })() : null}
+        {[drag?.kind === 'move' ? drag.onto ?? drag.into : over].map((held) => held && rects[held] ? (() => { const o = rects[held], g = 10 / cam.k; return <div key={held} data-onto-ring className="pointer-events-none absolute z-[300000] border-(--s-select)" style={{ left: o.x - g, top: o.y - g, width: o.w + g * 2, height: o.h + g * 2, borderWidth: 2 / cam.k, borderRadius: 14 / cam.k }} />; })() : null)}
         {drag?.kind === 'move' && drag.mark ? <div className="pointer-events-none absolute z-[300000] rounded-full bg-(--s-select)" style={drag.mark.w > drag.mark.h
           ? { left: drag.mark.x, top: drag.mark.y - 0.5 / cam.k, width: drag.mark.w, height: 3 / cam.k }
           : { left: drag.mark.x - 1.5 / cam.k, top: drag.mark.y, width: 3 / cam.k, height: drag.mark.h }} /> : null}
@@ -729,8 +797,8 @@ export function Canvas() {
       {here.length === 0 ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="text-head font-medium text-(--s-ink)/70">An empty space</p>
-            <p className="mt-1.5 max-w-80 text-body text-(--s-muted)">Pick a tool on the left and click to put it down. Or drag pictures in from your library or your computer.</p>
+            <p className="text-head font-medium text-(--s-ink)/70">{doc.spaces[space]?.parent ? 'An empty folder' : 'An empty space'}</p>
+            <p className="mt-1.5 max-w-80 text-body text-(--s-muted)">{doc.spaces[space]?.parent ? 'Drag things onto the folder from outside, or cut them there and paste them here. The tools on the left work here too.' : 'Pick a tool on the left and click to put it down. Or drag pictures in from your library or your computer.'}</p>
           </div>
         </div>
       ) : null}

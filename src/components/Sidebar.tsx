@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryVerticalEnd, Heart, Image, Inbox, LayoutGrid, List, Palette, PencilLine, Plus, Search, Sparkles, Tag, Trash2, Unlink, X } from '../icons';
+import { Archive, ChevronRight, ChevronUp, CornerLeftUp, Eye, EyeOff, Folder, FolderSymlink, GalleryVerticalEnd, Heart, Image, Inbox, LayoutGrid, List, Palette, PencilLine, Plus, Search, Sparkles, Tag, Trash2, Unlink, X , Zen } from '../icons';
+import { usePeek } from './peek';
+import { zen } from '../zen';
 import { useShallow } from 'zustand/react/shallow';
 import { PANEL, RAIL, SIDEBAR_EDGE, SIDEBAR_LINGER } from '../rules';
 import { archive, askRemoveBoard, family, foldBoard, inView, linkFolder, moveBoard, listBoards, newBoard, openPanel, removeSmart, renameBoard, renameSmart, saveSmart, searching, setView, tagBoard, tagCounts, toggleTag, askUnlink, useStore, type MenuEntry, type Panel } from '../store';
@@ -141,6 +143,9 @@ function BoardCard({ b, inside, folded, mark, faint, onGrab, onMenu }: { b: Boar
   );
 }
 
+/** The height of the heading of a panel beside the rail. */
+const PANEL_TOP = 60;
+
 /** One of the rail's round buttons: a place to go, or a panel to open. */
 function RailButton({ title, icon: Icon, on, open, drop, spring, keys, onClick, onMenu }: { title: string; icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; on?: boolean; open?: boolean; drop?: string; spring?: boolean; keys?: string[]; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; onMenu?: (e: React.MouseEvent) => void }) {
   return (
@@ -152,42 +157,9 @@ function RailButton({ title, icon: Icon, on, open, drop, spring, keys, onClick, 
   );
 }
 
-/** With autohide on, whether the sidebar is out: from when the mouse is at the window's left edge until it's clear of the sidebar. */
-function usePeek() {
-  const auto = useStore((s) => s.autohide && !s.sidebar);
-  const [peek, setPeek] = useState(false);
-  useEffect(() => {
-    if (!auto) { setPeek(false); return; }
-    let timer = 0;
-    const stay = () => { clearTimeout(timer); timer = 0; };
-    const hide = (ms: number) => {
-      if (timer) return;
-      timer = window.setTimeout(() => {
-        timer = 0;
-        const s = useStore.getState();
-        // not while something that came out of it is still open
-        if (s.menu || s.renaming || s.confirm || s.managing || s.configuring) hide(ms);
-        else setPeek(false);
-      }, ms);
-    };
-    const edge = () => { const s = useStore.getState(); if (s.preview || s.confirm || s.managing || s.configuring || s.tour !== null) return; stay(); setPeek(true); };
-    const move = (e: PointerEvent) => {
-      if (e.clientX <= SIDEBAR_EDGE) edge();
-      else if (e.clientX <= RAIL + (useStore.getState().panel ? PANEL : 0)) stay();
-      else hide(SIDEBAR_LINGER);
-    };
-    // out of the window, perhaps too quickly to have been seen at the edge
-    const out = (e: MouseEvent) => { if (e.relatedTarget) return; if (e.clientX <= 20) edge(); hide(SIDEBAR_LINGER * 4); };
-    addEventListener('pointermove', move);
-    document.addEventListener('mouseout', out);
-    return () => { stay(); removeEventListener('pointermove', move); document.removeEventListener('mouseout', out); };
-  }, [auto]);
-  return auto && peek;
-}
-
 export function Sidebar({ hints }: { hints: boolean }) {
-  const s = useStore(useShallow((s) => ({ open: s.sidebar, panel: s.panel, list: s.boardList, view: s.view, renaming: s.renaming, auto: s.autohide, boards: s.boards, folders: s.folders, smart: s.smart, items: s.items, members: s.members, prints: s.prints, closed: s.closed, tags: s.tags, without: s.without, anyTag: s.anyTag, info: s.info, hidden: s.settings.hidden, archived: s.settings.archived, filtering: searching(s) })));
-  const peek = usePeek(), open = s.open || peek;
+  const s = useStore(useShallow((s) => ({ open: s.sidebar, panel: s.panel, list: s.boardList, view: s.view, renaming: s.renaming, auto: s.autohide || s.zen, zen: s.zen, boards: s.boards, folders: s.folders, smart: s.smart, items: s.items, members: s.members, prints: s.prints, closed: s.closed, tags: s.tags, without: s.without, anyTag: s.anyTag, info: s.info, hidden: s.settings.hidden, archived: s.settings.archived, filtering: searching(s) })));
+  const peek = usePeek(s.zen || (s.auto && !s.open), 'left', () => RAIL + (useStore.getState().panel ? PANEL : 0)), open = (s.open && !s.zen) || peek;
   const counts = useMemo(() => {
     const st = useStore.getState();
     return (v: string) => inView(st, v).length;
@@ -324,6 +296,8 @@ export function Sidebar({ hints }: { hints: boolean }) {
   const panel = s.panel && shows(PART[s.panel]) ? s.panel : null;
   useEffect(() => { if (s.panel && !panel) openPanel(null); }, [s.panel, panel]);
   useEffect(() => { if (s.renaming?.startsWith('board:')) openPanel('boards'); if (s.renaming?.startsWith('smart:')) openPanel('searches'); }, [s.renaming]);
+  // hidden, it puts away what was open beside it: brought back, it's just the rail
+  useEffect(() => { if (!open) openPanel(null); }, [open]);
   const [there, leaving] = useLinger(!!panel), last = useRef<Panel>('boards');
   if (panel) last.current = panel;
   const flip = (p: Panel) => openPanel(panel === p ? null : p);
@@ -410,21 +384,23 @@ export function Sidebar({ hints }: { hints: boolean }) {
   const shown = inPanel(panel ?? last.current);
   /** The panel lies in the middle of the rail and grows up and down with what's in it. While something's looked for it
    * doesn't get smaller, so the box that's typed in stays where it is. */
-  const inside = useRef<HTMLDivElement>(null), [tall, setTall] = useState<number>(), looking = !!(panel === 'boards' ? sought : panel === 'tags' ? q : '');
+  const inside = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null), [tall, setTall] = useState<number>(), [full, setFull] = useState(false), looking = !!(panel === 'boards' ? sought : panel === 'tags' ? q : '');
   const seeking = useRef(looking);
   seeking.current = looking;
   useLayoutEffect(() => {
     const el = inside.current;
     if (!el) return setTall(undefined);
-    const see = () => { const h = Math.ceil((el.offsetHeight + 48) / 2) * 2; // even, so its middle is on a whole px
+    const see = () => { const h = Math.ceil((el.offsetHeight + PANEL_TOP) / 2) * 2; // even, so its middle is on a whole px
+      setFull(h > (hud.current?.clientHeight ?? Infinity) - 48); // it scrolls only once it's as tall as the window lets it be
       setTall((was) => (seeking.current && was ? Math.max(was, h) : h)); };
     see();
     const ro = new ResizeObserver(see);
     ro.observe(el);
+    if (hud.current) ro.observe(hud.current);
     return () => ro.disconnect();
   }, [there, looking]);
   return (
-    <div data-hud="sidebar" aria-hidden={!open} data-auto={s.auto || undefined} data-peek={peek || undefined} className="pointer-events-none absolute bottom-3 left-4 top-[60px] z-30 transition-transform duration-300 ease-out" style={{ width: RAIL - 20 + (panel ? PANEL - 4 : 0), transform: open ? 'none' : `translateX(-${RAIL + PANEL + 8}px)` }}>
+    <div ref={hud} data-hud="sidebar" aria-hidden={!open} data-auto={s.auto || undefined} data-peek={peek || undefined} className="pointer-events-none absolute bottom-3 left-4 top-[60px] z-30 transition-transform duration-300 ease-out" style={{ width: RAIL - 20 + (panel ? PANEL - 4 : 0), transform: open ? 'none' : `translateX(-${RAIL + PANEL + 8}px)` }}>
       <nav ref={rail} aria-label="Library" data-rail className={`pointer-events-auto absolute left-0 top-[calc(50%-24px)] flex max-h-[calc(100%-48px)] w-[60px] flex-col items-center gap-1.5 rounded-full p-2 ${showKeys ? 'overflow-visible' : 'overflow-y-auto'} shadow-(--s-float) [scrollbar-width:none] [transform:translate3d(0,-50%,0)] [&::-webkit-scrollbar]:hidden`}>
         <Frost />
         <RailButton title="Add" icon={Plus} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openAddMenu({ x: r.right + 10, y: r.top }); }} />
@@ -438,15 +414,16 @@ export function Sidebar({ hints }: { hints: boolean }) {
         {shows('smart') && <RailButton title="Saved searches" icon={Sparkles} on={s.view.startsWith('smart:')} open={panel === 'searches'} onClick={() => flip('searches')} />}
         {shows('linked') && <RailButton title="Linked folders" icon={FolderSymlink} on={s.view === 'linked' || s.view.startsWith('folder:')} open={panel === 'linked'} keys={showKeys ? caps(comboFor('go:linked')) : undefined} onClick={() => flip('linked')} />}
         {shows('trash') && <><Rule />{go('trash', 'Bin', Trash2, { drop: 'trash', onMenu: (e) => openTrashMenu(e.clientX, e.clientY) })}</>}
+        {s.zen && <><Rule /><RailButton title="Leave zen mode (Esc)" icon={Zen} on onClick={() => void zen(false)} /></>}
       </nav>
       {there && (
         <section data-panel={panel ?? last.current} aria-label={shown.title} className={`sidebar pointer-events-auto absolute top-[round(down,calc(50%-24px),1px)] flex max-h-[round(down,calc(100%-48px),2px)] -translate-y-1/2 flex-col overflow-hidden transition-[height] duration-200 ease-out ${leaving ? 'panel-out' : 'panel-in'}`} style={{ left: RAIL - 12, width: PANEL - 12, height: tall }}>
-          <header data-out={shown.title === 'Boards' || undefined} className="flex h-12 shrink-0 items-center gap-2 pl-4 pr-3">
+          <header data-out={shown.title === 'Boards' || undefined} className="flex shrink-0 items-center gap-2 pb-1 pl-4 pr-3 pt-2.5" style={{ height: PANEL_TOP }}>
             <h2 className="flex-1 truncate text-head font-semibold text-(--s-ink)">{shown.title}</h2>
             {shown.aside}
             <button title="Close" aria-label={`Close ${shown.title}`} onClick={() => openPanel(null)} className="-ml-1 -mr-1 grid size-7 shrink-0 place-items-center rounded-full text-(--s-muted) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)"><X size={14} /></button>
           </header>
-          <div className="scroll min-h-0 flex-1 overflow-y-auto"><div ref={inside} className="flow-root pb-3">{shown.body}</div></div>
+          <div className={`scroll min-h-0 flex-1 overflow-x-hidden ${full ? 'overflow-y-auto' : 'overflow-y-hidden'}`}><div ref={inside} className="flow-root pb-[18px]">{shown.body}</div></div>
         </section>
       )}
       {lifted && createPortal(

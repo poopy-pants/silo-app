@@ -94,7 +94,7 @@ export function MenuHost() {
   }, [menu]);
   useEffect(() => {
     if (!menu) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } }; // that's all it does then
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [menu]);

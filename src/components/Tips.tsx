@@ -13,7 +13,7 @@ export function Tips() {
     const hide = () => { clearTimeout(timer); on = null; setTip(null); };
     const over = (e: PointerEvent) => {
       const el = (e.target as Element | null)?.closest?.('[title], [data-tip]');
-      if (el === on) return;
+      if (el === on || e.buttons) return; // nor while something's being dragged
       if (!el || el.closest('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return hide();
       // keep the system's own tooltip away: the words move to data-tip
       const t = el.getAttribute('title');

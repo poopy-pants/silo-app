@@ -1,4 +1,5 @@
 /** Everything that has a keyboard shortcut. Settings › Shortcuts can give each one another. */
+import { zen } from './zen';
 import { backend, native } from './backend';
 import { stage } from './camera';
 import { isMac } from './components/bits';
@@ -97,6 +98,8 @@ export const ACTIONS: Act[] = [
   { id: 'modeBack', group: 'View', label: 'Previous view', combo: 'alt+mod+arrowleft', run: () => turn(-1) },
   { id: 'details', group: 'View', label: 'Show or hide the details', combo: 'i', open: true, run: details },
   { id: 'sidebar', group: 'View', label: 'Keep the sidebar in view, or let it hide by itself', combo: 'mod+\\', run: () => showSidebar() },
+  { id: 'zen', group: 'View', label: 'Zen mode: only your work, over the whole screen', combo: 'shift+mod+f', open: true, run: () => void zen() },
+  { id: 'hide', group: 'View', label: 'Hide or show the menus', combo: 'tab', open: true, run: () => void zen(undefined, false) },
   { id: 'autohide', group: 'View', label: 'Let the sidebar hide by itself', combo: 'mod+s', open: true, run: toggleAutohide },
   { id: 'zoomIn', group: 'View', label: 'Zoom in', combo: 'mod+=', open: true, repeats: true, run: () => zoom(1.25) },
   { id: 'zoomOut', group: 'View', label: 'Zoom out', combo: 'mod+-', open: true, repeats: true, run: () => zoom(0.8) },

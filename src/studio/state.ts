@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { insideSpaces, welcome, welcomeDoc } from './starter';
 import type { Item } from '../types';
 import { backend } from '../backend';
-import { blank, cellOf, cellsOf, fresh, GAP, GG, gridLayout, groupOf, holds, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, placed, uid, union, within, type Cam, type Cells, type Doc, type El, type Kind, type Rect } from './model';
+import { blank, cellOf, cloned, cellsOf, fresh, GAP, GG, gridLayout, groupOf, holds, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, placed, uid, union, within, type Cam, type Cells, type Doc, type El, type Kind, type Rect } from './model';
 import { nearestFree } from './snap';
 
 export type Tool = 'select' | Kind;
@@ -27,6 +27,12 @@ interface S {
   /** things lying near each other pull together; off, they can stack freely */
   magnet: boolean;
   drawer: boolean;
+  /** cut, and not pasted yet: faded where they are */
+  cut: string[];
+  /** the place at the top that what's being dragged is over */
+  aim: string | null;
+  /** the folder that something from the library or the computer is held over */
+  over: string | null;
   /** what the web clipper sent, open at the side: there, or the library */
   clips: boolean;
   /** the picture open large, with its colours */
@@ -70,6 +76,7 @@ export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_C
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
+  cut: [], aim: null, over: null,
   selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
@@ -143,7 +150,8 @@ export const setTool = (tool: Tool) => set({ tool, editing: null });
 export const setPen = (p: Partial<Pen>) => { set({ pen: { ...get().pen, ...p } }); keepPrefs(); };
 export const setCanvas = (patch: Partial<CanvasPrefs>) => { set({ canvas: { ...get().canvas, ...patch } }); keepPrefs(); };
 export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
-export const toggleDrawer = (on = !get().drawer) => { set({ drawer: on, ...(on ? { clips: false } : {}) }); keepPrefs(); };
+/** With nothing said it's the person opening it, so the search box is ready to type in; brought back by something else, it isn't. */
+export const toggleDrawer = (on?: boolean) => { const to = on ?? !get().drawer; set({ drawer: to, ...(to ? { clips: false } : {}) }); keepPrefs(); if (on === undefined && to) setTimeout(() => document.querySelector<HTMLInputElement>('[data-drawer] input')?.focus({ preventScroll: true })); };
 export const toggleDocked = (on = !get().docked) => { set({ docked: on }); keepPrefs(); };
 export const showStudio = (open: boolean) => { set({ open, editing: null }); keepPrefs(); };
 export const select = (ids: string[]) => set({ selection: ids, editing: ids.includes(get().editing ?? '') ? get().editing : null });
@@ -196,12 +204,15 @@ export function remove(ids: string[]) {
 }
 
 export function duplicate(ids: string[]) {
-  const d = get().doc, els = { ...d.els }, made: string[] = [], copies = new Map<string, string>(), groups = new Map<string, string>();
+  const d = get().doc, els = { ...d.els }, spaces = { ...d.spaces }, made: string[] = [], copies = new Map<string, string>(), groups = new Map<string, string>();
   let z = topZ(d, get().space);
   for (const id of ids) {
     const e = els[id];
-    if (!e || e.kind === 'folder') continue; // a folder's space would need copying too
-    const copy: El = { ...e, id: uid(), z: z++, x: e.x + 24, y: e.y + 24 };
+    if (!e) continue;
+    // a folder with everything inside it
+    const all = e.kind === 'folder' ? cloned(d, [id]) : null;
+    if (all) { Object.assign(els, all.els); Object.assign(spaces, all.spaces); }
+    const copy: El = { ...e, ...(all ? { open: all.els[all.made[0]].open } : {}), id: all?.made[0] ?? uid(), z: z++, x: e.x + 24, y: e.y + 24 };
     copies.set(id, copy.id);
     // a copy of a group is a group of its own; a copy of one thing in it is in it too
     if (e.group && groupOf(d.els, ids.filter((x) => d.els[x]?.group === e.group))?.how === 'all') { if (!groups.has(e.group)) groups.set(e.group, uid()); copy.group = groups.get(e.group); }
@@ -224,7 +235,7 @@ export function duplicate(ids: string[]) {
     const to = (end?: El['from']) => (end?.el ? { ...end, el: copies.get(end.el) ?? end.el } : end ? { ...end, x: end.x + 24, y: end.y + 24 } : end);
     els[id] = { ...a, from: to(a.from), to: to(a.to) };
   }
-  commit({ ...d, els }, { selection: made });
+  commit({ ...d, els, spaces }, { selection: made });
 }
 
 /** Whether these can be made one group: two or more, not in a grid, and not one already. */
@@ -337,7 +348,7 @@ export function outOfGrids(els: Record<string, El>, ids: string[]) {
 // ---------------------------------------------------------------- stacks
 
 /** Arrows to or from these go to (or from) that instead; one from a thing to itself goes. */
-function rejoin(els: Record<string, El>, from: string[], to: string) {
+export function rejoin(els: Record<string, El>, from: string[], to: string) {
   const was = new Set(from);
   for (const a of Object.values(els)) {
     if (a.kind !== 'arrow' || !(was.has(a.from?.el ?? '') || was.has(a.to?.el ?? ''))) continue;

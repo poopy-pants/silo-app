@@ -31,9 +31,9 @@ const Tile = memo(function Tile({ item, r, picked, held, square, round, set }: {
   const words = r.w >= 84 && r.h >= 56 ? [set.names && item.name, set.sizes && `${item.w} × ${item.h}`].filter(Boolean) : [];
   return (
     <div data-id={item.id} data-held={held || undefined} onPointerEnter={lively(item) ? () => setOver(true) : undefined} onPointerLeave={lively(item) ? () => setOver(false) : undefined} className="group absolute" style={{ borderRadius: round, left: r.x, top: r.y, width: r.w, height: r.h, opacity: held ? 0.35 : undefined, background: set.backdrop || !clear.has(item.ext) ? item.colors[0] ?? '#333' : undefined, boxShadow: picked ? `0 0 0 ${gap}px var(--bg), 0 0 0 ${gap + ring}px var(--ring)` : undefined }}>
-      {hasPoster(item) && !item.pages ? <div title={item.name} className="grid size-full place-items-center bg-[var(--field)] text-muted">{isPdf(item) ? <FileText size={22} /> : <FilmIcon size={22} />}</div>
+      {hasPoster(item) && !item.pages ? <div className="grid size-full place-items-center bg-[var(--field)] text-muted">{isPdf(item) ? <FileText size={22} /> : <FilmIcon size={22} />}</div>
         : plays && !gif ? <Film item={item} className={fit} style={{ borderRadius: round }} />
-        : <img src={backend.url(item.id, plays || (r.w > 520 && !gif) ? 'full' : 'thumb')} alt={item.name} title={item.name} draggable={false} decoding="async" style={{ borderRadius: round }} className={fit} />}
+        : <img src={backend.url(item.id, plays || (r.w > 520 && !gif) ? 'full' : 'thumb')} alt={item.name} draggable={false} decoding="async" style={{ borderRadius: round }} className={fit} />}
       {r.w >= (item.missing ? 28 : 56) && <Badge item={item} />}
       {isPdf(item) && !item.missing && over && !held && <Paging item={item} wide={r.w >= 76} />}
       {words.length > 0 && (

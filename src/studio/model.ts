@@ -341,6 +341,39 @@ export function within(doc: Doc, space: string): { spaces: string[]; els: string
   return { spaces, els };
 }
 
+/**
+ * Copies of these with ids of their own, all that's in them too: what's in a grid or stack, and a folder's space with
+ * everything in that. One that was in a grid itself is on its own again, the size it was there.
+ */
+export function cloned(doc: Doc, ids: string[]): { els: Record<string, El>; spaces: Record<string, Space>; made: string[] } {
+  const id = new Map<string, string>(), sp = new Map<string, string>(), gr = new Map<string, string>(), top = new Set(ids);
+  const put = (x: string) => { if (doc.els[x] && !id.has(x)) id.set(x, uid()); };
+  for (const x of ids) {
+    const e = doc.els[x];
+    put(x);
+    if (holds(e)) (e.order ?? []).forEach(put);
+    if (e?.kind === 'folder' && e.open && doc.spaces[e.open]) { const w = within(doc, e.open); w.els.forEach(put); w.spaces.forEach((s) => sp.set(s, uid())); }
+  }
+  const els: Record<string, El> = {}, spaces: Record<string, Space> = {};
+  for (const [s, n] of sp) if (doc.spaces[s]) spaces[n] = { ...doc.spaces[s], id: n, parent: sp.get(doc.spaces[s].parent ?? '') ?? doc.spaces[s].parent };
+  const rects = new Map<string, Record<string, Rect>>();
+  for (const [x, n] of id) {
+    const e = doc.els[x], end = (p?: End): End | undefined => (p?.el ? (id.has(p.el) ? { ...p, el: id.get(p.el) } : { x: p.x, y: p.y }) : p);
+    if (e.group && !gr.has(e.group)) gr.set(e.group, uid());
+    const c: El = { ...e, id: n, space: sp.get(e.space) ?? e.space, ...(e.group ? { group: gr.get(e.group) } : {}), ...(e.open ? { open: sp.get(e.open) ?? e.open } : {}),
+      ...(e.order ? { order: e.order.map((o) => id.get(o)).filter(Boolean) as string[] } : {}), ...(e.kind === 'arrow' ? { from: end(e.from), to: end(e.to) } : {}) };
+    if (e.in && id.has(e.in)) c.in = id.get(e.in);
+    else if (e.in) {
+      if (!rects.has(e.space)) rects.set(e.space, placed(doc.els, e.space));
+      const r = rects.get(e.space)![x];
+      Object.assign(c, { in: undefined, gc: undefined, gr: undefined, gw: undefined, gh: undefined, ...(r ? { x: r.x, y: r.y, w: Math.round(r.w), h: Math.round(r.h) } : {}), ...(e.kind === 'swatch' && e.chip === 'fill' ? { chip: 'chip' } : {}) });
+    }
+    if (top.has(x)) delete c.locked;
+    els[n] = c;
+  }
+  return { els, spaces, made: ids.filter((x) => id.has(x)).map((x) => id.get(x)!) };
+}
+
 export const countIn = (doc: Doc, space: string) => Object.values(doc.els).filter((e) => e.space === space && e.kind !== 'grid' && e.kind !== 'stack' && e.kind !== 'arrow').length;
 
 /** Words in a document's writing. */

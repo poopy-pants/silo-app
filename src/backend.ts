@@ -131,6 +131,9 @@ export interface Backend {
   showLibrary(): Promise<void>;
   /** for the parts of the window the system draws */
   setTheme(theme: 'dark' | 'light'): void;
+  /** the window over the whole screen, or as it was; gives back whether it was over it already */
+  fullscreen(on: boolean): Promise<boolean>;
+  onFullscreen(cb: (full: boolean) => void): void;
   screenshotReady(): Promise<void>;
   finishSelfTest(r: SelfTest): Promise<void>;
 }
@@ -260,6 +263,8 @@ const desktop: Backend = {
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
   setTheme: (theme) => void getCurrentWindow().setTheme(theme).catch(() => {}),
+  fullscreen: async (on) => { try { const w = getCurrentWindow(), was = await w.isFullscreen(); if (was !== on) await w.setFullscreen(on); return was; } catch { return false; } },
+  onFullscreen: (cb) => { const w = getCurrentWindow(); void w.onResized(() => void w.isFullscreen().then(cb).catch(() => {})).catch(() => {}); },
   screenshotReady: () => invoke('take_screenshot'),
   finishSelfTest: (result) => invoke('finish_self_test', { result }),
 };
@@ -578,6 +583,8 @@ function browser(): Backend {
     onSettings: () => {},
     showLibrary: async () => {},
     setTheme: () => {},
+    fullscreen: async (on) => { const was = !!document.fullscreenElement; try { if (on && !was) await document.documentElement.requestFullscreen(); if (!on && was) await document.exitFullscreen(); } catch { /* the browser said no */ } return was; },
+    onFullscreen: (cb) => document.addEventListener('fullscreenchange', () => cb(!!document.fullscreenElement)),
     screenshotReady: async () => { if (inApp) await invoke('take_screenshot'); },
     async finishSelfTest(r) {
       if (inApp) return invoke('finish_self_test', { result: r });
