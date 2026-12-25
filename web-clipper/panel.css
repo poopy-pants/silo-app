@@ -10,6 +10,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .thing:focus-
 svg { display: block; fill: currentColor; }
 header { display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px 16px; cursor: grab; touch-action: none; }
 header:active { cursor: grabbing; }
+/* what to take hold of */
+header::before { content: ''; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; margin-left: -18px; border-radius: 99px; background: rgb(var(--shade) / .2); transition: background .15s, width .15s, margin .15s; }
+header:hover::before { width: 48px; margin-left: -24px; background: rgb(var(--shade) / .4); }
+#side { margin-right: -6px; }
 header img { pointer-events: none; }
 h1 { flex: 1; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 #close, .round { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; color: var(--soft); }
@@ -22,24 +26,26 @@ nav button[aria-pressed=true] { color: var(--ink); }
 nav button[aria-pressed=true] span { background: var(--on); color: var(--on-ink); }
 #offer { margin: 0 12px 10px; padding: 12px; border-radius: 16px; background: var(--hole); }
 #offer > p { color: var(--body); }
+#offer > .outline { margin-top: 10px; }
 #offer h2 { margin: 10px 0 6px; font-size: 11px; font-weight: 600; color: var(--soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dot { width: 26px; height: 26px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(var(--shade) / .16); transition: transform .12s; }
 .dot:hover { transform: scale(1.12); }
-.fonts { display: flex; flex-direction: column; max-height: 150px; overflow-y: auto; margin: 0 -6px; }
+.fonts { display: flex; flex-direction: column; max-height: min(150px, 24vh); overflow-y: auto; margin: 0 -6px; }
 .fonts button { display: flex; align-items: baseline; gap: 8px; padding: 6px; border-radius: 10px; text-align: left; }
 .fonts button:hover { background: rgb(var(--shade) / .07); }
 .fonts b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fonts svg { align-self: center; margin-left: -2px; color: #5b8cff; display: none; } .fonts .had svg { display: block; }
 .fonts small, .soft { font-size: 12px; color: var(--soft); }
-textarea { display: block; width: 100%; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; resize: none; user-select: text; }
-textarea::placeholder { color: var(--muted); }
+textarea, #offer input { display: block; width: 100%; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; resize: none; user-select: text; }
+textarea::placeholder, #offer input::placeholder { color: var(--muted); }
 main { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 12px; }
 .empty { display: grid; place-content: center; height: 100%; padding: 0 28px; text-align: center; color: var(--soft); text-wrap: balance; }
 .empty b { display: block; margin-bottom: 4px; font-size: 14px; color: var(--ink); }
 .empty button { justify-self: center; margin-top: 12px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 .cols > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.thing { position: relative; overflow: hidden; border-radius: 12px; background: var(--card); box-shadow: var(--edge); animation: in .2s; }
+.thing { scroll-margin: 12px; position: relative; overflow: hidden; border-radius: 12px; background: var(--card); box-shadow: var(--edge); animation: in .2s; }
 @keyframes in { from { opacity: 0; transform: translateY(6px); } }
 .thing img { display: block; width: 100%; max-height: 200px; object-fit: contain; background: repeating-conic-gradient(rgb(var(--shade) / .05) 0 25%, transparent 0 50%) 0 0 / 14px 14px; }
 .thing .paint { height: 56px; }
@@ -47,6 +53,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 12px; }
 .thing .says { padding: 6px 10px 8px; font-size: 11px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thing .says b { display: block; font-size: 12px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
 .thing .off { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; background: rgb(30 33 39 / .82); color: #fff; opacity: 0; transition: opacity .12s; }
+.thing .copy { right: 32px; }
 .thing:hover .off, .thing .off:focus-visible { opacity: 1; }
 footer { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px 12px; }
 .quiet, .main { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 99px; font-weight: 500; white-space: nowrap; }

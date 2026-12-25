@@ -4,12 +4,18 @@ A little window over any website. Gather things from as many pages as you like, 
 
 - **Colour**: pick any colour with a magnifier, or take one the page uses.
 - **Text**: drag over words, click a whole paragraph, or paste and type your own.
-- **Images**: see every image on the page, backgrounds and logos too, or only the ones behind a spot you click.
-- **Font**: click any words to see which font they use, and keep a sample sheet of it.
+- **Images**: click any image to keep it, or see every image on the page, backgrounds and logos too. Where several lie on top of each other, you choose which.
+- **Font**: click any words to see which font they use, and keep a sample sheet of it. Regular and bold are kept apart; the size doesn't matter.
 - **Snapshot**: drag over part of the page to take a picture of it.
-- **Page**: keep a link to the page.
+- **Link**: click any link to keep where it goes, without going there. Or paste one, or add the page you're on. Right-clicking a link works too.
+
+Is it in the way? Drag it by the top, or press the two arrows to send it to the other side of the page.
 
 ## Install
+
+**Chrome, Arc, Brave, Edge:** [get it from the Chrome Web Store](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch). The Firefox and Zen version is waiting for approval.
+
+To run it from this folder instead:
 
 ### Chrome, Arc, Brave, Edge
 

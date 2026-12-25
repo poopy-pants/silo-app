@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Silo Web Clipper",
   "short_name": "Silo Clipper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Collect colours, text, images and fonts from any page, and drop them onto your Silo canvas.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmhII7UKwE5rgxdcOr4K4RytO3vnd4hbFlc2ra3xVpz190VlO2FHTnISP7j/ZC4MVZ6ozhTrRN/c1bzErx7OmUVbwFwKSYqTK4DLPqUMefs1A77F0ffmyL0+gE4NLoGDwE9fPuMKnlYYw5MhTIy3a/+4w5MhVbP6DhoA/GelXmT8q6vjRqpCEzNAzZgut/eXncLR1e7/rVdZLZ8ddAnfmMAjm9/7uUyBo1rObg9fPcUwGuXVTWfQI51EBL2KF1ES/4kmHjhCspS174kTv+Y5qOS6bddtdKeOihFwZWr+WikxAIHvcZjlfrU0yJrFyRrvvJyhuJDj4LEDU73a2liuv2QIDAQAB",
   "minimum_chrome_version": "121",

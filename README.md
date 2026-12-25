@@ -27,6 +27,7 @@
 - **Colours from your pictures.** Open any picture and its palette sits beside it. Click to copy a hex code, or put the colours on the canvas as swatches.
 - **Writing that keeps up.** Notes and documents understand Markdown. Dock a document at the side to write while you arrange.
 - **Drop anything in.** Drag files, folders or images from your browser, or paste an image, a hex code, a web address or a YouTube link.
+- **Clip from the web.** The [Silo Web Clipper](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch) collects colours, text, images and fonts from any website and sends them to your canvas.
 - **Find it fast.** Search by name, note or tag, combine tags, or leave some out with `-tag`, on the canvas and in the library. On a Mac or Windows, a search also finds the words written *inside* your pictures.
 - **More like this.** Right-click a picture to see others in the same spirit. **Find lookalikes** finds the same picture saved twice, so you can keep the best one.
 - **Nothing gets lost.** Silo keeps earlier versions of your canvas as you work. Go back to one in **Settings → Workspaces**, and choose how many to keep.
@@ -162,9 +163,22 @@ npm run tauri dev    # run the desktop app in development
 npm run tauri build  # build an installer for your current OS
 ```
 
-## Send to Silo from your browser
+## Clip from the web
 
-Right-click any image on the web and choose **Send to Silo**. It lands in your library with the page it came from, and Silo asks which boards it goes on. Works in Chrome, Arc, Brave, Edge, Firefox and Zen. See [browser-extension](browser-extension/README.md) to install it.
+**Silo Web Clipper** is a browser extension that opens a small window over any website, so you can gather what inspires you and send it to your canvas.
+
+**[Get it from the Chrome Web Store](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch)**. It works in Chrome, Arc, Brave and Edge. The Firefox and Zen version is waiting for approval.
+
+- **Colour:** pick any colour with a magnifier, or take one the page already uses.
+- **Text:** drag over words, click a whole paragraph, or paste your own.
+- **Images:** see every image on the page, backgrounds included.
+- **Font:** click any words to see which font they use, and keep a sample.
+- **Snapshot:** drag over part of a page to take a picture of it.
+- **Page:** keep a link to where you found it.
+
+Your clip stays with you as you move between pages. Press **Send to Silo** and it waits at the side of your canvas, ready to drag into place.
+
+It's private by design: no account and no tracking, and your clip goes straight to Silo on your own computer. See the [privacy policy](web-clipper/PRIVACY.md). It needs Silo 0.22.7 or newer.
 
 ## License
 

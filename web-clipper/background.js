@@ -19,11 +19,12 @@ chrome.action.onClicked.addListener((tab) => void open(tab));
 
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() => {
   chrome.contextMenus.create({ id: 'image', title: 'Add image to your Silo clip', contexts: ['image'] });
+  chrome.contextMenus.create({ id: 'link', title: 'Add link to your Silo clip', contexts: ['link'] });
   chrome.contextMenus.create({ id: 'text', title: 'Add text to your Silo clip', contexts: ['selection'] });
 }));
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
-  void open(tab, info.menuItemId === 'image' ? { to: 'page', do: 'open', image: info.srcUrl } : { to: 'page', do: 'open', text: info.selectionText });
+  void open(tab, info.menuItemId === 'image' ? { to: 'page', do: 'open', image: info.srcUrl } : info.menuItemId === 'link' ? { to: 'page', do: 'open', link: info.linkUrl } : { to: 'page', do: 'open', text: info.selectionText });
 });
 
 const post = (port, path, body) => fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'x-silo-clipper': '1' }, body, cache: 'no-store' });

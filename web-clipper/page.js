@@ -2,7 +2,7 @@
 // The window itself is a page of the extension in a frame, so the website can't see into it, and its own keys don't get in the way.
 (() => {
   if (window.__siloClipper) return;
-  const W = 340, HIGH = 600;
+  const W = 340, HIGH = 760;
   const host = document.createElement('silo-clipper');
   const root = host.attachShadow({ mode: 'closed' });
   const sheet = new CSSStyleSheet();
@@ -22,6 +22,16 @@
   const frame = document.createElement('iframe');
   frame.title = 'Silo Web Clipper';
   let at = { x: innerWidth - W - 16, y: 16 };
+  // the side it was left on, for the next page
+  const onLeft = () => at.x + W / 2 < innerWidth / 2;
+  const remember = () => void chrome.storage.local.set({ side: onLeft() ? 'left' : 'right' }).catch(() => {});
+  let settled = false;
+  /** Over to the other side, out of the way of what's under it. */
+  function cross() {
+    const from = at.x;
+    at.x = onLeft() ? innerWidth - W - 16 : 16; place(); remember();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) frame.animate([{ transform: `translateX(${from - at.x}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  }
   const place = () => {
     const h = Math.min(HIGH, innerHeight - 32);
     at.x = Math.max(8 - W + 80, Math.min(at.x, innerWidth - 80)); at.y = Math.max(8, Math.min(at.y, innerHeight - 60));
@@ -42,10 +52,12 @@
       // above everything, dialogs of the page's own included
       try { host.popover = 'manual'; host.showPopover(); } catch { /* the highest z-index will do */ }
       place();
+      if (!settled) { settled = true; chrome.storage.local.get('side').then(({ side }) => { if (side === 'left') { at.x = 16; place(); } }, () => {}); }
     }
   }
   function close() { setMode(null); shown = ready = false; waiting = []; frame.remove(); host.remove(); }
-  addEventListener('resize', () => shown && place());
+  // a smaller browser window doesn't leave it hanging off the edge
+  addEventListener('resize', () => { if (!shown) return; at.x = Math.min(at.x, Math.max(8, innerWidth - W - 16)); place(); });
 
   // ------------------------------------------------------------ what's on the page
   const mine = (e) => e === host || host.contains(e);
@@ -93,15 +105,31 @@
     for (const m of document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]')) out.push({ url: whole(m.content), w: 1200, h: 630, kind: 'preview', name: 'Preview picture' });
     return once(out.filter((i) => i.url)).sort((a, b) => b.w * b.h - a.w * a.h);
   }
-  /** Everything stacked under a point: what's on top may only be covering the picture you're after. */
-  function under(x, y) {
-    const stack = deep(x, y), out = [];
-    for (const e of stack) { if (e === document.documentElement || e === document.body) continue; out.push(...imagesOf(e)); }
-    // and what the thing on top is made of
-    const top = stack[0], r = top?.getBoundingClientRect();
-    if (top && r.width * r.height < innerWidth * innerHeight * 0.6) for (const e of all(top)) out.push(...imagesOf(e));
-    for (const e of [document.body, document.documentElement]) out.push(...imagesOf(e));
-    return once(out);
+  /** Can it be seen? A slider keeps its other pictures in the same place, see-through. */
+  const seen = (e) => e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true }) ?? true;
+  /** The pictures at a point, the top one first, each with what shows it: covered ones too, and ones the mouse goes straight through. */
+  function picturesAt(x, y) {
+    const stack = deep(x, y), top = stack[0], found = new Set(stack);
+    // what the mouse goes through is looked for near the top one: inside it, and beside it in the same small box
+    let box = top;
+    for (let up = top?.parentElement, n = 0; up && n < 3; up = up.parentElement, n++) { const r = up.getBoundingClientRect(); if (r.width * r.height > innerWidth * innerHeight * 0.6) break; box = up; }
+    if (box && box !== document.body && box !== document.documentElement) {
+      let n = 0;
+      for (const e of all(box)) { if (++n > 400) break; const r = e.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) found.add(e); }
+    }
+    let out = [];
+    for (const e of found) if (e !== document.body && e !== document.documentElement) { const r = e.getBoundingClientRect(); for (const i of imagesOf(e)) out.push({ ...i, e, r }); }
+    const visible = out.filter((i) => seen(i.e));
+    if (visible.length) out = visible;
+    // the backdrop of the whole page is only meant when there's nothing else
+    const front = out.filter((i) => !(i.kind === 'background' && i.r.left <= 0 && i.r.top <= 0 && i.r.right >= innerWidth - 20 && i.r.bottom >= innerHeight - 20));
+    if (front.length) out = front;
+    if (!out.length) for (const e of [document.body, document.documentElement]) { const r = e.getBoundingClientRect(); for (const i of imagesOf(e)) out.push({ ...i, e, r }); }
+    // the blurry stand-in that shows while a picture loads isn't a picture of its own
+    out = out.filter((i) => !out.some((o) => o !== i && Math.abs(o.r.width - i.r.width) < 4 && Math.abs(o.r.height - i.r.height) < 4 && Math.max(i.w, i.h) <= 64 && i.r.width > 80 && o.w * o.h > i.w * i.h * 9));
+    const had = new Map();
+    for (const i of out) { const o = had.get(i.url); if (!o) had.set(i.url, i); else if (!o.name) o.name = i.name; }
+    return [...had.values()];
   }
   function deep(x, y, from = document) {
     return from.elementsFromPoint(x, y).filter((e) => !mine(e)).flatMap((e) => (e.shadowRoot && from !== e.shadowRoot ? [...deep(x, y, e.shadowRoot).filter((i) => i !== e && i.getRootNode() === e.shadowRoot), e] : [e]));
@@ -139,7 +167,12 @@
     px = 58; g.font = font(px); while (px > 24 && g.measureText(f.family).width > 848) g.font = font(--px); g.fillText(f.family, 56, 436, 848);
     return c.convertToBlob({ type: 'image/png' }).then(read);
   }
-  const says = (f) => [WEIGHTS[Math.round(f.weight / 100) * 100] ?? f.weight, f.style === 'italic' && 'Italic', `${f.size}px${f.line ? ` / ${f.line}` : ''}`, f.spacing && `${f.spacing}px spacing`].filter(Boolean).join(' · ');
+  const NAMED = /\b(thin|hairline|(?:extra|ultra)[ -]?light|light|regular|roman|book|medium|(?:semi|demi)[ -]?bold|(?:extra|ultra)[ -]?bold|bold|black|heavy)(?:[ -]?(?:italic|oblique))?$/i;
+  /** The cut of the font: "Regular", "Italic", "Bold Italic". Some sites give each cut a name of its own ("Fabric Serif Bold"): then that's the one it is. */
+  function says(f) {
+    const own = f.family.match(NAMED)?.[1], weight = own && !(f.weight >= 600 && !/bold|black|heavy/i.test(own)) ? own[0].toUpperCase() + own.slice(1).toLowerCase() : WEIGHTS[Math.min(900, Math.max(100, Math.round(f.weight / 100) * 100))];
+    return f.style === 'italic' ? (weight === 'Regular' ? 'Italic' : `${weight} Italic`) : weight;
+  }
   const read = (blob) => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = fail; r.readAsDataURL(blob); });
 
   /** The colours and fonts most used on the page, to offer straight away. */
@@ -155,13 +188,13 @@
       if ([...e.childNodes].some((x) => x.nodeType === 3 && x.data.trim())) {
         const long = Math.min(400, e.textContent.length);
         put(s.color, long ** 0.8);
-        const f = fontOf(e), key = `${f.family}|${f.style}`, had = fonts.get(key) ?? { ...f, n: 0, by: {} };
-        had.n += long; had.by[f.weight] = (had.by[f.weight] ?? 0) + long; fonts.set(key, had);
+        const f = fontOf(e), key = `${f.family}|${says(f)}`, had = fonts.get(key) ?? { ...f, n: 0 };
+        had.n += long; fonts.set(key, had);
       }
     }
     const near = (a, b) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) < 14), pal = [];
     for (const [c] of [...colours].sort((a, b) => b[1] - a[1])) { if (!pal.some((p) => near(p, c))) pal.push(c); if (pal.length === 14) break; }
-    return { colours: pal, fonts: [...fonts.values()].sort((a, b) => b.n - a.n).slice(0, 8).map(({ by, n: _n, ...f }) => ({ ...f, says: says(f) })) };
+    return { colours: pal, fonts: [...fonts.values()].sort((a, b) => b.n - a.n).slice(0, 10).map(({ n: _n, ...f }) => ({ ...f, says: says(f) })) };
   }
   const about = () => ({ page: location.href.slice(0, 4000), site: location.hostname.replace(/^www\./, ''), title: (document.title || location.hostname).slice(0, 300) });
 
@@ -179,7 +212,7 @@
   const add = (t) => tell({ add: { ...about(), ...t } });
   function setMode(m) {
     stop(); stop = () => {}; mode = m;
-    if (m) stop = { colour: pickColour, text: pickText, spot: pickSpot, font: pickFont, snap: pickArea }[m]?.() ?? (() => {});
+    if (m) stop = { colour: pickColour, text: pickText, images: pickImage, link: pickLink, font: pickFont, snap: pickArea }[m]?.() ?? (() => {});
     tell({ mode });
   }
   /** Follows the mouse with a ring round what `want` says; `take` gets what's clicked, and the page doesn't. */
@@ -194,13 +227,18 @@
       const r = e.getBoundingClientRect(), t = name(e);
       Object.assign(ring.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
       tag.textContent = t; tag.style.display = t ? '' : 'none';
-      Object.assign(tag.style, { left: `${Math.max(8, Math.min(ev.clientX + 14, innerWidth - 330))}px`, top: `${Math.min(ev.clientY + 18, innerHeight - 40)}px` });
+      // to the right of the mouse, or to its left when the window or the clipper is in the way
+      const w = tag.offsetWidth, y = Math.min(ev.clientY + 18, innerHeight - 40), c = frame.getBoundingClientRect();
+      const blocked = (x) => x + w > innerWidth - 8 || (x + w > c.left - 4 && x < c.right && y + 30 > c.top && y < c.bottom);
+      const right = ev.clientX + 14, left = ev.clientX - 14 - w;
+      Object.assign(tag.style, { left: `${blocked(right) && left >= 8 ? left : Math.max(8, Math.min(right, innerWidth - w - 8))}px`, top: `${y}px` });
     };
     const eat = (ev) => { if (ev.composedPath().includes(frame)) return; ev.preventDefault(); ev.stopImmediatePropagation(); };
     const click = (ev) => { if (ev.composedPath().includes(frame)) return; eat(ev); take(want(ev), ev); };
     const key = (ev) => { if (ev.key === 'Escape') { eat(ev); setMode(null); } };
     const quiet = select ? [] : ['pointerdown', 'mousedown', 'pointerup', 'mouseup'];
-    const evs = [['mousemove', over], ['click', click], ['auxclick', eat], ['keydown', key], ...quiet.map((q) => [q, eat])];
+    const away = () => { ring.style.display = tag.style.display = 'none'; }; // until the mouse is over something again
+    const evs = [['mousemove', over], ['scroll', away], ['click', click], ['auxclick', eat], ['keydown', key], ...quiet.map((q) => [q, eat])];
     for (const [t, f] of evs) addEventListener(t, f, true);
     return () => { for (const [t, f] of evs) removeEventListener(t, f, true); ring.remove(); tag.remove(); };
   }
@@ -215,8 +253,56 @@
     const end = hunt(wordy, () => 'Click for all of this, or drag over words', (e) => { if (sel) { sel = ''; return; } if (e) { flash(e); add({ kind: 'text', text: e.innerText.trim().slice(0, 20000) }); } }, { select: true });
     return () => { removeEventListener('mouseup', up, true); end(); };
   }
-  function pickSpot() {
-    return hunt((ev) => deep(ev.clientX, ev.clientY)[0] ?? null, () => 'Click to see the images here', (e, ev) => { if (!e) return; flash(e); const images = under(ev.clientX, ev.clientY); setMode(null); tell({ images, spot: true }); });
+  /** Click a picture to keep it. Where there are several on top of each other, they're shown to choose from. */
+  function pickImage() {
+    let here = [];
+    const size = (i) => (i.w > 1 && i.h > 1 ? `${i.w} × ${i.h} · ` : '');
+    return hunt((ev) => { here = picturesAt(ev.clientX, ev.clientY); return here[0]?.e ?? null; },
+      () => (here.length > 1 ? `${here.length} images here · click to choose` : `${size(here[0])}click to add`),
+      async (e) => {
+        if (!e) return;
+        flash(e);
+        const plain = here.map(({ url, w, h, kind, name }) => ({ url, w, h, kind, name }));
+        if (plain.length > 1) { setMode(null); return tell({ images: plain }); }
+        const [i] = plain, data = await bytes(i.url), web = /^https?:/.test(i.url);
+        if (data || web) add({ kind: 'image', url: web ? i.url : '', w: i.w, h: i.h, name: i.name, data }); else tell({ note: 'That one can’t be taken from the page. A snapshot of it will work.' });
+      });
+  }
+  const WRAPPED = [[/(^|\.)google\.[a-z.]+$/, '/url', ['q', 'url']], [/^lm?\.(facebook|instagram)\.com$/, '/l.php', ['u']], [/^l\.instagram\.com$/, '/', ['u']], [/(^|\.)youtube\.com$/, '/redirect', ['q']], [/(^|\.)duckduckgo\.com$/, '/l/', ['uddg']]];
+  /** Where a link goes, or '' when it goes nowhere. Some sites send you by way of a counter of their own: that's left out. */
+  function goes(a) {
+    const raw = typeof a === 'string' ? a : a.getAttribute('href') ?? a.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '';
+    if (!raw.trim() || raw.trim() === '#') return '';
+    try {
+      const u = new URL(raw, document.baseURI);
+      if (!/^https?:$/.test(u.protocol)) return '';
+      const by = WRAPPED.find(([host, path]) => host.test(u.hostname) && u.pathname === path), to = by?.[2].map((k) => u.searchParams.get(k)).find((v) => /^https?:\/\//.test(v ?? ''));
+      return to ? new URL(to).href : u.href;
+    } catch { return ''; }
+  }
+  /** What a link is called: its heading when it's a whole card, or else its words, or the name of its picture. */
+  function called(a) {
+    const words = (t) => (t ?? '').trim().replace(/\s+/g, ' '), head = a.querySelector?.('h1, h2, h3, h4, h5, h6');
+    return [head?.innerText, a.innerText, a.getAttribute('aria-label'), a.getAttribute('title'), a.querySelector?.('img[alt]:not([alt=""])')?.alt, a.querySelector?.('title')?.textContent].map(words).find(Boolean)?.slice(0, 200) ?? '';
+  }
+  const short = (url) => { const u = new URL(url); return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname) + u.search; };
+  const linked = (url, title) => ({ kind: 'link', page: url, site: new URL(url).hostname.replace(/^www\./, ''), title });
+  /** The link at a point, in whatever it's wrapped round or lies over. */
+  function linkAt(x, y) {
+    for (const e of deep(x, y)) for (let up = e; up; up = up.parentElement ?? up.getRootNode().host) if (/^(a|area)$/i.test(up.localName) && goes(up)) return up;
+    return null;
+  }
+  /** A link round a picture is often only as high as a line of words: then its ring goes round what's in it. */
+  const round = (a) => ({ getBoundingClientRect: () => {
+    const b = a.getBoundingClientRect(), all = [b, ...[...a.children].map((c) => c.getBoundingClientRect())].filter((r) => r.width && r.height);
+    if (!all.length) return b;
+    const x = Math.min(...all.map((r) => r.left)), y = Math.min(...all.map((r) => r.top));
+    return new DOMRect(x, y, Math.max(...all.map((r) => r.right)) - x, Math.max(...all.map((r) => r.bottom)) - y);
+  } });
+  /** Click a link to keep where it goes, without going there. */
+  function pickLink() {
+    let a = null;
+    return hunt((ev) => { a = linkAt(ev.clientX, ev.clientY); return a && round(a); }, () => short(goes(a)), (r) => { if (r) { flash(r); const url = goes(a); add(linked(url, called(a))); } });
   }
   const lettered = (ev) => deep(ev.clientX, ev.clientY).find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) ?? null;
   function pickFont() {
@@ -296,12 +382,15 @@
     if (m.do === 'toggle') { if (shown) close(); else open(); }
     if (m.do === 'open') {
       open();
+      if (m.link) { const url = goes(m.link), hit = url && [...all()].find((e) => e.localName === 'a' && goes(e) === url && called(e)); then(() => (url ? add(linked(url, hit ? called(hit) : '')) : tell({ note: 'That link doesn’t go to a page.' }))); }
       if (m.text) then(() => add({ kind: 'text', text: m.text }));
       if (m.image) { const hit = [...document.images].find((i) => i.currentSrc === m.image || i.src === m.image), i = hit ? imagesOf(hit)[0] : { url: m.image, w: 0, h: 0, name: '' }; then(async () => add({ kind: 'image', url: i.url, w: i.w, h: i.h, name: i.name, data: await bytes(i.url) })); }
     }
     if (m.do === 'ready') { ready = true; waiting.splice(0).forEach((f) => f()); }
     if (m.do === 'close') close();
     if (m.do === 'mode') setMode(m.mode);
+    if (m.do === 'side') cross();
+    if (m.do === 'moved') remember();
     if (m.do === 'move') { at = { x: at.x + m.x, y: at.y + m.y }; place(); }
     if (m.do === 'images') reply(allImages());
     if (m.do === 'survey') reply({ ...survey(), ...about() });
