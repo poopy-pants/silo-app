@@ -384,7 +384,7 @@ export function Canvas() {
         held.current = rs0;
         // gathered only when nothing holds them apart: not on a frame, nor with arrows between them
         const loose = !hasFrame && !Object.values(doc0.els).some((a) => a.kind === 'arrow' && a.space === s.space && (ids.includes(a.id) || [a.from?.el, a.to?.el].some((x) => x && carried.has(x))));
-        lift = liftOf(loose ? Object.fromEntries(ids.filter((x) => rs0[x]).map((x) => [x, rs0[x]])) : {}, ids.includes(id) ? id : doc0.els[id]?.in ?? null, p0, box0, k);
+        lift = liftOf(loose ? Object.fromEntries(ids.filter((x) => rs0[x]).map((x) => [x, rs0[x]])) : {}, ids.includes(id) ? id : doc0.els[id]?.in ?? null, box0, k);
       }
       let guides: Guide[] = [];
       const free = useStudio.getState().magnet && !m.altKey;

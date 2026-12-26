@@ -7,6 +7,7 @@ import { clock, isGif, isPdf, isVideo } from '../poster';
 import { useStore } from '../store';
 import { openPicture } from './Canvas';
 import { stackPics } from './cards';
+import { BAR_START } from '../components/PlaceSwitch';
 import { offStack, patch, topOfStack, unstack, useStudio } from './state';
 
 const GAP = 12, TOP = 76, SIDE = 32;
@@ -105,7 +106,8 @@ export function StackView() {
           }) : null}
         </div>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-3 bg-(--s-paper)/90 pl-8 pr-4">
+      {/* clear of the window's own buttons, and level with them */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-12 items-center gap-3 bg-(--s-paper)/90 pr-4" style={{ paddingLeft: Math.max(32, BAR_START) }}>
         <input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={rename} onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') ev.currentTarget.blur(); }} placeholder="Name this stack" aria-label="Name" size={Math.max(16, name.length + 1)}
           className="pointer-events-auto max-w-[50vw] rounded-item bg-transparent py-1 text-head font-medium outline-none placeholder:text-(--s-muted) focus:bg-(--s-shade)/[0.06] focus:px-2" />
         <span className="text-body text-(--s-muted)">{pics.length} {pics.length === 1 ? 'picture' : 'pictures'}</span>
