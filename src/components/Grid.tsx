@@ -18,6 +18,7 @@ import { Ghost, useSize, type Carried } from './bits';
 import { Badge, Film, Paging } from './Media';
 import { openItemMenu, openTrashMenu } from './menus';
 
+/** Room for the menus at the top and the bottom. */
 const TOP = 64, BOTTOM = 76;
 /** How far down each place was scrolled. */
 const scrolls = new Map<string, number>();
@@ -56,7 +57,7 @@ export function Grid() {
     const at = new Map(trial.map((id, n) => [id, n]));
     return [...shown].sort((a, b) => (at.get(a.id) ?? trial.length) - (at.get(b.id) ?? trial.length));
   }, [shown, trial]);
-  const s = useStore(useShallow((s) => ({ inspector: s.inspector && !s.settings.infoOnlyOpen, size: s.gridSize, set: s.settings, place: `${s.info?.libraryPath}|${s.view}`, layout: s.gridLayout, selection: s.selection, view: s.view })));
+  const s = useStore(useShallow((s) => ({ inspector: s.inspector && !s.settings.infoOnlyOpen, size: s.gridSize, set: s.settings, place: `${s.info?.libraryPath}|${s.view}`, layout: s.gridLayout, selection: s.selection, view: s.view, zen: s.zen })));
   const win = useSize();
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -64,6 +65,8 @@ export function Grid() {
   const [ghost, setGhost] = useState<Carried | null>(null);
 
   const left = 14; // as at the right; the bar at the side lies over them
+  const head = s.zen ? left : TOP, foot = s.zen ? Math.max(0, left - s.set.gap) : BOTTOM; // (there's a gap under the last ones already)
+  // with the menus hidden, all of the window is for the pictures
   const width = Math.max(160, win.w - left - 14 - (s.inspector ? INSPECTOR + 4 : 0));
   const { rects, height } = useMemo(() => gridRects(items, width, s.size, s.layout), [items, width, s.size, s.layout, s.set.gap]);
   const picked = useMemo(() => new Set(s.selection), [s.selection]);
@@ -108,7 +111,7 @@ export function Grid() {
   }, []);
 
   // whatever changes the layout, the pictures on screen glide from where they were to where they belong
-  const was = useRef<{ items: Item[]; rects: Rect[]; left: number } | null>(null);
+  const was = useRef<{ items: Item[]; rects: Rect[]; left: number; head: number } | null>(null);
   const scrolled = useRef(0);
   const gliding = useRef(new Map<string, Moving & Sway & { to: Rect }>());
   const place = () => {
@@ -133,26 +136,28 @@ export function Grid() {
     const a = anchorAt.current, el = ref.current!;
     anchorAt.current = null;
     const r = a && rects[items.findIndex((i) => i.id === a.id)];
-    if (a && r) el.scrollTop = r.y + TOP + a.part * r.h - a.y;
+    if (a && r) el.scrollTop = r.y + head + a.part * r.h - a.y;
+    // the menus went or came back: what's being looked at stays where it is, and only at the very top does it all move up or down
+    else if (was.current && was.current.head !== head && scrolled.current > 0) el.scrollTop = Math.max(0, scrolled.current + head - was.current.head);
 
     const old = was.current, before = scrolled.current, after = el.scrollTop;
     const map = gliding.current, from = new Map<string, Moving>();
     old?.items.forEach((i, n) => {
       const g = map.get(i.id) ?? old.rects[n];
-      if (g.y + TOP < before + win.h + 200 && g.y + g.h + TOP > before - 200) from.set(i.id, map.get(i.id) ?? resting(g));
+      if (g.y + old.head < before + win.h + 200 && g.y + g.h + old.head > before - 200) from.set(i.id, map.get(i.id) ?? resting(g));
     });
     map.clear();
     if (old && from.size <= 500) {
       items.forEach((i, n) => {
         const g = from.get(i.id);
-        if (g) map.set(i.id, { ...upright(), ...g, x: g.x + old.left - left, y: g.y + after - before, to: rects[n] });
+        if (g) map.set(i.id, { ...upright(), ...g, x: g.x + old.left - left, y: g.y + after - before + old.head - head, to: rects[n] });
       });
     }
-    was.current = { items, rects, left };
+    was.current = { items, rects, left, head };
     scrolled.current = after;
     setTop(after);
     motion.wake();
-  }, [rects, left]);
+  }, [rects, left, head]);
   // a tile that was only just put in the page starts from where its picture was
   useLayoutEffect(() => { if (gliding.current.size) place(); });
 
@@ -168,13 +173,13 @@ export function Grid() {
       anchor.current = next.id;
       const r = rects[list.indexOf(next)], el = ref.current;
       if (r && el) {
-        if (r.y + TOP < el.scrollTop + 70) el.scrollTo(0, r.y + TOP - 80);
-        else if (r.y + r.h + TOP > el.scrollTop + win.h - 70) el.scrollTo(0, r.y + r.h + TOP - win.h + 80);
+        if (r.y + head < el.scrollTop + 70) el.scrollTo(0, r.y + head - 80);
+        else if (r.y + r.h + head > el.scrollTop + win.h - 70) el.scrollTo(0, r.y + r.h + head - win.h + 80);
       }
     };
     addEventListener('mb-step', f);
     return () => removeEventListener('mb-step', f);
-  }, [rects, win.h]);
+  }, [rects, win.h, head]);
 
   const tiles = () => ref.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [];
   const boxOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
@@ -202,7 +207,7 @@ export function Grid() {
       const el = ref.current;
       if (!el) return;
       if (aside) { if (slot !== null) { slot = null; setTrial(null); } return; }
-      const x = px - left, y = py + el.scrollTop - TOP;
+      const x = px - left, y = py + el.scrollTop - head;
       const off = (r: Rect) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
       let near = 0;
       base.forEach((r, n) => { if (off(r) < off(base[near])) near = n; });
@@ -290,10 +295,10 @@ export function Grid() {
   return (
     <div ref={ref} data-hud="grid" className="fade scroll absolute inset-0 overflow-y-auto" onScroll={(e) => { scrolled.current = e.currentTarget.scrollTop; scrolls.set(s.place, scrolled.current); setTop(scrolled.current); }} onPointerDown={down} onDoubleClick={(e) => { const id = idAt(e); if (id && !s.set.oneClick) open(id); }}
       onContextMenu={(e) => { e.preventDefault(); const id = idAt(e); if (!id) { if (s.view === 'trash') openTrashMenu(e.clientX, e.clientY); return; } if (!picked.has(id)) select([id]); openItemMenu(e.clientX, e.clientY); }}>
-      <div className="relative" style={{ marginLeft: left, marginTop: TOP, marginBottom: BOTTOM, width, height, minHeight: win.h - TOP - BOTTOM }}>
+      <div className="relative" style={{ marginLeft: left, marginTop: head, marginBottom: foot, width, height, minHeight: win.h - head - foot }}>
         {items.map((i, n) => {
           const r = rects[n];
-          const y = r.y + TOP;
+          const y = r.y + head;
           if (y > top + win.h + 500 || y + r.h < top - 500) return null;
           return <Tile key={i.id} item={i} r={r} picked={picked.has(i.id)} held={!!held?.has(i.id)} set={s.set} square={s.layout === 'square'} round={Math.round(Math.min(s.size * 0.06 * (RULES.gridCorner / 7), RULES.gridCorner * (RULES.gridRow / s.size) ** RULES.cornerEase) * 10) / 10} />;
         })}
