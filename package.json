@@ -1,7 +1,7 @@
 {
   "name": "silo",
   "private": true,
-  "version": "0.22.15",
+  "version": "0.22.16",
   "license": "MIT",
   "type": "module",
   "scripts": {
