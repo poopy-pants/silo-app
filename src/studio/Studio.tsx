@@ -112,7 +112,7 @@ function useKeys() {
         return;
       }
       if (url) { add('link', Math.round(mid.x - 160), Math.round(mid.y - 37), { url }); useStudio.setState({ editing: null }); return; }
-      if (text.trim()) { add('note', Math.round(mid.x - 110), Math.round(mid.y - 30), { text: text.trim() }); useStudio.setState({ editing: null }); }
+      if (text.trim()) { add('note', Math.round(mid.x - 110), Math.round(mid.y - 110), { text: text.trim() }); useStudio.setState({ editing: null }); }
     };
     addEventListener('keydown', down, true); // before the library's own keys
     addEventListener('paste', paste, true);

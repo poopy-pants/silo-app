@@ -30,7 +30,7 @@ export function useShortcuts() {
       // Tab is for writing too, and for going through a window's boxes: only when nothing like that's going on does it hide the menus
       if (act?.id === 'hide') {
         const st = useStudio.getState();
-        if (typing(e) || (e.target as Element | null)?.closest?.('[contenteditable], select') || s.confirm || s.menu || s.managing || s.configuring || s.tour !== null || s.crop || (st.open && (st.trouble || st.editing || st.viewing || st.stack || (st.writing && !st.docked))) || document.querySelector('[role="dialog"]')) return;
+        if (typing(e) || (e.target as Element | null)?.closest?.('[contenteditable], select') || s.confirm || s.menu || s.managing || s.configuring || s.tour !== null || s.crop || (st.open && (st.trouble || st.editing || st.viewing || (st.writing && !st.docked))) || document.querySelector('[role="dialog"]:not([data-stack-view])')) return;
         e.preventDefault();
         if (!e.repeat) act.run();
         return;

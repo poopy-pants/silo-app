@@ -39,6 +39,8 @@ interface S {
   viewing: string | null;
   /** the stack that's open, its pictures laid out in a grid */
   stack: string | null;
+  /** in it, only what's liked shows */
+  onlyLiked: boolean;
   /** the document open for writing in, and whether it's at the side */
   writing: string | null;
   docked: boolean;
@@ -77,7 +79,7 @@ export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   cut: [], aim: null, over: null,
-  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, writing: null, docked: prefs.docked ?? false, cropping: null,
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, onlyLiked: false, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));

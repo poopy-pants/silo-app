@@ -42,6 +42,13 @@ Sources: **spec** = the person's written request · **person** = what they added
 | Zoom | Cmd (Mac) or Ctrl (Windows) + mouse wheel: canvas, wall, grid and full screen; smooth, centred on the cursor | person |
 | Grid thumbnail size | 40 to 480 px | estimated |
 | Full-screen zoom | 1x to 8x | estimated |
+| Full screen from the canvas | zooms and moves like the library's: Cmd/Ctrl + wheel, pinch, Cmd/Ctrl with + - 0, dragging, and the button at the bottom right for actual size or fit; the colours beside it make room while zoomed in | person |
+| A new note | a square, 220 px, that gets taller as its words need it | person (square), size estimated |
+| Menus over an element | the same size on screen at any zoom; the writing menu of a note is in the same place as the one for what's chosen | person |
+| An open stack as a wall | the same endless wall as the library's, in place of side by side; each stack remembers which. For going through a mood board with a client on this screen | person |
+| Liking in an open stack | the heart at a picture's top right, or L; the same likes as the library's; Liked at the top shows only those, on the wall, side by side and in full screen | person |
+| On a picture in an open stack | only opening it and its heart; putting it on top and taking it out are on a right-click | person |
+| 1 and 2 in an open stack | side by side, and the wall | person |
 | Zoom easing | 80 ms time constant | estimated |
 | Wall when untouched | still | person |
 | Back to the start | Cmd/Ctrl+0 | spec 4 |

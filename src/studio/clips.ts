@@ -194,7 +194,7 @@ export async function putAll() {
   // each on an empty sheet by itself first, to know how big it is
   const doc = useStudio.getState().doc, sheet: Doc = { ...doc, els: {} }, z = topZ(doc, space);
   const list = puts.flatMap((put, i) => { if (!put) return []; const r = put(sheet); return [{ e: r.next.els[r.id], t: things[i] }]; });
-  const high = (e: El, t: Clip) => (e.kind === 'note' ? 40 + Math.ceil(t.text!.length / (e.w / 7.2)) * 20 : e.kind === 'link' ? (e.pic === false ? 74 : 260) : e.h + (e.caption ? 36 : 0));
+  const high = (e: El, t: Clip) => (e.kind === 'note' ? Math.max(e.h, 40 + Math.ceil(t.text!.length / (e.w / 7.2)) * 20) : e.kind === 'link' ? (e.pic === false ? 74 : 260) : e.h + (e.caption ? 36 : 0));
   const COLS = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(list.length)))), W = 320, G = 24, tops = Array<number>(COLS).fill(0), els: Doc['els'] = {};
   // colours last and two to a row, so they don't each take one
   let half: { c: number; y: number } | null = null;

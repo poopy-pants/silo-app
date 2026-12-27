@@ -57,6 +57,8 @@ export interface El {
   /** a grid: the size of its square cells; a grid or a stack: what's in it (a stack's first is the one on top) */
   cell?: number;
   order?: string[];
+  /** a stack: opens as an endless wall rather than side by side */
+  wall?: boolean;
   /** a to-do list's tasks */
   tasks?: Task[];
   /** a document's writing, as HTML; and whether it shows as an icon or a page */
@@ -161,7 +163,7 @@ export const FONTS: Record<Font, string> = {
 export function fresh(kind: Kind, space: string, x: number, y: number, z: number): El {
   const base = { id: uid(), kind, space, z, x, y };
   switch (kind) {
-    case 'note': return { ...base, w: 220, h: 60, text: '', color: NOTE_COLORS[1] };
+    case 'note': return { ...base, w: 220, h: 220, text: '', color: NOTE_COLORS[1] };
     case 'todo': return { ...base, w: 300, h: 120, title: '', tasks: [{ id: uid(), text: '', done: false }] };
     case 'doc': return { ...base, w: 150, h: 150, text: 'Untitled', html: '' };
     case 'arrow': return { ...base, w: 0, h: 0, from: { x, y }, to: { x, y }, bend: 0, headStart: 'none', headEnd: 'arrow', color: INK[0] };

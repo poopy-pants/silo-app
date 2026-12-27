@@ -99,7 +99,7 @@ export function cleanDoc(raw: unknown, root: string, name: string, pics: Map<str
       html: kind === 'doc' ? cleanHtml(str(e.html, 2_000_000) ?? '') : undefined, page: yes(e.page),
       from, to, bend: num(e.bend, -5000, 5000), dash: yes(e.dash), heads: one(e.heads, ['none', 'end', 'both']), headStart: one(e.headStart, HEADS), headEnd: one(e.headEnd, HEADS),
       caption: str(e.caption, 5000), crop: num(crop.s, 1, 20) ? { x: num(crop.x, 0, 1) ?? 0.5, y: num(crop.y, 0, 1) ?? 0.5, s: num(crop.s, 1, 20)! } : undefined, frame: colour(e.frame),
-      url: kind === 'link' ? url ?? '' : undefined, pic: yes(e.pic),
+      url: kind === 'link' ? url ?? '' : undefined, pic: yes(e.pic), wall: kind === 'stack' ? yes(e.wall) : undefined,
       site: kind === 'link' && url && site(s.url) === url ? { url, title: str(s.title, 300) ?? '', pic: pic ?? '', w: num(s.w, 0, 20_000) ?? 0, h: num(s.h, 0, 20_000) ?? 0 } : undefined,
       bold: yes(e.bold), italic: yes(e.italic), underline: yes(e.underline), strike: yes(e.strike), align: one(e.align, ['left', 'center', 'right']), locked: yes(e.locked),
       tags: list(e.tags, 50).flatMap((t) => str(t, 60) ?? []),

@@ -1,4 +1,5 @@
 /** Drawing shared by the board and the endless wall. */
+import { HEART } from './icons';
 import { getImage, tierFor } from './images';
 import { clock, isPdf, isVideo, tubeOf } from './poster';
 import { FONT } from './geometry';
@@ -42,6 +43,28 @@ function paintLost(c: Pen, x: number, y: number, k: number) {
   c.arc(x + 13 / k, y + 13 / k, 5 / k, 0, Math.PI * 2);
   c.fillStyle = '#ff8a1f';
   c.fill();
+}
+
+let heart: Path2D | null = null;
+/** How big a heart's round ground is, and how far from the picture's corner. */
+export const HEART_AT = { size: 30, in: 8 };
+/** That it's liked, at the top right: always the same size on screen, and in the same place as the button under the mouse. */
+export function paintHeart(c: Pen, x: number, y: number, w: number, k: number) {
+  if (w * k < 56) return;
+  const r = HEART_AT.size / 2;
+  c.save();
+  c.translate(x + w, y);
+  c.scale(1 / k, 1 / k);
+  c.translate(-HEART_AT.in - r, HEART_AT.in + r);
+  c.fillStyle = 'rgba(0,0,0,.6)';
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#fff';
+  c.scale(18 / 960, 18 / 960);
+  c.translate(-480, 480);
+  c.fill((heart ??= new Path2D(HEART)));
+  c.restore();
 }
 
 /** What says that it's a PDF or a video: always the same size on screen. */

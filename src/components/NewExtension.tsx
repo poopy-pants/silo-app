@@ -21,7 +21,7 @@ export const StoreButtons = ({ then }: { then?: () => void }) => (
 
 export function NewExtension() {
   const [open, setOpen] = useState(false);
-  const free = useStore((s) => s.ready && s.info?.mode === 'normal' && !s.confirm && !s.configuring && !s.managing && s.tour === null && !s.fromBrowser && !s.zen), clips = useStudio((s) => s.clips);
+  const free = useStore((s) => s.ready && s.info?.mode === 'normal' && !s.confirm && !s.configuring && !s.managing && s.tour === null && !s.fromBrowser && !s.zen && !s.preview), clips = useStudio((s) => s.clips || !!s.viewing || !!s.stack || !!s.writing); // nor over a picture, a stack or a document
   const calm = free && !clips;
   useEffect(() => {
     if (!inStores() || told() || !calm || open) return;

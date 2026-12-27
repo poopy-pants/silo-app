@@ -2,6 +2,7 @@
 import type { Item } from '../types';
 import { Stack as StackIcon, Bold, CalendarDays, GripVertical, Heading, Italic, List, ListChecks, Plus, Strikethrough, Trash2 } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { backend } from '../backend';
 import { useStore } from '../store';
 import { clock, isGif, isPdf, isVideo } from '../poster';
@@ -9,7 +10,7 @@ import { colourName } from '../colours';
 import { ICONS, type IconName } from './icons';
 import { mdToHtml } from './markdown';
 import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, FOLDER_COLORS, HEAD, inkVar, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
-import { look as theme } from '../look';
+import { useSize } from '../components/bits';
 import { DatePicker } from './DatePicker';
 import { Frame, Ink, MindMap, Table } from './extra';
 import { look, lost, pictureOf, useLooking } from './links';
@@ -89,8 +90,25 @@ function Writing({ value, place, onDone, className, style, single, taRef, onValu
 }
 export const doneEditing = () => useStudio.setState({ editing: null });
 
-/** While writing a note: bold, italic, struck, a heading, a list, tick boxes; written as Markdown. */
-function NoteFormat({ ta, set }: { ta: React.MutableRefObject<HTMLTextAreaElement | null>; set: React.MutableRefObject<((v: string) => void) | null> }) {
+/** While writing a note: bold, italic, struck, a heading, a list, tick boxes; written as Markdown. Over the canvas rather than on it, where the menu of what's chosen is, so it's the same size however far you're zoomed. */
+function NoteFormat({ note, ta, set }: { note: React.RefObject<HTMLDivElement | null>;  ta: React.MutableRefObject<HTMLTextAreaElement | null>; set: React.MutableRefObject<((v: string) => void) | null> }) {
+  const bar = useRef<HTMLDivElement>(null), stage = document.querySelector('[data-studio-stage]');
+  useStudio((s) => s.cam); useSize(); // it goes along with the note
+  const place = () => {
+    const el = bar.current, n = note.current?.closest('[data-el]')?.getBoundingClientRect(), b = stage?.getBoundingClientRect();
+    if (!el || !n || !b) return;
+    const half = el.offsetWidth / 2, top = n.top - b.top, below = top < 120;
+    el.style.left = `${Math.max(half + 92, Math.min(n.left - b.left + n.width / 2, b.width - half - 12))}px`;
+    el.style.top = `${below ? Math.max(62, Math.min(n.bottom - b.top + 14, b.height - 150)) : top - 62}px`;
+  };
+  useLayoutEffect(place);
+  useEffect(() => { // under the note, it moves down as the note grows
+    const el = note.current?.closest('[data-el]');
+    if (!el) return;
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const put = (next: string, a: number, b: number) => {
     set.current?.(next);
     requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.selectionStart = a; el.selectionEnd = b; } });
@@ -107,17 +125,19 @@ function NoteFormat({ ta, set }: { ta: React.MutableRefObject<HTMLTextAreaElemen
     put(value.slice(0, a) + body + value.slice(selectionEnd), a, a + body.length);
   };
   const B = ({ t, on, children }: { t: string; on: () => void; children: React.ReactNode }) => (
-    <button title={t} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={on} className="grid size-7 place-items-center rounded-full text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">{children}</button>
+    <button title={t} onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={on} className="grid size-9 place-items-center rounded-full text-(--s-soft) transition-colors hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)">{children}</button>
   );
-  return (
-    <div data-on={theme.light ? 'light' : 'dark'} className="absolute -top-11 left-0 z-10 flex items-center rounded-item bg-(--s-panel) p-0.5 shadow-(--s-float)" onPointerDown={stop} onMouseDown={(e) => e.preventDefault()}>
-      <B t="Bold (**)" on={() => wrap('**')}><Bold size={14} /></B>
-      <B t="Italic (*)" on={() => wrap('*')}><Italic size={14} /></B>
-      <B t="Strikethrough (~~)" on={() => wrap('~~')}><Strikethrough size={14} /></B>
-      <B t="Heading (#)" on={() => lines('# ')}><Heading size={14} /></B>
-      <B t="List (-)" on={() => lines('- ')}><List size={14} /></B>
-      <B t="Tick boxes (- [ ])" on={() => lines('- [ ] ')}><ListChecks size={14} /></B>
-    </div>
+  if (!stage) return null;
+  return createPortal(
+    <div ref={bar} data-note-format className="absolute z-[25] flex w-max items-center gap-0.5 rounded-full bg-(--s-panel) px-2 py-1.5 shadow-(--s-float) [transform:translate3d(-50%,0,0)] [will-change:transform]" onPointerDown={stop} onDoubleClick={stop} onClick={stop} onContextMenu={stop} onMouseDown={(e) => e.preventDefault()}>
+      <B t="Bold (**)" on={() => wrap('**')}><Bold size={16} strokeWidth={1.8} /></B>
+      <B t="Italic (*)" on={() => wrap('*')}><Italic size={16} strokeWidth={1.8} /></B>
+      <B t="Strikethrough (~~)" on={() => wrap('~~')}><Strikethrough size={16} strokeWidth={1.8} /></B>
+      <B t="Heading (#)" on={() => lines('# ')}><Heading size={16} strokeWidth={1.8} /></B>
+      <B t="List (-)" on={() => lines('- ')}><List size={16} strokeWidth={1.8} /></B>
+      <B t="Tick boxes (- [ ])" on={() => lines('- [ ] ')}><ListChecks size={16} strokeWidth={1.8} /></B>
+    </div>,
+    stage,
   );
 }
 
@@ -128,7 +148,7 @@ function Note({ e, editing }: { e: El; editing: boolean }) {
     <div ref={ref} className="relative px-4 py-3.5 text-title leading-[1.5]" style={{ color: !e.color || e.color === NOTE_COLORS[0] ? 'var(--s-ink)' : '#2b2a29' }}>
       {editing ? (
         <>
-          <NoteFormat ta={ta} set={set} />
+          <NoteFormat note={ref} ta={ta} set={set} />
           <Writing taRef={ta} onValue={(s) => { set.current = s; }} value={e.text ?? ''} place="Write something…" onDone={(v) => { if (v !== (e.text ?? '')) patch([e.id], { text: v }); doneEditing(); }} />
         </>
       ) : (

@@ -1,16 +1,17 @@
-/** The library as a wall: every picture in endless repeating rows. Still until it's touched. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+/** Pictures as a wall: every one of them in endless repeating rows. Still until it's touched. The library is one, and so is an open stack. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Layer, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
 import { cameraFor, freeArea, listenWheel, Speed, stage } from '../camera';
+import { Heart } from '../icons';
 import { onImage } from '../images';
 import { frames, spring } from '../motion';
 import { aloft, around, type Near } from '../flight';
-import { cornerAt, paintTile } from '../paint';
+import { cornerAt, HEART_AT, paintHeart, paintTile } from '../paint';
 import { lively } from '../poster';
 import { RULES } from '../rules';
-import { openImage, shownItems, useStore } from '../store';
-import type { Rect } from '../types';
+import { openImage, setFavorite, shownItems, useStore } from '../store';
+import type { Item, Rect } from '../types';
 import { planWall, type WallTile } from '../wall';
 import { useSize } from './bits';
 import { Hovering } from './Media';
@@ -18,14 +19,43 @@ import { openItemMenu, openTrashMenu } from './menus';
 
 const H = RULES.wallRow;
 
+/** The library's. */
 export function Wall() {
-  const items = useStore(shownItems);
   const view = useStore((s) => s.view);
+  return <WallOf items={useStore(shownItems)} name={view} menu={(x, y, hit) => { if (hit) openItemMenu(x, y, [hit.id]); else if (view === 'trash') openTrashMenu(x, y); }} />;
+}
+
+/** The heart on the picture under the mouse: goes along with it, and likes it. */
+function HeartOn({ id, where }: { id: string; where: () => Rect }) {
+  const el = useRef<HTMLButtonElement>(null), asks = useRef(where), liked = useStore((s) => !!s.items[id]?.favorite);
+  asks.current = where;
+  useLayoutEffect(() => {
+    let f = 0;
+    const step = () => {
+      const r = asks.current(), { size, in: inset } = HEART_AT;
+      if (el.current) Object.assign(el.current.style, { transform: `translate(${r.x + r.w - inset - size}px, ${r.y + inset}px)`, visibility: r.w < 56 ? 'hidden' : '' });
+      f = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(f);
+  }, []);
+  return (
+    <button ref={el} data-heart aria-pressed={liked} title={liked ? 'Liked (L)' : 'Like (L)'} aria-label={liked ? 'Unlike' : 'Like'} style={{ width: HEART_AT.size, height: HEART_AT.size }}
+      onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setFavorite([id], !liked); }}
+      className="absolute left-0 top-0 z-[2] grid place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"><Heart size={18 / 1.12} fill={liked ? 'currentColor' : 'none'} /></button>
+  );
+}
+
+/** `name` is what its place is remembered by. `hearts`: they can be liked right here, and what's liked shows it. `open`: what a click does instead of opening it as the library does. */
+export function WallOf({ items: given, name, hearts, open, menu }: { items: Item[]; name: string; hearts?: boolean; open?: (id: string) => void; menu?: (x: number, y: number, hit?: Near) => void }) {
+  // laid out anew only for other pictures or other shapes: liking or tagging one moves nothing
+  const shape = given.map((i) => `${i.id}|${i.w}|${i.h}|${i.colors}`).join();
+  const items = useMemo(() => given, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   const G = useStore((s) => s.settings).gap;
   const size = useSize();
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<Konva.Layer>(null);
-  const cam = useMemo(() => Object.assign(cameraFor(`${view}|wall`), { min: RULES.wallZoomMin }), [view]);
+  const cam = useMemo(() => Object.assign(cameraFor(`${name}|wall`), { min: RULES.wallZoomMin }), [name]);
 
   const plan = useMemo(() => planWall(items, H, G), [items, G]);
   const latest = useRef(plan);
@@ -60,6 +90,7 @@ export function Wall() {
   const under = useRef<string | null>(null);
   const all = useStore((s) => s.items);
   const opened = useStore((s) => !!s.preview);
+  const [on, setOn] = useState<{ id: string; key: string; r: Rect } | null>(null); // what's under the mouse, for its heart
   const [over, setOver] = useState<{ id: string; key: string; r: Rect } | null>(null); // a PDF, video or GIF under the mouse
   const hot = useRef(new Map<string, { v: number; s: number }>());
   const motion = useMemo(() => frames((dt) => {
@@ -78,7 +109,9 @@ export function Wall() {
     const hit = e && !stage.gestureActive ? at(e.clientX, e.clientY) : undefined, key = hit?.key ?? null;
     if (key === under.current) return;
     under.current = key;
-    setOver(hit && lively(all[hit.id]) ? { id: hit.id, key: hit.key, r: { x: (hit.box.x - cam.x) / cam.k, y: (hit.box.y - cam.y) / cam.k, w: hit.box.w / cam.k, h: hit.box.h / cam.k } } : null);
+    const now = hit ? { id: hit.id, key: hit.key, r: { x: (hit.box.x - cam.x) / cam.k, y: (hit.box.y - cam.y) / cam.k, w: hit.box.w / cam.k, h: hit.box.h / cam.k } } : null;
+    if (hearts) setOn(now);
+    setOver(now && lively(all[now.id]) ? now : null);
     if (key && !hot.current.has(key)) hot.current.set(key, { v: 0, s: 0 });
     motion.wake();
   };
@@ -94,6 +127,14 @@ export function Wall() {
     const off = [cam.on(redraw), onImage(redraw), listenWheel(box.current!, () => cam)];
     return () => { off.forEach((f) => f()); stage.cam = null; };
   }, [cam]);
+
+  /** Where one is on screen, as much bigger as it is under the mouse. */
+  const grown = ({ r, key }: { r: Rect; key: string }): Rect => {
+    const g = RULES.hoverGrow * (hot.current.get(key)?.v ?? 0), k = cam.k;
+    return { x: (r.x - r.w * g) * k + cam.x, y: (r.y - r.h * g) * k + cam.y, w: r.w * (1 + 2 * g) * k, h: r.h * (1 + 2 * g) * k };
+  };
+  // other pictures now: what was under the mouse may not be there any more
+  useEffect(() => { under.current = null; setOn(null); setOver(null); }, [plan]);
 
   const down = (e: React.PointerEvent) => {
     if (e.button === 2) return;
@@ -116,6 +157,7 @@ export function Wall() {
       if (moved > 4 || !still) { const v = speed.get(); return cam.glide(v.x, v.y); }
       const hit = at(u.clientX, u.clientY);
       if (!hit) return;
+      if (open) return open(hit.id);
       const opened = [hit, ...around(hit.key, hit.box, near({ x: 0, y: 0, w: innerWidth, h: innerHeight }, 0))];
       openImage(hit.id, hit.box, {
         key: hit.key, near: opened.slice(1), redraw: stage.redraw,
@@ -135,7 +177,7 @@ export function Wall() {
       onPointerMove={hover}
       onPointerLeave={() => hover(null)}
       onMouseDown={(e) => e.preventDefault()}
-      onContextMenu={(e) => { e.preventDefault(); const hit = at(e.clientX, e.clientY); if (hit) openItemMenu(e.clientX, e.clientY, [hit.id]); else if (view === 'trash') openTrashMenu(e.clientX, e.clientY); }}
+      onContextMenu={(e) => { e.preventDefault(); menu?.(e.clientX, e.clientY, at(e.clientX, e.clientY)); }}
     >
       <Stage width={size.w} height={size.h} listening={false}>
         <Layer ref={layer} listening={false}>
@@ -156,9 +198,10 @@ export function Wall() {
                   if (aloft.size && aloft.has(`${r}|${x}`)) return;
                   const round = cornerAt(RULES.wallCorner, t.w, H, k);
                   const lit = hot.current.size ? hot.current.get(`${r}|${x}`)?.v ?? 0 : 0;
-                  if (!lit) return paintTile(c, t.i, x, y, t.w, H, k, round);
+                  const i = all[t.i.id] ?? t.i, tile = (x: number, y: number, w: number, h: number) => { paintTile(c, i, x, y, w, h, k, round); if (hearts && i.favorite) paintHeart(c, x, y, w, k); };
+                  if (!lit) return tile(x, y, t.w, H);
                   const m = RULES.hoverGrow * lit, mx = t.w * m, my = H * m;
-                  later.push(() => paintTile(c, t.i, x - mx, y - my, t.w + 2 * mx, H + 2 * my, k, round));
+                  later.push(() => tile(x - mx, y - my, t.w + 2 * mx, H + 2 * my));
                 });
               }
               later.forEach((f) => f());
@@ -167,10 +210,8 @@ export function Wall() {
           />
         </Layer>
       </Stage>
-      {over && !opened && all[over.id] && !all[over.id].missing && <Hovering key={over.key} item={all[over.id]} where={() => {
-        const { r, key } = over, g = RULES.hoverGrow * (hot.current.get(key)?.v ?? 0), k = cam.k, w = r.w * (1 + 2 * g), h = r.h * (1 + 2 * g);
-        return { x: (r.x - r.w * g) * k + cam.x, y: (r.y - r.h * g) * k + cam.y, w: w * k, h: h * k, r: cornerAt(RULES.wallCorner, r.w, r.h, k) * k };
-      }} />}
+      {over && !opened && all[over.id] && !all[over.id].missing && <Hovering key={over.key} item={all[over.id]} where={() => ({ ...grown(over), r: cornerAt(RULES.wallCorner, over.r.w, over.r.h, cam.k) * cam.k })} />}
+      {on && hearts && all[on.id] && <HeartOn key={on.key} id={on.id} where={() => grown(on)} />}
     </div>
   );
 }
