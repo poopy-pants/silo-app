@@ -5,7 +5,7 @@ import { Group as KGroup, Layer, Rect as KRect, Shape, Stage, Text as KText } fr
 import { cameraFor, fitRect, freeArea, listenWheel, Speed, stage, useCam, type Camera } from '../camera';
 import { Carry } from '../carry';
 import { clamp, docBounds, FONT, grow, inside, overlaps, textRect, uid } from '../geometry';
-import { onImage } from '../images';
+import { newDrawing, onImage } from '../images';
 import { ink, look } from '../look';
 import { aloft, around, type Near } from '../flight';
 import { chase, frames, resting, spring, sway, upright, type Moving, type Sway } from '../motion';
@@ -427,6 +427,7 @@ export function Board() {
                 listening={false}
                 perfectDrawEnabled={false}
                 sceneFunc={(kc) => {
+                  newDrawing();
                   const c = kc._context as CanvasRenderingContext2D;
                   const v = grow(cam.view(), 8 / cam.k), k = cam.k;
                   // what's held is on top

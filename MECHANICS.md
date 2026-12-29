@@ -38,12 +38,15 @@ Sources: **spec** = the person's written request · **person** = what they added
 |---|---|---|
 | Zoom range | 0.1x to 4x | spec 4 |
 | Full-size image used above | 1.2x zoom (or when drawn larger than its thumbnail) | spec 4 |
+| Between the thumbnail and the original | a 1280 px copy; the original only when an image shows larger than about 1470 px | estimate |
+| Images kept ready on the canvases | 4000 tiny, 400 thumbnails, 100 at 1280 px, 24 originals; what is on screen is never dropped to make room, or images in view would load over and over and flicker | person (flicker) |
 | Glide after letting go of a pan | 150 ms ease-out | person |
 | Zoom | Cmd (Mac) or Ctrl (Windows) + mouse wheel: canvas, wall, grid and full screen; smooth, centred on the cursor | person |
 | Grid thumbnail size | 40 to 480 px | estimated |
 | Full-screen zoom | 1x to 8x | estimated |
 | Full screen from the canvas | zooms and moves like the library's: Cmd/Ctrl + wheel, pinch, Cmd/Ctrl with + - 0, dragging, and the button at the bottom right for actual size or fit; the colours beside it make room while zoomed in | person |
 | A new note | a square, 220 px, that gets taller as its words need it | person (square), size estimated |
+| Silo's icon | Midnight; Daylight, Black and White can be picked in Settings, Appearance. It changes in the Dock or the taskbar while Silo is open; Finder, and the Dock once it's closed, keep Midnight | person |
 | Menus over an element | the same size on screen at any zoom; the writing menu of a note is in the same place as the one for what's chosen | person |
 | An open stack as a wall | the same endless wall as the library's, in place of side by side; each stack remembers which. For going through a mood board with a client on this screen | person |
 | Liking in an open stack | the heart at a picture's top right, or L; the same likes as the library's; Liked at the top shows only those, on the wall, side by side and in full screen | person |

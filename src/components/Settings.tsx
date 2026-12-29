@@ -11,6 +11,10 @@ import { ACCENTS, isOwn, type Accent } from '../look';
 import { DEFAULTS, type Settings } from '../settings';
 import { archive, askRemoveBoard, configure, findLibrary, inView, oops, say, setAccent, setting, startTour, switchLibrary, useStore } from '../store';
 import type { Board } from '../types';
+import black from '../assets/icons/black.png';
+import daylight from '../assets/icons/daylight.png';
+import midnight from '../assets/icons/midnight.png';
+import white from '../assets/icons/white.png';
 import { AssistantsPage } from './Assistants';
 import { TagsPage } from './TagsPage';
 import { FromImage } from './Theme';
@@ -24,6 +28,8 @@ import { CanvasKeys, useCanvasCards, Workspaces } from './CanvasSettings';
 export interface RowDef { label: string; hint?: string; control: ReactNode; words?: string; reset?: () => void }
 interface CardDef { title?: string; note?: string; rows: RowDef[] }
 interface Page { id: string; label: string; icon: ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; group?: string; cards?: CardDef[]; body?: ReactNode }
+
+const APP_ICONS: [Settings['icon'], string, string][] = [['midnight', 'Midnight', midnight], ['daylight', 'Daylight', daylight], ['black', 'Black', black], ['white', 'White', white]];
 
 // ---------------------------------------------------------------- controls
 
@@ -255,7 +261,12 @@ function usePages(): Page[] {
             <input type="color" aria-label="Any colour" value={isOwn(accent) ? accent : accent === 'neutral' ? '#5b7fa6' : ACCENTS[accent].accent} onChange={(e) => setAccent(e.target.value as Accent)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
           </label>
         </span>
-      ) }, { label: 'From an image', hint: 'Matches Silo to the colours in a picture.', words: 'theme palette photo match material', reset: st.palette.length ? () => { if (st.palette.includes(accent)) setAccent('neutral'); setting({ palette: [] }); } : undefined, control: <FromImage /> } as RowDef, ...(accent !== 'neutral' ? [flip('Tint the backgrounds', 'tint', 'Off: the colour only shows on highlights, like switches and what’s chosen.')] : [])] },
+      ) }, { label: 'From an image', hint: 'Matches Silo to the colours in a picture.', words: 'theme palette photo match material', reset: st.palette.length ? () => { if (st.palette.includes(accent)) setAccent('neutral'); setting({ palette: [] }); } : undefined, control: <FromImage /> } as RowDef, ...(accent !== 'neutral' ? [flip('Tint the backgrounds', 'tint', 'Off: the colour only shows on highlights, like switches and what’s chosen.')] : []),
+        { label: 'App icon', hint: `Shows ${isMac ? 'in the Dock' : 'in the taskbar'} while Silo is open. Closed, it goes back to Midnight.`, words: 'logo dock taskbar light dark midnight daylight black white', reset: back('icon'), control: (
+          <span role="group" aria-label="App icon" className="flex items-center gap-2">
+            {APP_ICONS.map(([id, name, src]) => <button key={id} data-app-icon={id} title={name} aria-label={name} aria-pressed={st.icon === id} onClick={() => setting({ icon: id })} className="rounded-[12px]" style={{ boxShadow: st.icon === id ? 'var(--picked)' : undefined }}><img src={src} alt="" draggable={false} className="size-11" /></button>)}
+          </span>
+        ) }] },
       { title: 'Images in the library', note: 'Spacing is for Grid and Wall. Names, sizes and hearts show in Grid.', rows: [
         { label: 'Grid layout', reset: layout !== 'masonry' ? () => useStore.setState({ gridLayout: 'masonry' }) : undefined, control: <Choice label="Grid layout" value={layout} set={(gridLayout) => useStore.setState({ gridLayout })} options={[['rows', 'Rows'], ['masonry', 'Columns'], ['square', 'Squares']]} /> },
         { label: 'Corner radius', words: 'rounded-[4px]', reset: back('corner'), control: <Slider label="Corner radius" value={st.corner} most={24} set={(corner) => setting({ corner })} /> },

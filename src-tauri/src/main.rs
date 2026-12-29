@@ -702,6 +702,49 @@ fn sample_colour(handle: AppHandle) -> Res<Option<String>> {
     }
 }
 
+/// Silo's icon in the Dock or the taskbar while it's open. Any name but these puts back the one it came with.
+#[tauri::command]
+fn set_icon(handle: AppHandle, icon: String) -> Res<()> {
+    let picture: Option<&'static [u8]> = match icon.as_str() {
+        "daylight" => Some(include_bytes!("../icons/choices/daylight.png")),
+        "black" => Some(include_bytes!("../icons/choices/black.png")),
+        "white" => Some(include_bytes!("../icons/choices/white.png")),
+        // a test copy isn't a proper app, so it has no icon of its own to go back to: macOS would show a plain block
+        #[cfg(debug_assertions)]
+        _ => Some(include_bytes!("../icons/source.png")),
+        #[cfg(not(debug_assertions))]
+        _ => None,
+    };
+    #[cfg(target_os = "macos")]
+    {
+        handle.run_on_main_thread(move || {
+            use objc2::{AllocAnyThread, MainThreadMarker};
+            use objc2_app_kit::{NSApplication, NSImage};
+            use objc2_foundation::NSData;
+            let Some(main) = MainThreadMarker::new() else { return };
+            let image = picture.and_then(|p| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(p)));
+            unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(image.as_deref()) };
+        }).map_err(err)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let image = match picture {
+            Some(p) => {
+                let i = image::load_from_memory(p).map_err(err)?.into_rgba8();
+                let (w, h) = i.dimensions();
+                Some(tauri::image::Image::new_owned(i.into_raw(), w, h))
+            }
+            None => handle.default_window_icon().cloned(),
+        };
+        if let Some(image) = image {
+            for w in handle.webview_windows().values() {
+                w.set_icon(image.clone()).map_err(err)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Words for what's in a picture, of which the interface makes tags.
 #[tauri::command(async)]
 fn recognise(app: State<App>, id: String) -> Res<Vec<String>> {
@@ -1480,7 +1523,7 @@ fn main() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, read_words, sample_colour, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
+            init, assistants, set_assistants, set_tag_guide, connect_claude, reload, list_items, open_library, create_library, create_library_at, rename_library, forget_library, delete_library, library_counts, import_paths, import_bytes, import_part, import_parts, set_poster, missing, find_file, recognise, read_words, sample_colour, set_icon, check_update, install_update, save_order, import_web, dragged_web, fingerprints, check_site, paste_clipboard, link_folder, unlink_folder,
             update_items, crop_item, delete_items, old_trash, show_library, save_board, upsert_board, delete_board, upsert_smart, delete_smart, reveal, open_web, pick_images,
             pick_folder, export_items, save_export, take_screenshot, finish_self_test, take_browser_sends, studio_read, studio_write, studio_versions, studio_version, studio_keep, studio_thin, studio_set_aside, link_preview, take_opened, read_opened, keep_link_pic, list_clips, read_clip, drop_clip, fetch_picture
         ])

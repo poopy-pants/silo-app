@@ -131,6 +131,8 @@ export interface Backend {
   showLibrary(): Promise<void>;
   /** for the parts of the window the system draws */
   setTheme(theme: 'dark' | 'light'): void;
+  /** the app's icon while it's open */
+  setIcon(icon: string): void;
   /** the window over the whole screen, or as it was; gives back whether it was over it already */
   fullscreen(on: boolean): Promise<boolean>;
   onFullscreen(cb: (full: boolean) => void): void;
@@ -263,6 +265,7 @@ const desktop: Backend = {
   onSettings: (cb) => void listen('settings', () => cb()),
   showLibrary: () => invoke('show_library'),
   setTheme: (theme) => void getCurrentWindow().setTheme(theme).catch(() => {}),
+  setIcon: (icon) => void invoke('set_icon', { icon }).catch(() => {}),
   fullscreen: async (on) => { try { const w = getCurrentWindow(), was = await w.isFullscreen(); if (was !== on) await w.setFullscreen(on); return was; } catch { return false; } },
   onFullscreen: (cb) => { const w = getCurrentWindow(); void w.onResized(() => void w.isFullscreen().then(cb).catch(() => {})).catch(() => {}); },
   screenshotReady: () => invoke('take_screenshot'),
@@ -583,6 +586,7 @@ function browser(): Backend {
     onSettings: () => {},
     showLibrary: async () => {},
     setTheme: () => {},
+    setIcon: () => {},
     fullscreen: async (on) => { const was = !!document.fullscreenElement; try { if (on && !was) await document.documentElement.requestFullscreen(); if (!on && was) await document.exitFullscreen(); } catch { /* the browser said no */ } return was; },
     onFullscreen: (cb) => document.addEventListener('fullscreenchange', () => cb(!!document.fullscreenElement)),
     screenshotReady: async () => { if (inApp) await invoke('take_screenshot'); },

@@ -4,7 +4,7 @@ import { Layer, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
 import { cameraFor, freeArea, listenWheel, Speed, stage } from '../camera';
 import { Heart } from '../icons';
-import { onImage } from '../images';
+import { newDrawing, onImage } from '../images';
 import { frames, spring } from '../motion';
 import { aloft, around, type Near } from '../flight';
 import { cornerAt, HEART_AT, paintHeart, paintTile } from '../paint';
@@ -185,6 +185,7 @@ export function WallOf({ items: given, name, hearts, open, menu }: { items: Item
             listening={false}
             sceneFunc={(kc) => {
               if (!items.length) return;
+              newDrawing();
               const c = kc._context as CanvasRenderingContext2D;
               const v = cam.view(), k = cam.k;
               const x1 = v.x + v.w, y1 = v.y + v.h;

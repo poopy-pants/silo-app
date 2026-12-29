@@ -7,6 +7,8 @@ import { RULES } from './rules';
 export interface Settings {
   /** `oled`: black, which those screens don't light up at all */
   theme: 'dark' | 'light' | 'oled';
+  /** Silo's own icon in the Dock or the taskbar, while it's open */
+  icon: 'midnight' | 'daylight' | 'black' | 'white';
   /** the backgrounds take a tint of the app's colour too, not only the highlights */
   tint: boolean;
   /** the colours of the picture the app's colour was last taken from */
@@ -57,12 +59,13 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  theme: 'dark', tint: true, palette: [],
+  theme: 'dark', icon: 'midnight', tint: true, palette: [],
   oneClick: true, openAt: 'fit', wiggle: true, calm: false, keepMode: true, keepScroll: false, scrollZoom: true, infoOnlyOpen: false,
   corner: 7, gap: 8, roundFull: true, backdrop: true, likes: true, names: false, sizes: false, bar: 'blur', gifs: 'hover',
   hidden: [], archived: [], duplicates: 'ask', purge: 0, askTrash: false, offBoard: true, readWords: true, switchLook: 'words', switchIcons: false, binOriginals: true, updates: true, browserBoard: 'ask', keys: {},
 };
 
+let worn: Settings['icon'] = 'midnight'; // the one it comes with needs no changing
 export function applySettings(s: Settings) {
   feel.calm = s.calm;
   feel.wiggle = s.wiggle;
@@ -77,4 +80,5 @@ export function applySettings(s: Settings) {
   look.tint = s.tint;
   applyAccent();
   backend.setTheme(s.theme === 'light' ? 'light' : 'dark');
+  if (s.icon !== worn) backend.setIcon((worn = s.icon));
 }
