@@ -9,6 +9,7 @@ import { EyeOff, Search as Glass, Tag, X } from '../icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { colourName } from '../colours';
+import { shownAs } from './codes';
 import { cleanTag, fuzzy } from '../components/tags';
 import { useStore } from '../store';
 import type { Item } from '../types';
@@ -34,7 +35,7 @@ const topicsOf = (t: Topic): string[] => [t.text, ...t.kids.flatMap(topicsOf)];
 export function wordsOf(e: El, items: Record<string, Item>) {
   const item = e.item ? items[e.item] : undefined;
   const label = e.kind === 'image' ? (e.caption || item?.name || 'Picture')
-    : e.kind === 'swatch' ? `${e.text || colourName(e.color ?? '#000')} ${(e.color ?? '').toUpperCase()}`
+    : e.kind === 'swatch' ? `${e.text || colourName(e.color ?? '#000')} ${(e.color ?? '').toUpperCase()}${e.code && e.code !== 'hex' ? ` ${shownAs(e.color ?? '', e.code)}` : ''}`
     : e.kind === 'todo' ? (e.title || 'To-do list') : e.kind === 'grid' ? (e.title || 'Grid')
     : e.kind === 'mind' ? (e.node?.text || 'Mind map') : e.kind === 'table' ? (e.rows?.[0]?.filter(Boolean).join(' · ') || 'Table')
     : (e.text || e.title || NAME[e.kind] || '').split('\n')[0].replace(/^#+\s*/, '');

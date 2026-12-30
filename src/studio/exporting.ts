@@ -4,7 +4,7 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { arrowBox } from './arrows';
 import { onFrame } from './Canvas';
-import { holds, overlap, placed, union, type Doc, type Rect } from './model';
+import { insides, overlap, placed, union, type Doc, type Rect } from './model';
 import { useStudio } from './state';
 
 const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -42,7 +42,7 @@ export function wholeArea(doc: Doc, space: string): Area | null {
 }
 /** A grid brings what's in it. */
 function withInsides(doc: Doc, a: Area): Area {
-  for (const x of [...a.ids]) for (const c of holds(doc.els[x]) ? doc.els[x].order ?? [] : []) a.ids.add(c);
+  for (const x of [...a.ids]) for (const c of insides(doc.els, x)) a.ids.add(c);
   for (const e of Object.values(doc.els)) {
     if (e.kind !== 'arrow' || a.ids.has(e.id)) continue;
     const ends = [e.from?.el, e.to?.el].filter(Boolean) as string[];

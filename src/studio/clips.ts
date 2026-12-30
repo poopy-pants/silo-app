@@ -156,7 +156,7 @@ async function making(t: Clip, at: Spot): Promise<Put | null> {
     const e = { ...fresh(kind, s.space, 0, 0, topZ(doc, s.space)), ...extra };
     return place({ ...e, x: Math.round(at.x - e.w / 2), y: Math.round(at.y - e.h / 2) }, at, doc);
   };
-  if (t.kind === 'colour') return make('swatch', { color: t.hex });
+  if (t.kind === 'colour') return make('swatch', { color: t.hex, code: s.canvas.code });
   if (t.kind === 'text') return make('note', { text: t.text, color: s.canvas.noteColor, w: t.text!.length > 220 ? 320 : 220 });
   if (t.kind === 'link') return make('link', { url: t.page, text: t.title, ...(s.canvas.linkPics ? {} : { pic: false }) });
   const item = await itemOf(t.id);

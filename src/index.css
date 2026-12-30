@@ -233,6 +233,11 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 4px; height
 /* a caption hangs under its picture, so its shadow falls only down and to the sides of it */
 .caption-bar.top-full::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: var(--s-drop); clip-path: inset(0 -32px -40px -32px); }
 /* a stack of pictures: each a little askew, and further apart under the pointer */
+/* words in a grid that don't all fit scroll, and fade out where there's more */
+[data-fits].cut { overflow-y: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 var(--gone, 0px), #000 calc(100% - var(--more, 0px)), transparent); mask-image: linear-gradient(transparent, #000 var(--gone, 0px), #000 calc(100% - var(--more, 0px)), transparent); }
+[data-fits].cut::-webkit-scrollbar { display: none; }
+/* ⌥-dragging on the canvas: what's under the hand is a copy */
+.copying, .copying * { cursor: copy !important; }
 .stack-pic { transform: translate(-50%, -50%) translate(calc(var(--dx) * var(--fan, 1)), calc(var(--dy) * var(--fan, 1))) rotate(calc(var(--a) * var(--fan, 1))); transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.2, 1); }
 [data-kind='stack']:hover .stack-pic, [data-kind='stack'][data-onto] .stack-pic { --fan: 1.7; }
 [data-ring='chosen'] .cap-ring { display: block; box-shadow: 0 0 0 calc(var(--o, 1px) * 1.5) var(--s-outline); }

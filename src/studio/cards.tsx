@@ -7,14 +7,15 @@ import { backend } from '../backend';
 import { useStore } from '../store';
 import { clock, isGif, isPdf, isVideo } from '../poster';
 import { colourName } from '../colours';
+import { readColour, shownAs } from './codes';
 import { ICONS, type IconName } from './icons';
 import { mdToHtml } from './markdown';
-import { asHex, asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, FOLDER_COLORS, HEAD, inkVar, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
+import { asUrl, cellOf, countIn, FONTS, gapOf, LINK_COLORS, linkTitle, FOLDER_COLORS, HEAD, inkVar, NOTE_COLORS, uid, wordsIn, type El, type Rect, type Task } from './model';
 import { useSize } from '../components/bits';
 import { DatePicker } from './DatePicker';
 import { Frame, Ink, MindMap, Table } from './extra';
 import { look, lost, pictureOf, useLooking } from './links';
-import { fitInGrid, patch, quiet, remove, rename, useStudio } from './state';
+import { arriving, fitInGrid, patch, quiet, remove, rename, useStudio } from './state';
 
 /** A lighter card for words: its own colours for the words on it. */
 export const LIFT = {
@@ -26,20 +27,65 @@ const inOwn = (color: string) => { const ink = inkOn(color); return { background
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-/** Grows a box to fit what's written in it; a text fits its words exactly. */
-export function useFit(e: El, exact: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
+/** In a grid: as small as the words may get to fit, a little at a time. What still doesn't fit fades out at the edge, and scrolls. */
+function squeeze(el: HTMLElement, box: HTMLElement, room: number, least: number) {
+  let z = 1;
+  for (;;) {
+    el.style.width = z < 1 ? `${100 / z}%` : '';
+    el.style.transform = z < 1 ? `scale(${z})` : '';
+    if (el.offsetHeight * z <= room + 1 || z <= least) break;
+    z = Math.max(least, z - 0.05);
+  }
+  el.style.transformOrigin = '0 0';
+  // drawn smaller it still stands in its full height: without that, it would scroll on into nothing
+  el.style.marginBottom = z < 1 ? `${-Math.floor(el.offsetHeight * (1 - z))}px` : '';
+  box.classList.toggle('cut', el.offsetHeight * z > room + 1);
+  hint(box);
+}
+/** Words that go on past the edge fade there, at the bottom and, once it's been scrolled, at the top. */
+function hint(box: HTMLElement) {
+  const cut = box.classList.contains('cut'), left = box.scrollHeight - box.clientHeight - box.scrollTop;
+  box.style.setProperty('--more', cut && left > 2 ? '28px' : '0px');
+  box.style.setProperty('--gone', cut && box.scrollTop > 2 ? '20px' : '0px');
+}
+
+/**
+ * Grows a box to fit what's written in it; a text fits its words exactly. In a grid the size it's been given stays:
+ * there the words fit themselves to it, no smaller than `least` of their size. Only when it's new there, or while more
+ * is being written in it, does it take the rows it needs.
+ */
+export function useFit(e: El, exact: boolean, least = 1) {
+  const ref = useRef<HTMLDivElement>(null), opened = useRef<number | null>(null);
   const fit = () => {
     const el = ref.current;
     if (!el) return;
-    const h = Math.ceil(el.offsetHeight), now = useStudio.getState().doc.els[e.id];
+    const now = useStudio.getState().doc.els[e.id];
     if (!now) return;
     const g = now.in ? useStudio.getState().doc.els[now.in] : undefined;
     if (g) {
-      // in a grid it takes whole rows: as many as its words need, and the rows below move down for it
-      const step = cellOf(g) + gapOf(g), need = Math.max(1, Math.ceil((h + gapOf(g)) / step)), cur = now.gh ?? 1;
+      const box = el.closest<HTMLElement>('[data-fits]'), card = el.closest<HTMLElement>('[data-el]');
+      if (!box || !card) return;
+      const writing = useStudio.getState().editing === e.id, fresh = arriving.has(e.id);
+      if (writing || fresh) { el.style.width = el.style.transform = el.style.marginBottom = ''; box.classList.remove('cut'); }
+      if (!writing) opened.current = null;
+      if (!writing && !fresh) return squeeze(el, box, parseFloat(card.style.height), least);
+      // while it glides to another width it isn't measured: only what it ends up as counts
+      if (Math.abs(card.offsetWidth - parseFloat(card.style.width)) > 1.5) return;
+      const step = cellOf(g) + gapOf(g), need = Math.max(1, Math.ceil((el.offsetHeight + gapOf(g)) / step)), cur = now.gh ?? 1;
+      if (writing) {
+        // opening it to write shows all of it, over what's below; only more words make it take more rows
+        opened.current ??= need;
+        if (need > cur && need > opened.current) fitInGrid(now.id, need);
+        return;
+      }
+      arriving.delete(e.id);
       if (exact ? need !== cur : need > cur) fitInGrid(now.id, need);
-    } else if (exact ? Math.abs(h - now.h) > 1 : h > now.h + 1) quiet(e.id, { h });
+      else squeeze(el, box, parseFloat(card.style.height), least);
+      return;
+    }
+    if (el.style.transform) el.style.width = el.style.transform = el.style.marginBottom = '';
+    const h = Math.ceil(el.offsetHeight);
+    if (exact ? Math.abs(h - now.h) > 1 : h > now.h + 1) quiet(e.id, { h });
   };
   useLayoutEffect(fit);
   // while typing too: the words grow without this card drawing again
@@ -142,7 +188,7 @@ function NoteFormat({ note, ta, set }: { note: React.RefObject<HTMLDivElement | 
 }
 
 function Note({ e, editing }: { e: El; editing: boolean }) {
-  const ref = useFit(e, false); // grows to fit its words; can be made bigger by hand
+  const ref = useFit(e, false, 0.8); // grows to fit its words; can be made bigger by hand
   const ta = useRef<HTMLTextAreaElement | null>(null), set = useRef<((v: string) => void) | null>(null);
   return (
     <div ref={ref} className="relative px-4 py-3.5 text-title leading-[1.5]" style={{ color: !e.color || e.color === NOTE_COLORS[0] ? 'var(--s-ink)' : '#2b2a29' }}>
@@ -170,7 +216,7 @@ function Note({ e, editing }: { e: El; editing: boolean }) {
 }
 
 function Text({ e, editing }: { e: El; editing: boolean }) {
-  const ref = useFit(e, true);
+  const ref = useFit(e, true, Math.min(1, 12 / (e.size ?? 28)));
   const style: React.CSSProperties = {
     fontSize: e.size ?? 28, fontFamily: FONTS[e.font ?? 'sans'], color: inkVar(e.color), lineHeight: 1.2,
     fontWeight: e.bold ? 700 : undefined, fontStyle: e.italic ? 'italic' : undefined, textAlign: e.align,
@@ -297,7 +343,7 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
         </div>
       ) : e.caption ? (
         // a quiet strip along the bottom, just off the canvas's own colour
-        <div className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-small leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>{!e.in && <i data-chrome className="cap-ring" style={{ top: `calc(${-r.h}px - var(--o, 1px) * 3)` }} />}{e.caption}</div>
+        <div data-caption className={`caption-bar pointer-events-none absolute inset-x-0 px-3 py-[7px] text-small leading-[1.4] text-(--s-body) ${e.in ? 'bottom-0 truncate' : 'top-full break-words'}`} style={{ borderRadius: '0 0 var(--r, var(--s-corner)) var(--r, var(--s-corner))' }}>{!e.in && <i data-chrome className="cap-ring" style={{ top: `calc(${-r.h}px - var(--o, 1px) * 3)` }} />}{e.caption}</div>
       ) : null}
     </div>
   );
@@ -310,13 +356,15 @@ const ASKEW: [number, number, number][] = [[0, 0, -1.2], [0.035, 0.012, 4.2], [-
 function Stack({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const els = useStudio((s) => s.doc.els), k = useStudio((s) => s.cam.k), items = useStore((s) => s.items);
   const pics = stackPics(e, els, items), seen = pics.slice(0, ASKEW.length);
-  const w = r.w * 0.88, h = r.h * 0.88, sharp = Math.max(w, h) * k * (window.devicePixelRatio || 1) > 900;
+  // in a grid it keeps to its cell, with its name on a line of its own at the bottom
+  const foot = e.in && (e.text || editing) ? 26 : 0, room = Math.min(r.w, r.h - foot), spread = e.in ? { x: room, y: room } : { x: r.w, y: r.h };
+  const w = r.w * (e.in ? 0.8 : 0.88), h = (r.h - foot) * (e.in ? 0.76 : 0.88), sharp = Math.max(w, h) * k * (window.devicePixelRatio || 1) > 900;
   return (
-    <div className="relative h-full w-full">
+    <div className={`relative h-full w-full ${e.in ? 'overflow-hidden' : ''}`} style={e.in ? { borderRadius: 'inherit' } : undefined}>
       {seen.map(({ el, item }, i) => {
         const shape = el.h / Math.max(1, el.w), fw = Math.min(w, h / shape), fh = fw * shape, at = placeIn(fw, fh, (item.h || 1) / (item.w || 1), el.crop), [x, y, a] = ASKEW[i];
         return (
-          <div key={el.id} className="stack-pic pointer-events-none absolute left-1/2 top-1/2" style={{ zIndex: seen.length - i, width: fw, height: fh, '--dx': `${x * r.w}px`, '--dy': `${y * r.h}px`, '--a': `${a}deg` } as React.CSSProperties}>
+          <div key={el.id} className="stack-pic pointer-events-none absolute left-1/2 top-1/2" style={{ ...(foot ? { top: `calc(50% - ${foot / 2}px)` } : {}), zIndex: seen.length - i, width: fw, height: fh, '--dx': `${x * spread.x}px`, '--dy': `${y * spread.y}px`, '--a': `${a}deg` } as React.CSSProperties}>
             <div className="h-full w-full overflow-hidden bg-(--s-hole)" style={{ borderRadius: 'var(--s-corner)', boxShadow: 'var(--s-edge), var(--s-drop)' }}>
               <img draggable={false} src={backend.url(item.id, i === 0 && (sharp || isGif(item)) ? 'full' : 'thumb')} alt="" className="absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
             </div>
@@ -324,10 +372,10 @@ function Stack({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
         );
       })}
       {seen.length ? null : <div className="grid h-full place-items-center rounded-(--s-corner) bg-(--s-shade)/[0.06] p-3 text-center text-small text-(--s-muted)">These pictures are no longer in your library</div>}
-      <span data-stack-count className="pointer-events-none absolute bottom-0 right-0 z-10 flex h-6 items-center gap-1 rounded-full bg-black/65 px-2 text-small font-medium tabular-nums text-white"><StackIcon size={13} />{pics.length}</span>
+      <span data-stack-count className={`pointer-events-none absolute z-10 flex h-6 items-center gap-1 ${e.in ? 'bottom-1 right-1' : 'bottom-0 right-0'} rounded-full bg-black/65 px-2 text-small font-medium tabular-nums text-white`}><StackIcon size={13} />{pics.length}</span>
       {editing || e.text ? (
-        <div className={`absolute inset-x-0 top-full pt-2 text-center text-body font-medium text-(--s-ink) ${editing ? '' : 'pointer-events-none'}`}>
-          {editing ? <Writing single value={e.text ?? ''} place="Name" className="text-center text-body font-medium" onDone={(v) => { if (v.trim() !== (e.text ?? '')) patch([e.id], { text: v.trim() || undefined }); doneEditing(); }} /> : <div className="truncate">{e.text}</div>}
+        <div className={`absolute inset-x-0 text-center text-body font-medium ${e.in ? 'bottom-0 z-10 px-2.5 pb-1 pr-14 text-left' : 'top-full pt-2'} text-(--s-ink) ${editing ? '' : 'pointer-events-none'}`}>
+          {editing ? <Writing single value={e.text ?? ''} place="Name" className={`${e.in ? '' : 'text-center'} text-body font-medium`} onDone={(v) => { if (v.trim() !== (e.text ?? '')) patch([e.id], { text: v.trim() || undefined }); doneEditing(); }} /> : <div className="truncate">{e.text}</div>}
         </div>
       ) : null}
     </div>
@@ -358,7 +406,7 @@ function Grid({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
 }
 
 function Swatch({ e, r }: { e: El; r: Rect }) {
-  const c = e.color ?? '#000000', hex = c.toUpperCase(), word = colourName(c), name = e.text || word[0].toUpperCase() + word.slice(1);
+  const c = e.color ?? '#000000', code = e.code ?? 'hex', hex = code === 'hex' ? shownAs(c) : `${code.toUpperCase()} ${shownAs(c, code)}`, word = colourName(c), name = e.text || word[0].toUpperCase() + word.slice(1);
   // the words give way before the colour does: first the code, then the name
   const words = (room: number, ink?: string) => (room < 24 ? null : (
     <div className="min-w-0 leading-tight" style={{ color: ink }}>
@@ -402,7 +450,7 @@ function dueLabel(due: string) {
 }
 
 /** A to-do list: tick things off, give them due dates, drag them into order, indent them. Double-click to write in it. */
-function Todo({ e, editing }: { e: El; editing: boolean }) {
+function Todo({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const head = useRef<HTMLDivElement>(null), listRef = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState<{ id: string; at: DOMRect } | null>(null);
   const [title, setTitle] = useState(e.title ?? '');
@@ -444,7 +492,7 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
   };
   const ink = e.color ? inkOn(e.color) : 'var(--s-ink)';
   return (
-    <div className="flex h-full flex-col px-5 pb-4 pt-4" style={{ color: ink }} onBlur={editing ? leave : undefined}>
+    <div className={`flex h-full flex-col ${e.in && r.w < 200 ? 'px-3 py-3' : 'px-5 pb-4 pt-4'}`} style={{ color: ink }} onBlur={editing ? leave : undefined}>
       <div ref={head}>
         {editing ? (
           <input value={title} placeholder="To-do list" onChange={(ev) => setTitle(ev.target.value)} onPointerDown={stop}
@@ -482,7 +530,8 @@ function Todo({ e, editing }: { e: El; editing: boolean }) {
               {due ? <span data-due className={`mt-1 text-label leading-none ${due.late && !t.done ? 'font-medium text-danger' : 'text-(--s-muted)'} ${t.done ? 'opacity-60' : ''}`}>{due.late && !t.done ? `${due.text} · late` : due.text}</span> : null}
               </div>
               {/* on hover: a due date, take it away, drag it into order */}
-              <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100" onPointerDown={stop} onDoubleClick={stop}>
+              {/* in a grid they lie over the words, which have the whole width */}
+              <div className={`flex shrink-0 items-center opacity-0 transition-opacity group-hover/task:opacity-100 ${e.in ? 'absolute right-0 top-px rounded-full' : ''}`} style={e.in ? { background: e.color ?? 'var(--s-lift)' } : undefined} onPointerDown={stop} onDoubleClick={stop}>
                 <button title={t.due ? 'Change the due date' : 'Due date'} onClick={(ev) => setPicking({ id: t.id, at: ev.currentTarget.getBoundingClientRect() })} className="grid size-6 place-items-center rounded-full opacity-60 hover:bg-(--s-shade)/[0.08] hover:opacity-100">
                   <CalendarDays size={13} />
                 </button>
@@ -542,7 +591,7 @@ function Doc({ e, r, chrome }: { e: El; r: Rect; chrome?: React.ReactNode }) {
 }
 
 /** A link: a coloured edge, its title, and where it goes. Double-click opens it in the browser. */
-function LinkCard({ e, editing }: { e: El; editing: boolean }) {
+function LinkCard({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const ref = useFit(e, true);
   const [url, setUrl] = useState(e.url ?? ''), [title, setTitle] = useState(e.text ?? '');
   const done = (u = url, t = title) => {
@@ -583,22 +632,30 @@ function LinkCard({ e, editing }: { e: El; editing: boolean }) {
         onError={() => lost(e)} />
     </div>
   ) : null;
-  // in a grid it takes whole rows, which is often more than it needs: a wide picture stays whole, and the words sit in the middle of what's left.
-  // A tall one is trimmed anyway, and a logo has plain space around it: those fill what's left themselves.
-  // An unseen copy at its own height is what says how many rows that is
-  const fills = !!pic && (logo || pic.w / Math.max(1, pic.h) < 1.6);
-  if (pic && e.in) return (
-    <>
-      <div ref={ref} aria-hidden className="pointer-events-none invisible"><div style={{ aspectRatio: Math.max(shape, 1.6) }} />{words}</div>
-      <div className="absolute inset-0 flex flex-col">{picture(fills ? 'min-h-0 flex-1' : 'shrink-0', fills ? {} : { aspectRatio: shape })}<div className={fills ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col justify-center'}>{words}</div></div>
-    </>
-  );
+  if (e.in && !editing) {
+    // In a grid the card is as big as it's been made, and what's on it follows. With room for all of it a wide picture
+    // stays whole and the words sit in the middle of what's left; otherwise it's cropped to the room there is. Too low
+    // for a picture on top: beside the words. Too low and too narrow for that: only the words
+    const WORDS = 62, top = r.h - WORDS, whole = !logo && r.w / shape <= top, side = Math.min(r.h * 1.4, r.w * 0.42);
+    if (pic && top >= 48) return (
+      <div className="absolute inset-0 flex flex-col overflow-hidden" style={{ borderRadius: 'inherit' }}>
+        {picture(whole ? 'shrink-0' : 'min-h-0 flex-1', whole ? { aspectRatio: shape } : {})}
+        <div className={whole ? 'flex min-h-0 flex-1 flex-col justify-center' : 'shrink-0'}>{words}</div>
+      </div>
+    );
+    return (
+      <div className="absolute inset-0 flex items-stretch overflow-hidden" style={{ borderRadius: 'inherit' }}>
+        {pic && r.w >= 190 ? <div className="relative shrink-0" style={{ width: side }}>{picture('h-full', { borderRadius: 0 })}</div> : null}
+        <div className="flex min-w-0 flex-1 flex-col justify-center">{words}</div>
+      </div>
+    );
+  }
   return <div ref={ref}>{picture('', { aspectRatio: shape })}{words}</div>;
 }
 
 /** A quote: the words, large and quiet, and who said them. */
 function Quote({ e, editing }: { e: El; editing: boolean }) {
-  const ref = useFit(e, true);
+  const ref = useFit(e, true, Math.min(1, 12 / (e.size ?? 20)));
   const [text, setText] = useState(e.text ?? ''), [by, setBy] = useState(e.title ?? '');
   const font = FONTS[e.font ?? 'serif'], size = e.size ?? 20;
   const done = () => { if (!text.trim() && !e.text) { remove([e.id]); return doneEditing(); } patch([e.id], { text: text.trim(), title: by.trim() }); doneEditing(); };
@@ -625,18 +682,18 @@ function Quote({ e, editing }: { e: El; editing: boolean }) {
 
 /** A swatch being set: type or paste its colour, or pick one. */
 function SwatchEdit({ e }: { e: El }) {
-  const [v, setV] = useState((e.color ?? '').toUpperCase());
-  const hex = asHex(v);
+  const [v, setV] = useState(shownAs(e.color ?? '', e.code));
+  const hex = readColour(v, e.code);
   const done = (c = hex) => { if (c) patch([e.id], { color: c }); doneEditing(); };
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ borderRadius: 'var(--r, var(--s-corner))' }} onPointerDown={stop} onBlur={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node)) done(); }}>
       <div className="min-h-0 flex-1" style={{ background: hex || e.color }} />
       <div className="flex shrink-0 items-center gap-1.5 bg-(--s-card) px-2 py-1.5">
-        <input autoFocus value={v} onChange={(ev) => setV(ev.target.value)} onFocus={(ev) => ev.currentTarget.select()} placeholder="#HEX" spellCheck={false}
+        <input autoFocus value={v} onChange={(ev) => setV(ev.target.value)} onFocus={(ev) => ev.currentTarget.select()} title="Any way of writing a colour: #E0533D, 224 83 61, cmyk(0, 63, 73, 12)…" placeholder="Colour" spellCheck={false}
           onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Enter') done(); if (ev.key === 'Escape') doneEditing(); }}
           className="min-w-0 flex-1 bg-transparent text-small uppercase tabular-nums text-(--s-ink) outline-none placeholder:text-(--s-muted)" />
         <label title="Pick a colour" className="relative size-5 shrink-0 cursor-pointer rounded-full ring-1 ring-(--s-shade)/20" style={{ background: hex || e.color }}>
-          <input type="color" value={hex || e.color || '#000000'} onChange={(ev) => setV(ev.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" />
+          <input type="color" value={hex || e.color || '#000000'} onChange={(ev) => setV(shownAs(ev.target.value, e.code))} className="absolute inset-0 cursor-pointer opacity-0" />
         </label>
       </div>
     </div>
@@ -646,7 +703,12 @@ function SwatchEdit({ e }: { e: El }) {
 /** Drawn as an icon with its name under it: the box goes round the icon, not the space it stands in. */
 export const isIcon = (e: El) => !e.in && ((e.kind === 'folder' && e.look !== 'card') || (e.kind === 'doc' && !e.page));
 /** One element's insides. */
-export function Card({ e, r, editing, chrome }: { e: El; r: Rect; editing: boolean; chrome?: React.ReactNode }) {
+export function Card(p: { e: El; r: Rect; editing: boolean; chrome?: React.ReactNode }) {
+  if (!p.e.in || !['note', 'text', 'quote', 'table'].includes(p.e.kind)) return <Inside {...p} />;
+  // words in a grid keep to their cell; while they're written, all of them show
+  return <div data-fits data-scroll onScroll={(ev) => hint(ev.currentTarget)} className={`absolute inset-x-0 top-0 ${p.editing ? 'min-h-full' : 'h-full overflow-hidden'}`} style={{ borderRadius: 'inherit', background: p.editing ? 'inherit' : undefined }}><Inside key={p.editing ? 'write' : 'read'} {...p} /></div>;
+}
+function Inside({ e, r, editing, chrome }: { e: El; r: Rect; editing: boolean; chrome?: React.ReactNode }) {
   switch (e.kind) {
     case 'note': return <Note e={e} editing={editing} />;
     case 'text': return <Text e={e} editing={editing} />;
@@ -655,9 +717,9 @@ export function Card({ e, r, editing, chrome }: { e: El; r: Rect; editing: boole
     case 'grid': return <Grid e={e} r={r} editing={editing} />;
     case 'stack': return <Stack e={e} r={r} editing={editing} />;
     case 'swatch': return editing ? <SwatchEdit e={e} /> : <Swatch e={e} r={r} />;
-    case 'todo': return <Todo e={e} editing={editing} />;
+    case 'todo': return <Todo e={e} r={r} editing={editing} />;
     case 'doc': return <Doc e={e} r={r} chrome={chrome} />;
-    case 'link': return <LinkCard e={e} editing={editing} />;
+    case 'link': return <LinkCard e={e} r={r} editing={editing} />;
     case 'quote': return <Quote e={e} editing={editing} />;
     case 'ink': return <Ink e={e} r={r} />;
     case 'table': return <Table e={e} editing={editing} />;
@@ -681,6 +743,7 @@ export function skin(e: El): React.CSSProperties {
     case 'quote': return { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
     case 'table': return { ...LIFT, boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
     case 'swatch': return e.chip === 'circle' ? {} : { boxShadow: lay(e), borderRadius: 'var(--r, var(--s-corner))' };
+    case 'stack': return e.in ? { boxShadow: lay(e), background: 'color-mix(in srgb, var(--s-shade) 7%, var(--s-card))' } : {};
     case 'folder': return e.look === 'card' ? { borderRadius: 'var(--r, var(--s-corner))', boxShadow: lay(e) } : e.in ? { boxShadow: lay(e), background: tint(e.color === FOLDER_COLORS[1] ? undefined : e.color) } : {};
     default: return {};
   }

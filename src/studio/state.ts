@@ -4,7 +4,8 @@ import { useStore } from '../store';
 import { insideSpaces, welcome, welcomeDoc } from './starter';
 import type { Item } from '../types';
 import { backend } from '../backend';
-import { blank, cellOf, cloned, cellsOf, fresh, GAP, GG, gridLayout, groupOf, holds, HOME, NOTE_COLORS, WORKSPACE_COLORS, settleGrid, startCells, placed, uid, union, within, type Cam, type Cells, type Doc, type El, type Kind, type Rect } from './model';
+import { regrown } from './clusters';
+import { blank, blocksOf, cellOf, cloned, cellsOf, fresh, GAP, GG, gridLayout, groupOf, holds, insides, HOME, NOTE_COLORS, WORKSPACE_COLORS, evened, settleGrid, startCells, withColumns, placed, uid, union, within, type Cam, type Cells, type Doc, type El, type Kind, type Rect } from './model';
 import { nearestFree } from './snap';
 
 export type Tool = 'select' | Kind;
@@ -26,6 +27,8 @@ interface S {
   tool: Tool;
   /** things lying near each other pull together; off, they can stack freely */
   magnet: boolean;
+  /** things close together hold together, make room and close up; see clusters.ts */
+  clusters: boolean;
   drawer: boolean;
   /** cut, and not pasted yet: faded where they are */
   cut: string[];
@@ -70,16 +73,20 @@ export interface CanvasPrefs {
   corners: number;
   /** new link cards show the website's picture */
   linkPics: boolean;
+  /** whether Clusters is on when Silo opens */
+  startClusters: boolean;
+  /** how a new swatch writes its colour: the way last chosen */
+  code: NonNullable<El['code']>;
   /** how many earlier versions of the canvas are kept, at most */
   versions: number;
 }
-export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8, linkPics: true, versions: 20 };
+export const CANVAS_DEFAULTS: CanvasPrefs = { opensOn: 'last', noteColor: NOTE_COLORS[1], gridGap: GG, corners: 8, linkPics: true, startClusters: false, code: 'hex', versions: 20 };
 
 export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   cut: [], aim: null, over: null,
-  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, onlyLiked: false, writing: null, docked: prefs.docked ?? false, cropping: null,
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, clusters: prefs.startClusters ?? false, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, onlyLiked: false, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));
@@ -151,6 +158,7 @@ export const topZ = (doc: Doc, space: string) => Math.max(0, ...Object.values(do
 export const setTool = (tool: Tool) => set({ tool, editing: null });
 export const setPen = (p: Partial<Pen>) => { set({ pen: { ...get().pen, ...p } }); keepPrefs(); };
 export const setCanvas = (patch: Partial<CanvasPrefs>) => { set({ canvas: { ...get().canvas, ...patch } }); keepPrefs(); };
+export const toggleClusters = () => set({ clusters: !get().clusters });
 export const toggleMagnet = () => { set({ magnet: !get().magnet }); keepPrefs(); };
 /** With nothing said it's the person opening it, so the search box is ready to type in; brought back by something else, it isn't. */
 export const toggleDrawer = (on?: boolean) => { const to = on ?? !get().drawer; set({ drawer: to, ...(to ? { clips: false } : {}) }); keepPrefs(); if (on === undefined && to) setTimeout(() => document.querySelector<HTMLInputElement>('[data-drawer] input')?.focus({ preventScroll: true })); };
@@ -172,7 +180,7 @@ export const onAdd = (f: (d: Doc, id: string) => Doc) => { besideHook = f; };
 
 export function add(kind: Kind, x: number, y: number, extra: Partial<El> = {}) {
   const s = get(), c = s.canvas;
-  const mine: Partial<El> = kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}) } : kind === 'link' && !c.linkPics ? { pic: false } : {};
+  const mine: Partial<El> = kind === 'swatch' ? { ...(c.code !== 'hex' ? { code: c.code } : {}) } : kind === 'note' ? { color: c.noteColor } : kind === 'grid' ? { ...(c.gridGap !== GG ? { gap: c.gridGap } : {}) } : kind === 'link' && !c.linkPics ? { pic: false } : {};
   // a frame lies under everything, so what's put on it stays on top
   const z = kind === 'frame' ? Math.min(0, ...Object.values(s.doc.els).filter((o) => o.space === s.space).map((o) => o.z)) - 1 : topZ(s.doc, s.space);
   const e = { ...fresh(kind, s.space, x, y, z), ...mine, ...extra };
@@ -194,7 +202,7 @@ export function remove(ids: string[]) {
       w.els.forEach((x) => delete els[x]);
       w.spaces.forEach((x) => delete spaces[x]);
     }
-    if (holds(e)) for (const c of e.order ?? []) delete els[c];
+    for (const c of insides(els, id)) delete els[c];
     if (e.in && els[e.in]) outOfGrids(els, [id]);
     delete els[id];
   }
@@ -219,7 +227,8 @@ export function duplicate(ids: string[]) {
     // a copy of a group is a group of its own; a copy of one thing in it is in it too
     if (e.group && groupOf(d.els, ids.filter((x) => d.els[x]?.group === e.group))?.how === 'all') { if (!groups.has(e.group)) groups.set(e.group, uid()); copy.group = groups.get(e.group); }
     if (holds(e)) {
-      copy.order = (e.order ?? []).map((c) => { const n = { ...els[c], id: uid(), in: copy.id }; els[n.id] = n; return n.id; });
+      const fill = (from: El, to: El) => { to.order = (from.order ?? []).filter((c) => els[c]).map((c) => { const n = { ...els[c], id: uid(), in: to.id }; els[n.id] = n; if (holds(n)) fill(els[c], n); return n.id; }); };
+      fill(e, copy);
     }
     els[copy.id] = copy;
     if (e.in && els[e.in]) {
@@ -363,7 +372,12 @@ export function tidyStack(els: Record<string, El>, id: string) {
   const s = els[id], order = (s?.order ?? []).filter((x) => els[x]);
   if (s?.kind !== 'stack' || order.length > 1) return;
   const last = els[order[0]];
-  if (last) { els[last.id] = { ...last, in: undefined, group: s.group, x: Math.round(s.x + (s.w - last.w) / 2), y: Math.round(s.y + (s.h - last.h) / 2), z: s.z }; rejoin(els, [id], last.id); }
+  // in a grid, the picture takes the stack's place there
+  if (last && s.in && els[s.in]) {
+    els[last.id] = { ...last, in: s.in, group: undefined, gc: s.gc, gr: s.gr, gw: s.gw, gh: s.gh };
+    els[s.in] = { ...els[s.in], order: (els[s.in].order ?? []).map((x) => (x === id ? last.id : x)) };
+    rejoin(els, [id], last.id);
+  } else if (last) { els[last.id] = { ...last, in: undefined, group: s.group, x: Math.round(s.x + (s.w - last.w) / 2), y: Math.round(s.y + (s.h - last.h) / 2), z: s.z }; rejoin(els, [id], last.id); }
   delete els[id];
 }
 /** Pictures and stacks, two or more things in all. */
@@ -373,7 +387,7 @@ export const canStack = (els: Record<string, El>, ids: string[]) => ids.length >
 export function ontoStack(doc: Doc, stack: string, ids: string[]): Doc {
   const els = { ...doc.els }, pics = ids.filter((id) => id !== stack).flatMap((id) => (els[id]?.kind === 'stack' ? els[id].order ?? [] : els[id]?.kind === 'image' ? [id] : []));
   if (!els[stack] || !pics.length) return doc;
-  outOfGrids(els, pics.filter((id) => ids.includes(id) && els[id].in)); // those of another stack come with it
+  outOfGrids(els, ids.filter((id) => id !== stack && (pics.includes(id) || els[id]?.kind === 'stack') && els[id].in)); // those of another stack come with it
   for (const id of ids) if (id !== stack && els[id]?.kind === 'stack') delete els[id];
   for (const id of pics) els[id] = { ...els[id], in: stack, group: undefined, locked: undefined, space: els[stack].space };
   els[stack] = { ...els[stack], order: [...pics, ...(els[stack].order ?? []).filter((x) => !pics.includes(x))] };
@@ -389,6 +403,13 @@ export function stackUp(ids = get().selection) {
   const order = [...ids].sort((a, b) => (rs[a]?.y ?? 0) - (rs[b]?.y ?? 0) || (rs[a]?.x ?? 0) - (rs[b]?.x ?? 0));
   if (old) return commit(ontoStack(d, old, order), { selection: [old] });
   const box = union(ids.map((id) => rs[id]).filter(Boolean)) ?? { x: 0, y: 0, w: 240, h: 240 };
+  // all from one grid: the stack goes in there, where the first of them was
+  const grid = d.els[order[0]].in, first = d.els[order[0]];
+  if (grid && d.els[grid]?.kind === 'grid' && ids.every((id) => d.els[id].in === grid)) {
+    const cells = cellsOf(d.els[grid], d.els), q = cells[first.id], alone = !Object.entries(cells).some(([x, o]) => !ids.includes(x) && o.r < q.r + q.h && q.r < o.r + o.h);
+    const at: El = { ...fresh('stack', s.space, Math.round(rs[first.id].x), Math.round(rs[first.id].y), topZ(d, s.space)), w: Math.round(rs[first.id].w), h: Math.round(rs[first.id].h) };
+    return commit(intoGrid(ontoStack({ ...d, els: { ...d.els, [at.id]: at } }, at.id, order), [at.id], grid, { c: q.c, r: q.r, mode: alone ? 'row' : 'col' }), { selection: [at.id] });
+  }
   const side = (k: 'w' | 'h') => Math.round(Math.max(140, Math.min(300, Math.max(...ids.map((id) => rs[id]?.[k] ?? 0)))) * 1.12);
   const w = side('w'), h = side('h'), mid = { x: Math.round(box.x + (box.w - w) / 2), y: Math.round(box.y + (box.h - h) / 2), w, h };
   // with the magnet on, never over something that isn't part of it
@@ -403,6 +424,17 @@ export function unstack(ids = get().selection) {
   for (const id of ids) {
     const s = els[id], pics = (s?.order ?? []).filter((x) => els[x]);
     if (s?.kind !== 'stack' || s.locked) continue;
+    if (s.in && els[s.in]?.kind === 'grid') {
+      // in a grid they stay in it, in rows from where the stack was
+      const grid = s.in, l = gridLayout(els[grid], els), r = l.cells[id]?.r ?? 0, per = Math.max(1, Math.floor(Math.max(2, l.cols) / 2));
+      if (pics.length) rejoin(els, [id], pics[0]);
+      els[grid] = { ...els[grid], order: (els[grid].order ?? []).filter((x) => x !== id) };
+      delete els[id];
+      for (const p of pics) els[p] = { ...els[p], in: undefined };
+      for (let i = Math.floor((pics.length - 1) / per) * per; i >= 0; i -= per) Object.assign(els, intoGrid({ ...d, els }, pics.slice(i, i + per), grid, { c: 0, r, mode: 'row' }).els);
+      made.push(...pics);
+      continue;
+    }
     // in rows about as wide as they are tall altogether
     const wide = Math.max(...pics.map((x) => els[x].w), Math.sqrt(pics.reduce((n, x) => n + els[x].w * els[x].h, 0)) * 1.35);
     const at: Record<string, Rect> = {};
@@ -420,8 +452,9 @@ export function unstack(ids = get().selection) {
 export function offStack(id: string) {
   const d = get().doc, els = { ...d.els }, stack = els[els[id]?.in ?? ''];
   if (stack?.kind !== 'stack') return;
+  const was = placed(d.els, stack.space)[stack.id] ?? stack, base = stack.in && placed(d.els, stack.space)[stack.in] || was; // beside the grid, when the stack's in one
   outOfGrids(els, [id]);
-  const e = els[id], to = nearestFree({ x: stack.x + stack.w + GAP, y: stack.y, w: e.w, h: e.h }, inTheWay(els, stack.space, [id]));
+  const e = els[id], to = nearestFree({ x: base.x + base.w + GAP, y: was.y, w: e.w, h: e.h }, inTheWay(els, stack.space, [id]));
   els[id] = { ...e, x: Math.round(to.x), y: Math.round(to.y), z: topZ(d, stack.space) };
   commit({ ...d, els }, els[stack.id] ? {} : { stack: null });
 }
@@ -448,11 +481,26 @@ export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
   for (const id of ids) {
     if (!els[id]) continue;
     const fresh = els[id].in !== grid;
+    if (fresh && ['note', 'text', 'quote', 'table'].includes(els[id].kind)) arriving.add(id);
     els[id] = { ...els[id], ...(fresh && els[id].kind === 'swatch' ? { chip: 'fill' as const } : {}), group: undefined, in: grid, gc: Math.max(0, c), gr: Math.max(0, at.r), gw: sizes[id].w, gh: sizes[id].h };
     c += sizes[id].w;
     order.push(id);
   }
   els[grid] = { ...els[grid], order };
+  // Room left in that row, columns that stay as many as they are, or something that was in this grid already: no columns are added, the row is shared.
+  // Moved along in its own row it keeps its size
+  if (at.mode === 'col') {
+    const row = order.filter((x) => !ids.includes(x) && els[x].gr === at.r), end = Math.max(0, ...row.map((x) => (doc.els[x]?.gc ?? 0) + (doc.els[x]?.gw ?? 1)));
+    const same = ids.every((id) => doc.els[id]?.in === grid && doc.els[id]?.gr === at.r), n = gridLayout(g, doc.els).cols;
+    if (row.length && !same && (g.cols || ids.every((id) => doc.els[id]?.in === grid) || end < n - 0.02 || end + total.w <= n + 0.02)) {
+      // taller than the row it joins: what's under the row makes way first, so it's still one row
+      const was = cellsOf(g, doc.els);
+      for (const id of ids) delete was[id];
+      const b = blocksOf(was).find((x) => x.r === at.r), more = total.h - (b?.h ?? 0);
+      if (b?.band && more > 0) for (const x of order) if (!ids.includes(x) && (els[x].gr ?? 0) >= at.r + b.h) els[x] = { ...els[x], gr: els[x].gr! + more };
+      evened(els, grid, ids, n);
+    }
+  }
   settleGrid(els, grid, ids);
   return { ...doc, els };
 }
@@ -460,38 +508,30 @@ export function intoGrid(doc: Doc, ids: string[], grid: string, at: Slot): Doc {
 /** For a grid: its height as laid out. */
 export const gridHeight = (g: El, doc: Doc) => gridLayout(g, doc.els).h;
 
-/** A grid made this many columns wide: what's in it is scaled to fit, and anything that no longer fits moves down. */
-export function setGridColumns(grid: string, n: number) {
-  const d = get().doc, g = d.els[grid];
-  if (!g || n < 1) return;
-  const cells = cellsOf(g, d.els), now = Math.max(1, ...Object.values(cells).map((q) => q.c + q.w));
-  if (n === now) return;
-  const f = n / now, els = { ...d.els }, squeezed: string[] = [];
-  // row by row: what starts on a row shares out the new width; what can't fit even at one column each goes down
-  const rows = new Map<number, [string, Cells][]>();
-  for (const [id, q] of Object.entries(cells)) rows.set(q.r, [...(rows.get(q.r) ?? []), [id, q]]);
-  for (const list of rows.values()) {
-    list.sort((a, b) => a[1].c - b[1].c);
-    const ws = list.map(([, q]) => Math.max(1, Math.round(q.w * f)));
-    // too wide: take a column off the widest until it fits, or everything is one column
-    while (ws.reduce((a, b) => a + b, 0) > n && ws.some((w) => w > 1)) ws[ws.indexOf(Math.max(...ws))]--;
-    let c = Math.min(Math.floor(list[0][1].c * f + 1e-4), Math.max(0, n - ws.reduce((a, b) => a + b, 0)));
-    list.forEach(([id], i) => {
-      if (c + ws[i] > n) { c = 0; squeezed.push(id); }
-      els[id] = { ...els[id], gc: c, gw: ws[i] };
-      c += ws[i];
-    });
-  }
-  settleGrid(els, grid, squeezed);
-  commit({ ...d, els });
+/** A grid with this many columns; with null, as many as what's in it needs, growing as things are added. */
+export function setGridColumns(grid: string, n: number | null) {
+  const s = get(), d = s.doc, g = d.els[grid];
+  if (g?.kind !== 'grid') return;
+  const { cols: _, ...loose } = g, next = { ...d, els: n === null ? { ...d.els, [grid]: loose } : withColumns(d.els, grid, n) };
+  commit(s.clusters ? regrown(d, next, g.space) : next);
 }
 
+/** Just put into a grid: these take the rows their words need, once. After that the size is the person's. */
+export const arriving = new Set<string>();
+/** The most rows a thing has turned out not to fit in, and with what around it. */
+const outgrown = new Map<string, { rows: number; as: string }>();
 /** Words in a grid that need more (or fewer) rows: it takes them, and the rows below move. Undo needn't know. */
 export function fitInGrid(id: string, rows: number) {
   const d = get().doc, e = d.els[id];
-  if (!e?.in || !d.els[e.in] || (e.gh ?? 1) === rows) return;
+  const g = e?.in ? d.els[e.in] : undefined, now = e?.gh ?? 1;
+  if (!g || now === rows) return;
+  // Growing can change how wide it is, and with that how much it needs. Having outgrown a height, it doesn't go back to
+  // it while its words and the columns stay what they are: it would only grow again, and so on without end.
+  const as = JSON.stringify([g.cols, g.cell, g.gap, (g.order ?? []).map((x) => [x, d.els[x]?.gc, d.els[x]?.gw]), e.text, e.title, e.url, e.site?.pic, e.size, e.rows]), was = outgrown.get(id);
+  if (rows < now) { if (was?.as === as && rows <= was.rows) return; }
+  else outgrown.set(id, { rows: was?.as === as ? Math.max(was.rows, now) : now, as });
   const els = { ...d.els, [id]: { ...e, gh: rows } };
-  settleGrid(els, e.in, [id], 'rows');
+  settleGrid(els, g.id, [id], 'rows');
   set({ doc: { ...d, els } });
   save();
 }

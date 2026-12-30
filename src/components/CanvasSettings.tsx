@@ -23,6 +23,7 @@ export function useCanvasCards(): { title?: string; note?: string; rows: RowDef[
     ] },
     { title: 'Working', rows: [
       { label: 'Magnet', hint: `Things line up with each other as you move them. M or ${mod}U turns it on or off.`, words: 'snap align', control: <Toggle label="Magnet" on={s.magnet} set={(on) => { if (on !== s.magnet) toggleMagnet(); }} /> },
+      { label: 'Clusters on by default', hint: 'Things close together hold together: pull one out and the rest close up. The button beside the magnet, or ⇧M, switches it any time.', words: 'cluster magnetic piles group blob settle start', reset: back('startClusters'), control: <Toggle label="Clusters on by default" on={c.startClusters} set={(startClusters) => { setCanvas({ startClusters }); useStudio.setState({ clusters: startClusters }); }} /> },
       { label: 'Write documents at the side', hint: 'Off: a document opens in the middle, over the canvas.', words: 'docked panel', control: <Toggle label="Write documents at the side" on={s.docked} set={(on) => toggleDocked(on)} /> },
     ] },
     { title: 'Look', rows: [
@@ -94,7 +95,7 @@ function Versions() {
 /** The canvas's own keys, which stay as they are. */
 const CANVAS_KEYS: [string, string][] = [
   ['V', 'Select'], ['N', 'Note'], ['T', 'Text'], ['F', 'Folder'], ['D', 'Document'], ['G', 'Grid'], ['L', 'To-do list'], ['C', 'Arrow'], ['B', 'Pen, highlighter and eraser'], ['A', 'Frame'], ['Q', 'Quote'], ['K', 'Link (or paste a web address)'], ['S', 'Colour swatch (or paste a hex code)'],
-  ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'], ['O', 'Everything in the workspace, side by side'],
+  ['P', 'Pictures from your computer'], ['I', 'Library at the side'], [`M or ${mod}U`, 'Magnet on or off'], ['⇧M', 'Clusters on or off'], [isMac ? '⌥ drag' : 'Alt-drag', 'Drag a copy, and leave the thing where it is'], [isMac ? '⌘ drag' : 'Ctrl-drag', 'With Clusters on: move the whole cluster'], [isMac ? '⌘ while dragging' : 'Ctrl while dragging', 'Put it down just there, on top of others too'], ['Enter', 'Open or edit what’s chosen'], ['U', 'Up out of a folder'], ['O', 'Everything in the workspace, side by side'],
   [`${mod}X`, 'Cut'], [`${mod}C`, 'Copy'], [`${mod}V`, 'Paste'], [`${mod}D`, 'Duplicate'], [`${mod}G`, 'Group what’s chosen'], [`⇧${mod}G`, 'Ungroup'], [`${mod}A`, 'Choose everything'], [`${mod}F`, 'Find'], [`${mod}0`, 'Fit everything on screen'], ['Arrows', 'Nudge (with ⇧, further)'], ['Esc', 'Put the tool down, or choose nothing'],
 ];
 export function CanvasKeys() {

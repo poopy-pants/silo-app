@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { fit } from './Canvas';
 import { FONTS, linkTitle, NOTE_COLORS, seenAt, within, wordsIn, type Doc, type El } from './model';
 import { pictureOf } from './links';
+import { shownAs } from './codes';
 import { dotOf, enter, rootOf, select, useStudio } from './state';
 
 type Show = 'all' | 'pictures' | 'words' | 'colours' | 'links';
@@ -44,7 +45,7 @@ function Tile({ e, doc }: { e: El; doc: Doc }) {
         {folder ? <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-label text-white opacity-0 group-hover:opacity-100"><Folder size={11} />{folder}</span> : null}
       </button>
     );
-    case 'swatch': return <button {...props} className={`${box} bg-(--s-lift)`}><span className="block h-20" style={{ background: e.color }} /><span className="block px-3 py-2 text-small tabular-nums text-(--s-lift-body)">{(e.color ?? '').toUpperCase()}</span></button>;
+    case 'swatch': return <button {...props} className={`${box} bg-(--s-lift)`}><span className="block h-20" style={{ background: e.color }} /><span className="block px-3 py-2 text-small tabular-nums text-(--s-lift-body)">{shownAs(e.color ?? '', e.code)}</span></button>;
     case 'note': { const i = NOTE_COLORS.indexOf(e.color ?? NOTE_COLORS[0]); return <button {...props} className={card} style={i ? { background: i < 0 ? e.color : `var(--s-note-${i})`, color: '#2b2a29' } : undefined}>{e.title ? <span className="mb-1 block font-semibold">{e.title}</span> : null}<span className="line-clamp-[10] whitespace-pre-wrap">{e.text}</span></button>; }
     case 'text': return <button {...props} className={card}><span className="line-clamp-5 whitespace-pre-wrap text-head text-(--s-lift-ink)" style={{ fontFamily: FONTS[e.font ?? 'sans'] }}>{e.text}</span>{from}</button>;
     case 'quote': return <button {...props} className={card}><span className="block text-head italic text-(--s-lift-ink)" style={{ fontFamily: FONTS.serif }}>{e.text}</span>{e.title ? <span className="mt-1.5 block text-small text-(--s-lift-muted)">— {e.title}</span> : null}{from}</button>;

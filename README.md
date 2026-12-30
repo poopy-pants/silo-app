@@ -130,6 +130,9 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | P | Add pictures from your computer |
 | I | The library at the side |
 | M or Cmd/Ctrl+U | Magnet on or off |
+| Shift+M | Clusters on or off: things close together hold together |
+| Option/Alt-drag | Drag a copy, and leave the thing where it is |
+| Cmd/Ctrl-drag, with Clusters on | Move a whole cluster |
 | Enter | Open or edit what's chosen |
 | U | Up out of a folder |
 | Cmd/Ctrl+X, C, V | Cut, copy, paste |

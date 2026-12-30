@@ -84,17 +84,17 @@ export function cleanDoc(raw: unknown, root: string, name: string, pics: Map<str
   const els: Record<string, El> = {};
   for (const { id: was, e } of here) {
     const kind = e.kind as Kind, id = ids.get(was)!, space = at.get(String(e.space))!, base = fresh(kind, space, num(e.x, -FAR, FAR) ?? 0, num(e.y, -FAR, FAR) ?? 0, num(e.z, -100_000, 100_000) ?? 1);
-    const inside = typeof e.in === 'string' && grids.get(e.in) === String(e.space) && !['grid', 'frame', 'mind', 'ink', 'arrow', 'stack'].includes(kind) && (kind === 'image' || !stacks.has(e.in)) ? ids.get(e.in) : undefined;
+    const inside = typeof e.in === 'string' && grids.get(e.in) === String(e.space) && !['grid', 'frame', 'mind', 'ink', 'arrow'].includes(kind) && (kind === 'image' || !stacks.has(e.in)) ? ids.get(e.in) : undefined;
     const crop = obj(e.crop), s = obj(e.site), pic = links.get(String(s.pic)), url = site(e.url), rows = list(e.rows, 500).map((r) => list(r, 60).map((c) => str(c, 5000) ?? ''));
     const from = end(e.from, ids), to = end(e.to, ids);
     if (kind === 'arrow' && (!from || !to)) continue;
-    const wide = Math.max(1, ...rows.map((r) => r.length)), cell = (x: unknown, lo: number) => { const n = num(x, lo, 200); return n === undefined ? undefined : Math.round(n); };
+    const wide = Math.max(1, ...rows.map((r) => r.length)), cell = (x: unknown, lo: number) => { const n = num(x, lo, 200); return n === undefined ? undefined : Math.round(n); }, part = (x: unknown, lo: number) => { const n = num(x, lo, 200); return n === undefined ? undefined : Math.round(n * 1000) / 1000; };
     els[id] = tidy<El>({
       ...base, id, open: undefined, w: num(e.w, 1, 20_000) ?? base.w, h: num(e.h, 1, 20_000) ?? base.h,
-      ...(inside && stacks.has(String(e.in)) ? { in: inside } : inside ? { in: inside, gc: cell(e.gc, 0) ?? 0, gr: Math.round(num(e.gr, 0, 5000) ?? 0), gw: cell(e.gw, 1) ?? 1, gh: cell(e.gh, 1) ?? 1 } : { group: group(e.group) }),
+      ...(inside && stacks.has(String(e.in)) ? { in: inside } : inside ? { in: inside, gc: part(e.gc, 0) ?? 0, gr: Math.round(num(e.gr, 0, 5000) ?? 0), gw: part(e.gw, 0.75) ?? 1, gh: cell(e.gh, 1) ?? 1 } : { group: group(e.group) }),
       text: str(e.text) ?? base.text, title: str(e.title, 2000), color: colour(e.color) ?? base.color, size: num(e.size, 1, 400) ?? base.size, font: one(e.font, ['sans', 'serif', 'hand']) ?? base.font,
       item: kind === 'image' ? pics.get(String(e.item)) : undefined, cover: pics.get(String(e.cover)), look: one(e.look, ['folder', 'card']), icon: typeof e.icon === 'string' && Object.hasOwn(ICONS, e.icon) ? e.icon : undefined,
-      chip: one(e.chip, ['chip', 'fill', 'circle', 'wide']) ?? base.chip, cell: num(e.cell, 24, 600) ?? base.cell, gap: num(e.gap, 0, 200), radius: num(e.radius, 0, 200), headColor: colour(e.headColor),
+      code: kind === 'swatch' ? one(e.code, ['hex', 'rgb', 'cmyk', 'hsl', 'hsb', 'oklch']) : undefined, chip: one(e.chip, ['chip', 'fill', 'circle', 'wide']) ?? base.chip, cell: num(e.cell, 24, 600) ?? base.cell, cols: kind === 'grid' ? num(e.cols, 1, 12) && Math.round(num(e.cols, 1, 12)!) : undefined, gap: num(e.gap, 0, 200), radius: num(e.radius, 0, 200), headColor: colour(e.headColor),
       tasks: kind === 'todo' ? list(e.tasks, 2000).map((t): Task => { const k = obj(t), due = str(k.due, 10); return tidy({ id: uid(), text: str(k.text, 5000) ?? '', done: k.done === true, due: due && /^\d{4}-\d\d-\d\d$/.test(due) ? due : undefined, depth: num(k.depth, 0, 3) }); }) : undefined,
       html: kind === 'doc' ? cleanHtml(str(e.html, 2_000_000) ?? '') : undefined, page: yes(e.page),
       from, to, bend: num(e.bend, -5000, 5000), dash: yes(e.dash), heads: one(e.heads, ['none', 'end', 'both']), headStart: one(e.headStart, HEADS), headEnd: one(e.headEnd, HEADS),

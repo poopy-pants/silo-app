@@ -26,7 +26,7 @@ export function putSwatches(id: string, list: string[]) {
   let doc = s.doc, z = topZ(doc, s.space);
   const made: string[] = [];
   list.forEach((c, i) => {
-    const e: El = { ...fresh('swatch', s.space, Math.round(at.x + i * (120 + GAP)), Math.round(at.y), z++), w: 120, h: 120, color: c };
+    const e: El = { ...fresh('swatch', s.space, Math.round(at.x + i * (120 + GAP)), Math.round(at.y), z++), w: 120, h: 120, color: c, code: s.canvas.code };
     doc = { ...doc, els: { ...doc.els, [e.id]: e } };
     made.push(e.id);
   });

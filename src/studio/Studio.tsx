@@ -17,9 +17,10 @@ import { pasteClip, take, uncut } from './move';
 import { zen } from '../zen';
 import { Edge } from '../components/Edge';
 import { usePeek } from '../components/peek';
-import { asHex, asUrl, groupOf, placed, shifted } from './model';
+import { readColour } from './codes';
+import { asUrl, groupOf, placed, shifted } from './model';
 import { welcomePicks } from './starter';
-import { add, commit, duplicate, enter, flushStudio, group, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleMagnet, undo, ungroup, useStudio } from './state';
+import { add, commit, duplicate, enter, flushStudio, group, loadStudio, patch, redo, remove, select, setTool, toggleDrawer, toggleClusters, toggleMagnet, undo, ungroup, useStudio } from './state';
 
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('textarea, input, select, [contenteditable="true"], [contenteditable="plaintext-only"]');
 const stageBox = () => document.querySelector('[data-studio-stage]')?.getBoundingClientRect() ?? null;
@@ -68,7 +69,7 @@ function useKeys() {
       if (tool) return did(() => setTool(tool));
       if (k === 'i') return did(() => toggleDrawer());
       if (k === 'p') return did(() => void importPictures());
-      if (k === 'm') return did(toggleMagnet);
+      if (k === 'm') return did(e.shiftKey ? toggleClusters : toggleMagnet);
       // up a level, like the path at the top
       if (k === 'u' && s.doc.spaces[s.space]?.parent) return did(() => enter(s.doc.spaces[s.space].parent!));
     };
@@ -84,7 +85,7 @@ function useKeys() {
       const text = e.clipboardData.getData('text/plain');
       if (s.overview) return;
       if (pasteClip(text, files.length > 0)) return;
-      const hex = asHex(text);
+      const hex = readColour(text);
       if (hex) return void add('swatch', Math.round(mid.x - 75), Math.round(mid.y - 75), { color: hex });
       if (files.length) {
         const got = (await Promise.all(files.map((f) => backend.importFile(f.name || 'Pasted image.png', f).catch(() => [])))).flat();

@@ -57,11 +57,11 @@ export function boardSize(i: Item) {
   return { w, h: w / a };
 }
 
-/** Centred rows of pictures around (cx, cy), the way the canvas first lays them out. */
-export function centredRows(items: { id: string; w: number; h: number }[], cx = 0, cy = 0): Record<string, Rect> {
+/** Centred rows of pictures around (cx, cy), the way the canvas first lays them out. `wide`: how wide a row may get; as it sees fit without one. */
+export function centredRows(items: { id: string; w: number; h: number }[], cx = 0, cy = 0, wide = 0): Record<string, Rect> {
   const g = RULES.itemGap;
   const area = items.reduce((s, i) => s + (i.w + g) * (i.h + g), 0);
-  const limit = Math.max(RULES.pileWidth, Math.sqrt(area) * 1.1);
+  const limit = wide || Math.max(RULES.pileWidth, Math.sqrt(area) * 1.1);
   const rows: (typeof items)[] = [];
   let row: typeof items = [], rw = 0;
   for (const i of items) {

@@ -32,6 +32,23 @@ Sources: **spec** = the person's written request · **person** = what they added
 | Pictures taken out of the middle | what's left closes up into one pile, never two | person |
 | A pile that grows into another | nudges it 48 px clear | estimated |
 | Moving a whole pile | Option/Alt-drag, or box-select and drag | estimated |
+| On the canvas it's called | Clusters, a button beside the magnet (Shift+M) | person |
+| The magnet while Clusters is on | its icon stays bright on a fainter ground; it still works on frames | person |
+| Moving a whole cluster on the canvas | Cmd/Ctrl-drag; Option/Alt-drag makes a copy there | person |
+| Clusters when Silo opens | off, or on if Settings › Canvas says so | person |
+| What counts as one thing in a cluster | a card, a whole group, or a grid with all that's in it | person |
+| A grid in a cluster | holds its ground; the others settle around it, and make room when it grows. Inside it nothing changes | person |
+| Never moved by a cluster | frames and what lies on them, drawings, anything locked | estimated |
+| A cluster of things about as wide as each other (within 8%) | columns, each filled from the top, 14 px everywhere; it keeps its number of columns unless it's become a tower or a ribbon | person |
+| A cluster of different widths | a set width, each thing in the highest place it fits; sizes never change, so some openings can stay | person, estimated |
+| A cluster of things about as high as each other (within 12%) | rows, centred | first version |
+| How wide a cluster's rows get on the canvas | about as wide as it's high, never narrower than a row it has | estimated |
+| Pulled out of a cluster | holds on for 34 px: it lags 30%, the ones around it give up to 13 px, then it tears loose | person (video) |
+| Let go before that | everything goes back as it was | estimated |
+| What's left when it tears | recoils, swings about 6% past its place, still in half a second | person (video, a little livelier) |
+| Several torn out together | slide into a cluster of their own while still in the hand | person (video) |
+| Going back into the cluster it came from | once the hand has slowed down for 130 ms, or been 60 px away | estimated |
+| Tilt while a cluster moves | about 1.3 degrees; off with Wiggle off, none of it with less motion | estimated |
 
 ## Moving around
 | What | Value | Source |
@@ -169,6 +186,22 @@ UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS
 | How assistants tag | Settings › MCP › How they tag: the person's own words, or a start from Graphic design, Photography, Interiors or Illustration; told to assistants when they connect, with the tagging tool and in the library overview | person (graphic design, photography), the words estimated |
 | Emptying the Bin | also moves the original files of images from linked folders to the computer's own Bin (Trash on a Mac, Recycle Bin on Windows), on to start; Settings › Importing › Deleting turns it off; copies in the library are deleted as before | person |
 | Search bar (⌘F, or the search top right) | a bar at the bottom of the window, no pictures of its own: every change filters what is showing behind it at once, in whatever is open. Tags that loosely match as you type (yours, colours, boards), Enter keeps one, @ or - leaves one out, Tab keeps one and goes on, Enter keeps it and puts the bar away; Backspace takes the last back; type, Match any/all and order; the tags in use to click. Esc, ⌘F or Done puts it away and the filter stays, as chips in the search top right (× takes one off, a click opens the bar again). Add tags is ⇧⌘T | person (⌘T, Spotlight-like), the rest estimated |
+| Columns of a grid on the canvas | pulled by its side: more or fewer, up to 12, cells the same size; a note over the grid says from how many to how many, for 1.5 s after | person |
+| Size of a grid on the canvas | pulled by a corner: all of it bigger or smaller | estimated |
+| Rows when the columns change | stay rows: things in them share the new width, what filled the width still does, more things than columns go under | estimated |
+| A row's width in a grid | shared by all that starts on it, however tall each is; a card never goes back to a height it has outgrown while the columns and its words stay the same, so nothing can go on resizing itself | person (bug), estimated |
+| What's in a grid | keeps the size it's given; what it shows follows | person |
+| A link card in a grid | its picture is cropped to the room; beside the words when it's low; gone when it's low and under 190 px wide | person (idea), amounts estimated |
+| Notes, text, quotes and tables in a grid | shrink to fit (notes to 80%, tables to 75%, text and quotes to 12 px), then scroll; new ones, and ones being added to, take the rows they need | estimated |
+| Outline while resizing in a grid | dashes of the ink on a line of the paper, so one of the two stands out over anything | person |
+| Pinching over a list or words on the canvas | always zooms the canvas; two fingers scroll the list only while there's more of it | person (bug) |
+| Pulling something in a grid by its top left corner | the grid gives way, or grows, to the left and upwards; what's to its right and under it stays put | person |
+| Even splits in a grid's row | things can be equally wide whatever the columns: two in three columns are one and a half each. Pulled, it stops at column edges and at even; added to an even row (or beside one thing) it's even again | person |
+| Moving something about in its own grid | never adds columns, unless there are more things in a row than columns | person |
+| Words in a grid that don't fit | scroll with two fingers, faded where there's more | person |
+| A swatch's code | HEX, RGB, CMYK, HSL, HSB or OKLCH; new ones get the one last picked. CMYK is worked out without a printer's profile | person, the list estimated |
+| A thing in a grid pulled wider or narrower | by columns as they're seen; its neighbours give or take the room, and past the grid's side it adds columns, which go again when it's pulled back | person |
+| Adding to a grid | adds a column when needed, until its columns have been set; then the row is shared (Columns › Add columns as needed) | estimated |
 | Things into a folder on the canvas | let go on it (in a grid, on the middle 60% of it), or Move to… in the bar, or cut and paste; inside, let go on the path at the top; nothing else shows while dragging | person (in and out, nothing at the top), how estimated |
 | Cut | faded to 35% where it is until it's pasted; Esc lets go of it; pasted again it's a copy | estimated |
 | A document in the middle | as tall as the window with 32 px around it, whatever's in it; Esc closes it wherever the typing is | person (height), the rest estimated |

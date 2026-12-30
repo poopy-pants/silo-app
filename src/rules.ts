@@ -36,6 +36,20 @@ export const RULES = {
   cornerMost: 0.05, // never more than this share of the image
   cornerMicro: 0.045, // …and the share of the smallest copies, seen from far away
   hoverGrow: 0.012, // an image under the mouse: this much bigger on every side, and nothing else
+  // clusters on the canvas: loose enough to swing past their place and settle
+  clusterSpring: 15, // what's left behind, or makes room: there in about a quarter of a second, still in half
+  clusterFade: 0.6, // …going about a tenth too far first
+  clusterHand: 19, // what's held, sliding together in the hand
+  clusterHandFade: 0.68,
+  clusterTilt: 0.022, // the most any of them leans as it goes, in radians
+  clusterShape: 1.25, // the shape a cluster is best in: its width against its height
+  tear: 34, // pulled this many px, a thing comes loose from its cluster
+  tearRest: 130, // …and doesn't go back into it until the hand has slowed down for this long, in ms, or been away
+  strain: 0.24, // before it tears loose, the rest gives this much of the way with the hand…
+  strainMax: 13, // …and at most this many px
+  strainReach: 170, // …less the further away, about half of it at this distance
+  kick: 420, // how hard what's left recoils, px a second
+  kickReach: 420,
   hoverSpring: 22,
   wallRow: 198,
   wallGap: 14,

@@ -42,7 +42,7 @@ export function Ink({ e, r }: { e: El; r: Rect }) {
 let wantCell: [number, number] = [0, 0];
 
 export function Table({ e, editing }: { e: El; editing: boolean }) {
-  const ref = useFit(e, true);
+  const ref = useFit(e, true, 0.75);
   const rows = e.rows?.length ? e.rows : [['']];
   const cols = Math.max(...rows.map((x) => x.length));
   const [shape, setShape] = useState({ rows: rows.length, cols });

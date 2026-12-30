@@ -1,10 +1,10 @@
 /** The smaller panels that open from the bar over what's chosen. */
-import { AlignCenter, AlignLeft, AlignRight, Bold, Caption, Check, Crop, ImageUpscale, Italic, Minus, Plus, SlidersHorizontal, Strikethrough, Tag, Underline } from '../icons';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Caption, Check, Crop, ImageUpscale, Italic, Minus, Plus, Columns3, Spacing, Strikethrough, Tag, Underline } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBoard, takeOffBoard, useStore } from '../store';
 import { TagField } from '../components/TagField';
-import { cellOf, gapOf, gridLayout, headsOf, settleGrid, type El, type Head } from './model';
+import { cellOf, gapOf, MOST_COLS, gridLayout, headsOf, settleGrid, type El, type Head } from './model';
 import { commit, patch, quiet, setGridColumns, useStudio } from './state';
 
 export const chip = 'h-9 rounded-full px-2.5 text-body text-(--s-soft) hover:bg-(--s-shade)/[0.08]';
@@ -45,18 +45,21 @@ export function Float({ className = '', children }: { className?: string; childr
   );
 }
 
-export function Pop({ label, title, children, wide }: { label: React.ReactNode; title?: string; children: React.ReactNode; wide?: boolean }) {
-  const [open, setOpen] = useState(false);
+/** `hover`: opens as soon as the mouse is on it, too, and closes a moment after it leaves. */
+export function Pop({ label, title, children, wide, hover }: { label: React.ReactNode; title?: string; children: React.ReactNode; wide?: boolean; hover?: boolean }) {
+  const [open, setOpen] = useState(false), pinned = useRef(false), leaving = useRef(0);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  const near = hover ? { onMouseEnter: () => { clearTimeout(leaving.current); setOpen(true); }, onMouseLeave: () => { clearTimeout(leaving.current); if (!pinned.current) leaving.current = window.setTimeout(() => setOpen(false), 260); } } : {};
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !(e.target as Element)?.closest?.('[data-float]')) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node) && !(e.target as Element)?.closest?.('[data-float]')) { pinned.current = false; setOpen(false); } };
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
   }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <button title={title} className={`${chip} ${open ? '!bg-(--s-on) !text-(--s-on-ink)' : ''} flex items-center gap-1`} onClick={() => setOpen(!open)}>{label}</button>
+    <div ref={ref} className="relative" {...near}>
+      <button title={hover ? undefined : title} aria-label={title} className={`${chip} ${open ? '!bg-(--s-on) !text-(--s-on-ink)' : ''} flex items-center gap-1`} onClick={() => { if (hover) { pinned.current = !pinned.current; setOpen(true); } else setOpen(!open); }}>{label}</button>
       {open ? (
         <Float className={`p-4 text-left ${wide ? 'w-[300px]' : 'w-[260px]'}`}>{children}</Float>
       ) : null}
@@ -125,10 +128,15 @@ function Columns({ e }: { e: El }) {
     <>
       <Label>Columns</Label>
       <div className="flex items-center justify-center gap-3 rounded-item bg-(--s-shade)/[0.05] p-1.5">
-        <button className={b} aria-label="One column fewer" title="One column fewer: what's in the grid is squeezed to fit" disabled={n <= 1} onClick={() => setGridColumns(e.id, n - 1)}><Minus size={16} strokeWidth={2} /></button>
+        <button className={b} aria-label="One column fewer" title="One column fewer: what's in the grid shares the narrower width" disabled={n <= 1} onClick={() => setGridColumns(e.id, n - 1)}><Minus size={16} strokeWidth={2} /></button>
         <span className="w-10 text-center text-head font-semibold tabular-nums text-(--s-ink)">{n}</span>
-        <button className={b} aria-label="One column more" title="One column more: what's in the grid is spread out" disabled={n >= 12} onClick={() => setGridColumns(e.id, n + 1)}><Plus size={16} strokeWidth={2} /></button>
+        <button className={b} aria-label="One column more" title="One column more: what's in the grid shares the wider width" disabled={n >= MOST_COLS} onClick={() => setGridColumns(e.id, n + 1)}><Plus size={16} strokeWidth={2} /></button>
       </div>
+      <button aria-pressed={!e.cols} title="On: a column is added whenever something needs one. Off: the grid keeps the columns it has" onClick={() => setGridColumns(e.id, e.cols ? null : n)}
+        className="mt-2 flex h-8 w-full items-center justify-between rounded-full px-2.5 text-small text-(--s-soft) hover:bg-(--s-shade)/[0.06]">
+        Add columns as needed
+        <span className={`flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors ${e.cols ? 'bg-(--s-shade)/20' : 'bg-(--s-ink)'}`}><span className={`size-3.5 rounded-full bg-(--s-panel) transition-transform ${e.cols ? '' : 'translate-x-3.5'}`} /></span>
+      </button>
     </>
   );
 }
@@ -139,9 +147,9 @@ export function GridTools({ e }: { e: El }) {
   return (
     <>
       {e.title != null ? <Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: e.headColor ?? 'var(--s-lift)' }} />} title="Heading colour"><Label>Heading</Label><Swatches none colors={PAINTS} now={e.headColor} pick={(c) => patch([e.id], { headColor: c })} /></Pop> : null}
-      <Pop label={<><SlidersHorizontal size={16} strokeWidth={1.7} />Layout</>} title="Spacing and corners of what's in the grid">
-        <Columns e={e} />
-        <div className="mt-3"><Label>Spacing · {gapOf(e)}px</Label></div>
+      <Pop hover label={<Columns3 size={16} strokeWidth={1.7} />} title="Columns"><Columns e={e} /></Pop>
+      <Pop label={<Spacing size={16} strokeWidth={1.7} />} title="Spacing and corners">
+        <div><Label>Spacing · {gapOf(e)}px</Label></div>
         <input type="range" min={0} max={32} value={gapOf(e)} onChange={(ev) => quiet(e.id, { gap: +ev.target.value })} onPointerUp={() => patch([e.id], { gap: gapOf(useStudio.getState().doc.els[e.id]) })} className="w-full" style={{ '--part': gapOf(e) / 32 } as React.CSSProperties} />
         <div className="mt-3"><Label>Corners · {radius}px</Label></div>
         <input type="range" min={0} max={32} value={radius} onChange={(ev) => quiet(e.id, { radius: +ev.target.value })} onPointerUp={() => patch([e.id], { radius: useStudio.getState().doc.els[e.id].radius })} className="w-full" style={{ '--part': (radius) / 32 } as React.CSSProperties} />

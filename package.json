@@ -9,7 +9,7 @@
     "desktop": "npm run build && cargo build --release",
     "bundle": "tauri build",
     "tauri": "tauri",
-    "release": "git add . && (git diff --cached --quiet || git commit -m \"Release update\") && git pull --rebase && npm version patch -m \"v%s\" && git push && git push --tags"
+    "release": "git add . && (git diff --cached --quiet || git commit -m \"Release update\") && git pull --rebase && npm version patch -m \"v%s\" && git push && git push --tags && node -p \"'\\n🚀 Released v' + require('./package.json').version + '! GitHub Actions is now building your installers.'\""
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

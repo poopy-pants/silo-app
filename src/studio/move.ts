@@ -2,10 +2,11 @@
  * Moving things between the canvas and its folders: let go on a folder, dragged out again onto the path at the top,
  * sent somewhere from the bar, or cut and pasted. However it's done, what's moved keeps its layout and stays itself.
  */
+import { copiedAs } from './codes';
 import { say, useStore } from '../store';
 import { curveOf } from './arrows';
 import { onFrame } from './Canvas';
-import { cloned, fresh, GAP, holds, placed, shifted, union, within, type Doc, type El, type Rect } from './model';
+import { cloned, fresh, GAP, insides, placed, shifted, union, within, type Doc, type El, type Rect } from './model';
 import { nearestFree } from './snap';
 import { commit, outOfGrids, rejoin, topZ, useStudio } from './state';
 
@@ -51,7 +52,7 @@ export function moved(d: Doc, wanted: string[], to: string, at?: P, alone = fals
   const from = d.els[ids[0]].space, rs = placed(d.els, from);
   if (!alone) for (const f of ids.filter((id) => d.els[id].kind === 'frame')) for (const id of movable(d, onFrame(d, f, rs), to)) if (!ids.includes(id)) ids.push(id);
   const els = { ...d.els }, spaces = { ...d.spaces };
-  const carried = new Set(ids.flatMap((id) => [id, ...(holds(els[id]) ? els[id].order ?? [] : [])]));
+  const carried = new Set(ids.flatMap((id) => [id, ...insides(els, id)]));
   // out of their grids and stacks first; a picture is its own shape again, not the cell's
   const leaving = ids.filter((id) => els[id].in);
   outOfGrids(els, leaving);
@@ -83,7 +84,7 @@ export function moved(d: Doc, wanted: string[], to: string, at?: P, alone = fals
   for (const id of [...ids].sort((a, b) => els[a].z - els[b].z)) {
     const e = shifted(els[id], dx, dy);
     els[id] = { ...e, space: to, z: e.kind === 'frame' ? low++ : z++ };
-    if (holds(e)) for (const k of e.order ?? []) if (els[k]) els[k] = { ...els[k], space: to };
+    for (const k of insides(els, id)) els[k] = { ...els[k], space: to };
     if (e.kind === 'folder' && e.open && spaces[e.open]) spaces[e.open] = { ...spaces[e.open], parent: to };
   }
   // one left alone on either side isn't a group any more
@@ -95,8 +96,9 @@ export function moved(d: Doc, wanted: string[], to: string, at?: P, alone = fals
 
 const things = (n: number) => (n === 1 ? 'Moved' : `Moved ${n} things`);
 /** Moves these there and says so. Out of a folder they land beside it; into one, it's what's chosen after. */
-export function moveTo(ids: string[], to: string) {
-  const s = useStudio.getState(), d = s.doc;
+/** `d`: the canvas with whatever else the drag changed. */
+export function moveTo(ids: string[], to: string, d = useStudio.getState().doc) {
+  const s = useStudio.getState();
   if (to === s.space) return;
   const rs = placed(d.els, to), box = union(ids.map((id) => placed(d.els, s.space)[id]).filter(Boolean));
   // the folder there that this is in, however far down
@@ -134,7 +136,7 @@ function wordsOf(d: Doc, ids: string[]) {
   const items = useStore.getState().items;
   return plain(ids.map((id) => {
     const e = d.els[id];
-    return [e.title, e.kind === 'swatch' ? e.color : e.kind === 'link' ? e.url : e.text, ...(e.tasks ?? []).map((t) => t.text), e.kind === 'image' ? e.caption || items[e.item ?? '']?.name : ''].filter(Boolean).join('\n');
+    return [e.title, e.kind === 'swatch' ? copiedAs(e.color ?? '', e.code) : e.kind === 'link' ? e.url : e.text, ...(e.tasks ?? []).map((t) => t.text), e.kind === 'image' ? e.caption || items[e.item ?? '']?.name : ''].filter(Boolean).join('\n');
   }).filter(Boolean).join('\n\n')) || 'From Silo';
 }
 
@@ -144,7 +146,7 @@ export function take(how: 'cut' | 'copy', ids = useStudio.getState().selection) 
   if (go.length) {
     // what lies on a frame, and the arrows between these
     for (const f of go.filter((id) => d.els[id].kind === 'frame')) for (const id of onFrame(d, f)) if (!go.includes(id) && (how === 'copy' || !d.els[id].locked)) go.push(id);
-    const held = new Set(go.flatMap((id) => [id, ...(holds(d.els[id]) ? d.els[id].order ?? [] : [])]));
+    const held = new Set(go.flatMap((id) => [id, ...insides(d.els, id)]));
     for (const a of Object.values(d.els)) if (a.kind === 'arrow' && !go.includes(a.id) && a.from?.el && a.to?.el && held.has(a.from.el) && held.has(a.to.el)) go.push(a.id);
   }
   if (!go.length) return ids.length ? say('That’s locked in place. Unlock it first.') : undefined;

@@ -12,7 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
+          # An Intel Mac, building for both kinds. GitHub has far too few Apple silicon ones (macos-latest) free.
+          - platform: 'macos-26-intel'
             args: '--target universal-apple-darwin'
           - platform: 'ubuntu-24.04'
             args: ''
@@ -31,7 +32,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-24.04'

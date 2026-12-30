@@ -1,0 +1,39 @@
+name: Try again when no computer was free
+
+# GitHub sometimes has no Mac free and gives up on that installer after 15 minutes, before it has done anything.
+# This asks again by itself, up to 8 times. When an installer really failed to build, it leaves it alone.
+on:
+  workflow_run:
+    workflows: ['Release Silo']
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency: try-again-${{ github.event.workflow_run.id }}
+
+jobs:
+  try-again:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Ask for a computer again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          for try in 1 2 3 4 5 6 7 8; do
+            # the jobs that didn't finish: the ones that never got a computer have no steps at all
+            left=$(gh api "$RUN/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]')
+            waiting=$(jq '[.[] | select((.steps | length) == 0)] | length' <<< "$left")
+            broken=$(jq '[.[] | select((.steps | length) > 0)] | length' <<< "$left")
+            if [ "$broken" -gt 0 ]; then echo "::error::An installer failed to build. Trying again won't help: see its log."; exit 1; fi
+            if [ "$waiting" -eq 0 ]; then echo "All the installers are there."; exit 0; fi
+            echo "Try $try: $waiting got no computer, asking again."
+            gh api -X POST "$RUN/rerun-failed-jobs" || { sleep 60; continue; }
+            sleep 60
+            until [ "$(gh api "$RUN" --jq .status)" = completed ]; do sleep 30; done
+          done
+          echo "::error::GitHub had no computer free after 8 more tries. Run the failed jobs again later."
+          exit 1

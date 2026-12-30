@@ -1,6 +1,6 @@
 /** Studio's bars: the tools on the left, the top with where you are, zoom, and the bar over what's chosen. */
 import {
-  BringFront, Stack, Unstack, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, SidePanel, MoreTools, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Magnet, Maximize, Minus, MousePointer2, Plus,
+  BringFront, Stack, Unstack, Group, Ungroup, ArrowLeft, Brush, Columns3, Download, Eraser, Frame, Highlighter, LayoutDashboard, Network, Rows3, Table, Bold, BookOpenText, Check, ExternalLink, Link2, Quote, SidePanel, MoreTools, ChevronDown, ChevronRight, Copy, Expand, Heading, Palette, PenLine, Pencil, FileText, ListTodo, Spline, Folder, FolderOpen, Image, LayoutGrid, Library, Lock, LockOpen, Clusters, Magnet, Maximize, Minus, MousePointer2, Plus,
   Redo2, Search, Send, Settings, StickyNote, Trash2, Type, Undo2,
   ChevronLeft, Globe, Share, FolderInput, FolderPlus, Zen } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { backend } from '../backend';
 import { configure, useStore } from '../store';
 import { ICONS, type IconName } from './icons';
 import { FindChips } from './Search';
+import { CODES, copiedAs, shownAs } from './codes';
 import { Float, GridTools, HeadsPop, ImageTools, PAINTS, Pop, Swatches, TagsPop, TextStyle } from './panels';
 import { reshape } from './extra';
 import { showPicture } from './links';
@@ -26,19 +27,20 @@ import { INSPECTOR } from '../rules';
 import { usePeek } from '../components/peek';
 import { zen } from '../zen';
 import { BAR_START, BarLine, Frost, PlaceSwitch, PlaceName } from '../components/PlaceSwitch';
-import { canGroup, canStack, stackUp, unstack, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
+import { canGroup, canStack, stackUp, unstack, colourWorkspace, dotOf, commit, duplicate, enter, flushStudio, group, newWorkspace, removeWorkspace, renameWorkspace, rootOf, workspaces, patch, redo, remove, setPen, setTool, showStudio, toFront, toggleDrawer, setCanvas, toggleClusters, toggleMagnet, undo, ungroup, useStudio, type Tool } from './state';
 
 const panel = 'rounded-panel bg-(--s-panel) shadow-(--s-float)';
 const isMac = /Mac/.test(navigator.platform);
 const mod = isMac ? '⌘' : 'Ctrl+';
 
-function Btn({ on, title, onClick, children, big, word, tight, mini }: { on?: boolean; title: string; onClick: () => void; children: React.ReactNode; big?: boolean; word?: string; tight?: boolean; mini?: boolean }) {
+/** `faint`: on, but something else has the lead: as bright an icon, on a quieter ground. */
+function Btn({ on, faint, title, onClick, children, big, word, tight, mini }: { on?: boolean; faint?: boolean; title: string; onClick: () => void; children: React.ReactNode; big?: boolean; word?: string; tight?: boolean; mini?: boolean }) {
   return (
     <button
       title={title} aria-label={title} aria-pressed={on}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onClick}
-      className={`${word ? 'flex h-9 items-center gap-1.5 px-3 text-body' : `grid place-items-center ${big ? 'size-11' : mini ? 'size-6' : tight ? 'size-7' : 'size-9'}`} shrink-0 rounded-full transition-colors ${on ? 'bg-(--s-on) text-(--s-on-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`}
+      className={`${word ? 'flex h-9 items-center gap-1.5 px-3 text-body' : `grid place-items-center ${big ? 'size-11' : mini ? 'size-6' : tight ? 'size-7' : 'size-9'}`} shrink-0 rounded-full transition-colors ${on ? `${faint ? 'bg-(--s-on)/40' : 'bg-(--s-on)'} text-(--s-on-ink)` : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)'}`}
     >
       {children}{word}
     </button>
@@ -370,12 +372,14 @@ export function Working() {
 
 /** Bottom right: how things behave and what's in view; the tools themselves are on the left. */
 export function ZoomBox() {
-  const magnet = useStudio((s) => s.magnet);
+  const magnet = useStudio((s) => s.magnet), clusters = useStudio((s) => s.clusters);
   const beside = useStudio((s) => !!s.writing && s.docked); // a document at the side: next to it, not over it
   return (
     <div className={`rounded-full shadow-(--s-float) absolute bottom-3 ${beside ? 'right-[484px]' : 'right-3'} z-30 flex items-center p-1 [transform:translateZ(0)] [will-change:transform]`} onPointerDown={(e) => e.stopPropagation()}>
       <Frost />
-      <Btn mini title={magnet ? `Magnet on: things line up and lie side by side. Hold ⌥ to stack just once (M or ${mod}U)` : `Magnet off: things can stack freely (M or ${mod}U)`} on={magnet} onClick={toggleMagnet}><Magnet size={15} strokeWidth={1.7} /></Btn>
+      {/* Clusters does the pulling while it's on: the magnet’s ground is quieter, but it still works on frames */}
+      <Btn mini title={clusters ? `Magnet ${magnet ? 'on' : 'off'}. While Clusters is on it only works on frames (M or ${mod}U)` : magnet ? `Magnet on: things line up and lie side by side. Hold ${mod.replace('+', '')} to stack just once (M or ${mod}U)` : `Magnet off: things can stack freely (M or ${mod}U)`} on={magnet} faint={clusters} onClick={toggleMagnet}><Magnet size={15} strokeWidth={1.7} /></Btn>
+      <Btn mini title={clusters ? `Clusters on: things close together hold together, and close up when you pull one out. Hold ${mod.replace('+', '')} to move a whole cluster (⇧M)` : 'Clusters off: things stay where you put them (⇧M)'} on={clusters} onClick={toggleClusters}><Clusters size={15} /></Btn>
       <Btn mini title={`Zen mode: only your canvas, over the whole screen (⇧${mod}F)`} onClick={() => void zen()}><Zen size={16} /></Btn>
       <Btn mini title={`Fit everything on screen (${mod}0)`} onClick={() => fit(document.querySelector('[data-studio-stage]')!.getBoundingClientRect())}><Maximize size={15} /></Btn>
     </div>
@@ -462,6 +466,41 @@ function SwatchStyle({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
               className={`flex w-14 flex-col items-center gap-1 rounded-item py-1.5 text-label ${now === k.id ? 'bg-(--s-shade)/[0.07] text-(--s-ink)' : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`} style={{ color: now === k.id ? undefined : undefined }}>
               <span className="grid h-5 place-items-center" style={{ color: e.color }}>{k.icon}</span>{k.label}
             </button>
+          ))}
+        </Float>
+      ) : null}
+    </div>
+  );
+}
+
+const copyCode = (text: string) => { void navigator.clipboard.writeText(text).catch(() => {}); useStore.setState({ toast: `Copied ${text}` }); };
+/** A swatch's colour as a code: a click copies it, and the arrow beside it has the other ways of writing it. */
+function CodePop({ e, ids, many }: { e: El; ids: string[]; many: boolean }) {
+  const [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null), now = e.code ?? 'hex', color = e.color ?? '#000000';
+  useEffect(() => {
+    if (!open) return;
+    const away = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node) && !(ev.target as Element)?.closest?.('[data-float]')) setOpen(false); };
+    addEventListener('pointerdown', away, true);
+    return () => removeEventListener('pointerdown', away, true);
+  }, [open]);
+  return (
+    <div ref={ref} className="relative flex items-center">
+      {!many && <button className="h-9 whitespace-nowrap rounded-full pl-2.5 pr-1.5 text-body tabular-nums text-(--s-soft) hover:bg-(--s-shade)/[0.08] hover:text-(--s-ink)" title="Copy" onClick={() => copyCode(copiedAs(color, now))}>{shownAs(color, now)}</button>}
+      <button title="HEX, RGB, CMYK and other ways of writing it" aria-label="Ways of writing the colour" aria-expanded={open} onClick={() => setOpen(!open)}
+        className={`flex h-7 items-center gap-0.5 rounded-full px-2 text-label font-semibold ${open ? 'bg-(--s-on) text-(--s-on-ink)' : 'bg-(--s-shade)/[0.07] text-(--s-soft) hover:bg-(--s-shade)/[0.12] hover:text-(--s-ink)'}`}>
+        {now.toUpperCase()}<ChevronDown size={12} />
+      </button>
+      {open ? (
+        <Float className="flex w-[292px] flex-col gap-0.5 p-1.5">
+          {CODES.map((c) => (
+            <div key={c.id} data-code={c.id} className={`group/code flex h-9 items-center rounded-item ${now === c.id ? 'bg-(--s-shade)/[0.09]' : 'hover:bg-(--s-shade)/[0.06]'}`}>
+              <button title={c.what} aria-pressed={now === c.id} className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2.5 text-left"
+                onClick={() => { patch(ids, { code: c.id }); setCanvas({ code: c.id }); }}>
+                <span className="w-[52px] shrink-0 text-label font-semibold text-(--s-soft)">{c.name}</span>
+                <span className="truncate text-body tabular-nums text-(--s-ink)">{shownAs(color, c.id)}</span>
+              </button>
+              <button title={`Copy ${copiedAs(color, c.id)}`} aria-label={`Copy ${c.name}`} onClick={() => copyCode(copiedAs(color, c.id))} className="mx-1 grid size-7 shrink-0 place-items-center rounded-full text-(--s-soft) opacity-50 hover:bg-(--s-shade)/[0.1] hover:text-(--s-ink) hover:opacity-100 group-hover/code:opacity-100"><Copy size={14} /></button>
+            </div>
           ))}
         </Float>
       ) : null}
@@ -608,7 +647,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
           </label>
           {!many && <Btn title="Type or paste a colour (Enter)" onClick={() => useStudio.setState({ editing: lead.id })}><Pencil size={16} strokeWidth={1.7} /></Btn>}
           <SwatchStyle e={lead} ids={ids} />
-          {!many && <button className="h-9 rounded-full px-2.5 text-body tabular-nums text-(--s-soft) hover:bg-(--s-shade)/[0.08]" title="Copy" onClick={() => { void navigator.clipboard.writeText((lead.color ?? '').toUpperCase()).catch(() => {}); useStore.setState({ toast: `Copied ${(lead.color ?? '').toUpperCase()}` }); }}>{(lead.color ?? '').toUpperCase()}</button>}
+          <CodePop e={lead} ids={ids} many={many} />
           <Sep />
         </>
       ) : null}
@@ -664,7 +703,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       {!cropping ? <ExportPop ids={ids} /> : null}
       <Btn title={locked ? 'Unlock' : 'Lock in place'} onClick={() => patch(ids, { locked: !locked })}>{locked ? <Lock size={16} strokeWidth={1.7} /> : <LockOpen size={16} strokeWidth={1.7} />}</Btn>
       {!els.some((e) => e.in || e.kind === 'frame') ? <Btn title="Bring to front" onClick={() => toFront(ids)}><BringFront size={16} /></Btn> : null}
-      <Btn title={`Duplicate (${mod}D)`} onClick={() => duplicate(ids)}><Copy size={16} strokeWidth={1.7} /></Btn>
+      <Btn title={`Duplicate (${mod}D, or drag with ${isMac ? '⌥' : 'Alt'} held)`} onClick={() => duplicate(ids)}><Copy size={16} strokeWidth={1.7} /></Btn>
       <Btn title="Delete (⌫)" onClick={() => remove(ids)}><Trash2 size={16} strokeWidth={1.7} /></Btn>
     </div>
   );
