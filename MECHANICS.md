@@ -212,6 +212,9 @@ UK English throughout: Favourites, Uncategorised, Colours, and the Bin (as macOS
 | Tab | hides and shows the menus in the same way, in the window as it is; not while writing, or with a menu or window open | person |
 | Grid with the menus hidden | fills the window, 14 px from every edge; scrolled down, the images stay where they are | person (fills the height), 14 px as at the sides |
 | The card after hiding them | the first time with Tab and the first time in zen mode, until it's been read; never again after that | person |
+| Bending an arrow | by its middle dot, which can be caught up to 14 px away, also with the arrow tool on; or by the line itself when both ends are stuck to something, and then it goes through where it's held | person, distance estimated |
+| How thick an arrow is | 2 px, or 1 to 16 px from its bar | person, range estimated |
+| How big an arrow's head is | 3 times the line's thickness and 4.5 px more; an open one 7 px more | person, numbers estimated |
 | Picking things up on the canvas | mostly a deeper shadow; 2% bigger at most and never more than 6 px in all, from the middle, so each edge is within 3 px of where it'll be; several close up a little round the one that's held, none drawn more than 10 px from its place; put down, they settle in 0.33 s, about 1 px past and back. Not with less motion, and nothing closes up on a frame or with arrows between | person (subtle, true to place, a hint of a bounce), numbers estimated |
 | Cropping on the canvas | each edge goes anywhere on the picture, which stays put, 24 px at least; Shift keeps the shape; dragging moves only the picture, on the frame or beside it, never the frame | person, 24 px estimated |
 | Checklists in documents | Enter: another box; Enter on an empty one, or Backspace at its start: ordinary writing; Tab and Shift+Tab: a step in and out | person (Enter), the rest estimated |

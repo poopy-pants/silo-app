@@ -125,7 +125,7 @@ The **Tag automatically** button inside Silo is different: it uses your Mac's ow
 | --- | --- |
 | V | Select |
 | N, T, F, D, G, L | Note, text, folder, document, grid, to-do list |
-| C | Arrow: drag from one thing to another |
+| C | Arrow: drag from one thing to another. Drag its middle to bend it |
 | Q, K, S | Quote, link, colour swatch |
 | P | Add pictures from your computer |
 | I | The library at the side |

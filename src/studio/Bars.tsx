@@ -10,7 +10,7 @@ import { configure, useStore } from '../store';
 import { ICONS, type IconName } from './icons';
 import { FindChips } from './Search';
 import { CODES, copiedAs, shownAs } from './codes';
-import { Float, GridTools, HeadsPop, ImageTools, PAINTS, Pop, Swatches, TagsPop, TextStyle } from './panels';
+import { Float, GridTools, HeadsPop, ImageTools, PAINTS, Pop, Swatches, TagsPop, TextStyle, ThickPop } from './panels';
 import { reshape } from './extra';
 import { showPicture } from './links';
 import { chooseBoard, shareBoard, sharePdf, sharePicture, shareWebPage, useWork } from './sharing';
@@ -694,7 +694,7 @@ export function SelectionBar({ at }: { at: { x: number; y: number; bottom: numbe
       {canStack(all, ids) ? <><Btn title="Put these pictures on top of each other. Double-click the stack to see them all" word="Stack" onClick={() => stackUp(ids)}><Stack size={16} /></Btn><Sep /></> : null}
       {lead?.kind === 'todo' ? <><Pop label={<span className="block size-[18px] rounded-full ring-1 ring-(--s-shade)/20" style={{ background: lead.color ?? 'var(--s-card)' }} />} title="Colour"><Swatches none colors={PAINTS} now={lead.color} pick={(c) => patch(ids, { color: c })} /></Pop><Sep /></> : null}
       {lead?.kind === 'text' ? <><Pop label={<Bold size={16} strokeWidth={2} />} title="Bold, italic, lining up"><div className="flex flex-wrap gap-0.5"><TextStyle e={lead} ids={ids} /></div></Pop><Sep /></> : null}
-      {lead?.kind === 'arrow' ? <><HeadsPop e={lead} ids={ids} /><Sep /></> : null}
+      {lead?.kind === 'arrow' ? <><ThickPop e={lead} ids={ids} /><HeadsPop e={lead} ids={ids} /><Sep /></> : null}
       {one && one.kind !== 'arrow' && cropping !== one.id ? <><TagsPop e={one} /><Sep /></> : null}
       {together?.how === 'all' ? <><Btn title={`Take the group apart (⇧${mod}G)`} word="Ungroup" onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>
         : together && cropping !== one?.id ? <><Btn title={`Take it out of its group (⇧${mod}G)`} onClick={() => ungroup(ids)}><Ungroup size={16} /></Btn><Sep /></>

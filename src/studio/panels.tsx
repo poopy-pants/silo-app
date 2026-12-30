@@ -1,9 +1,10 @@
 /** The smaller panels that open from the bar over what's chosen. */
-import { AlignCenter, AlignLeft, AlignRight, Bold, Caption, Check, Crop, ImageUpscale, Italic, Minus, Plus, Columns3, Spacing, Strikethrough, Tag, Underline } from '../icons';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Caption, Check, Crop, ImageUpscale, Italic, Minus, Plus, Columns3, LineWeight, Spacing, Strikethrough, Tag, Underline } from '../icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBoard, takeOffBoard, useStore } from '../store';
 import { TagField } from '../components/TagField';
+import { ARROW, THICKEST } from './arrows';
 import { cellOf, gapOf, MOST_COLS, gridLayout, headsOf, settleGrid, type El, type Head } from './model';
 import { commit, patch, quiet, setGridColumns, useStudio } from './state';
 
@@ -181,6 +182,37 @@ export function HeadsPop({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
     <Pop label={<><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><path d="M1.5 8h12M9.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>Ends</>} title="What each end of the arrow looks like" wide>
       <Label>Start</Label>{row('headStart', start)}
       <div className="mt-3"><Label>End</Label></div>{row('headEnd', end)}
+    </Pop>
+  );
+}
+
+/** How thick an arrow's line is: a few to pick from, or anything between. */
+export function ThickPop({ e, ids = [e.id] }: { e: El; ids?: string[] }) {
+  const now = e.size ?? ARROW, before = useRef<Record<string, number | undefined> | null>(null);
+  // the whole slide is one step to undo
+  const slide = (size: number) => {
+    const els = useStudio.getState().doc.els;
+    before.current ??= Object.fromEntries(ids.map((id) => [id, els[id]?.size]));
+    ids.forEach((id) => quiet(id, { size }));
+  };
+  const done = () => {
+    const was = before.current; before.current = null;
+    if (!was) return;
+    const size = useStudio.getState().doc.els[ids[0]]?.size;
+    ids.forEach((id) => quiet(id, { size: was[id] }));
+    patch(ids, { size });
+  };
+  return (
+    <Pop label={<LineWeight size={16} strokeWidth={1.7} />} title="Line thickness" wide>
+      <Label>Thickness · {now}px</Label>
+      <div className="flex gap-1">
+        {[1, 2, 4, 8, 12].map((n) => (
+          <button key={n} title={`${n}px`} onClick={() => patch(ids, { size: n })} className={`grid h-8 flex-1 place-items-center rounded-full ${now === n ? on : 'text-(--s-soft) hover:bg-(--s-shade)/[0.08]'}`}>
+            <span className="block w-5 rounded-full bg-current" style={{ height: n }} />
+          </button>
+        ))}
+      </div>
+      <input type="range" aria-label="Line thickness" min={1} max={THICKEST} value={now} onChange={(ev) => slide(+ev.target.value)} onPointerUp={done} onKeyUp={done} onBlur={done} className="mt-3 w-full" style={{ '--part': (now - 1) / (THICKEST - 1) } as React.CSSProperties} />
     </Pop>
   );
 }

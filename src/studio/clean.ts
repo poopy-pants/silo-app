@@ -2,6 +2,7 @@
  * A board from someone else, made safe to put on the canvas. Only what this app knows comes through, each part within bounds:
  * nothing in it can run, call out to the web, or leave the canvas in a state it can't draw.
  */
+import { THICKEST } from './arrows';
 import { ICONS } from './icons';
 import { tidyStack } from './state';
 import { fresh, uid, type Doc, type El, type End, type Head, type Kind, type Task, type Topic } from './model';
@@ -92,7 +93,7 @@ export function cleanDoc(raw: unknown, root: string, name: string, pics: Map<str
     els[id] = tidy<El>({
       ...base, id, open: undefined, w: num(e.w, 1, 20_000) ?? base.w, h: num(e.h, 1, 20_000) ?? base.h,
       ...(inside && stacks.has(String(e.in)) ? { in: inside } : inside ? { in: inside, gc: part(e.gc, 0) ?? 0, gr: Math.round(num(e.gr, 0, 5000) ?? 0), gw: part(e.gw, 0.75) ?? 1, gh: cell(e.gh, 1) ?? 1 } : { group: group(e.group) }),
-      text: str(e.text) ?? base.text, title: str(e.title, 2000), color: colour(e.color) ?? base.color, size: num(e.size, 1, 400) ?? base.size, font: one(e.font, ['sans', 'serif', 'hand']) ?? base.font,
+      text: str(e.text) ?? base.text, title: str(e.title, 2000), color: colour(e.color) ?? base.color, size: num(e.size, 1, kind === 'arrow' ? THICKEST : 400) ?? base.size, font: one(e.font, ['sans', 'serif', 'hand']) ?? base.font,
       item: kind === 'image' ? pics.get(String(e.item)) : undefined, cover: pics.get(String(e.cover)), look: one(e.look, ['folder', 'card']), icon: typeof e.icon === 'string' && Object.hasOwn(ICONS, e.icon) ? e.icon : undefined,
       code: kind === 'swatch' ? one(e.code, ['hex', 'rgb', 'cmyk', 'hsl', 'hsb', 'oklch']) : undefined, chip: one(e.chip, ['chip', 'fill', 'circle', 'wide']) ?? base.chip, cell: num(e.cell, 24, 600) ?? base.cell, cols: kind === 'grid' ? num(e.cols, 1, 12) && Math.round(num(e.cols, 1, 12)!) : undefined, gap: num(e.gap, 0, 200), radius: num(e.radius, 0, 200), headColor: colour(e.headColor),
       tasks: kind === 'todo' ? list(e.tasks, 2000).map((t): Task => { const k = obj(t), due = str(k.due, 10); return tidy({ id: uid(), text: str(k.text, 5000) ?? '', done: k.done === true, due: due && /^\d{4}-\d\d-\d\d$/.test(due) ? due : undefined, depth: num(k.depth, 0, 3) }); }) : undefined,

@@ -7,7 +7,7 @@ import { hasPoster } from '../poster';
 import type { Item } from '../types';
 import { Card, casts, inkOn, isIcon, placeIn, skin } from './cards';
 import { useFits } from './Search';
-import { arrowBox, curveOf, endAt, endShape, thingAt } from './arrows';
+import { alongAt, ARROW, arrowBox, covers, curveOf, endAt, endShape, headFor, lineOf, thingAt } from './arrows';
 import { cellOf, cloned, fresh, gapOf, gridLayout, groupOf, headsOf, inkVar, insides, leastOf, LOOSE, MOST_COLS, overlap, placed, ratioOf, shifted, withColumns, withSizeFrom, startCells, union, uid, whole, type Doc, type El, type Rect } from './model';
 import { inkPath, penInk } from './extra';
 import { isBoardFile, openBoardFile } from './sharing';
@@ -252,12 +252,12 @@ export function Canvas() {
     return g?.how === 'part' && g.ids.includes(id) ? [id] : whole(s.doc.els, [id]);
   };
 
-  /** On an arrow: choose it; dragging moves its loose ends. Its handles move one end, or bend it. */
+  /** On an arrow: choose it; dragging moves its loose ends, or bends it when both are stuck to something. Its handles move one end, or bend it. */
   const onArrow = (e: React.PointerEvent, id: string, part: 'body' | 'from' | 'to' | 'bend') => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const s = useStudio.getState();
-    if (s.tool === 'arrow') return drawArrow(e);
+    if (s.tool === 'arrow' && part !== 'bend') return drawArrow(e);
     if (part === 'body' && s.doc.els[id]?.group && picked(s, id).length > 1) return onEl(e, id);
     if (part === 'body' && e.shiftKey) return select(s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id]);
     if (!s.selection.includes(id) || part === 'body') select([id]);
@@ -267,6 +267,11 @@ export function Canvas() {
     const at = (m: PointerEvent): El => {
       const q = toWorld(m.clientX, m.clientY), dx = q.x - p0.x, dy = q.y - p0.y;
       if (part === 'from' || part === 'to') { const over = thingAt(q, rs, [part === 'from' ? a.to?.el : a.from?.el].filter(Boolean) as string[]); return { ...a, [part]: over ? { el: over, x: q.x, y: q.y } : { x: Math.round(q.x), y: Math.round(q.y) } }; }
+      // both ends held: wherever the line's taken hold of, it bends to go through there
+      if (part === 'body' && a.from?.el && a.to?.el) {
+        const t = Math.max(0.2, Math.min(0.8, alongAt(c0, p0)));
+        return { ...a, bend: Math.round((a.bend ?? 0) + (dx * c0.nx + dy * c0.ny) / (4 * t * (1 - t))) };
+      }
       if (part === 'bend') {
         const mx = (c0.s.x + c0.e.x) / 2, my = (c0.s.y + c0.e.y) / 2;
         return { ...a, bend: Math.round((q.x - mx) * c0.nx + (q.y - my) * c0.ny) };
@@ -918,17 +923,17 @@ export function Canvas() {
         <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" style={{ zIndex: 150000, opacity: fitting ? 0.15 : 1 }} width="1" height="1">
           {here.filter((a) => a.kind === 'arrow').map((a) => {
             // while things are moved, their arrows go along
-            const c = curveOf(drag?.kind === 'move' && moving?.has(a.id) ? { ...a, from: slid(a.from), to: slid(a.to) } : a, lively), chosen = selection.includes(a.id), w = 2 / Math.max(0.5, Math.min(cam.k, 1.5)), col = inkVar(a.color);
+            const c = curveOf(drag?.kind === 'move' && moving?.has(a.id) ? { ...a, from: slid(a.from), to: slid(a.to) } : a, lively), chosen = selection.includes(a.id), thick = a.size ?? ARROW, z = 1 / Math.max(0.5, Math.min(cam.k, 1.5)), w = thick * z, col = inkVar(a.color);
             return (
               <g key={a.id} data-arrow={a.id} data-on={onAt(c.mid.x, c.mid.y)}>
-                <path d={c.d} fill="none" stroke="transparent" strokeWidth={16 / cam.k} style={{ pointerEvents: 'stroke', cursor: 'pointer' }} onPointerDown={(ev) => onArrow(ev, a.id, 'body')} />
+                <path d={c.d} fill="none" stroke="transparent" strokeWidth={Math.max(16 / cam.k, w + 8 / cam.k)} style={{ pointerEvents: 'stroke', cursor: chosen && !a.locked ? 'grab' : 'pointer' }} onPointerDown={(ev) => onArrow(ev, a.id, 'body')} />
                 {(() => {
                   // chosen: the same thin line, in the choosing colour
-                  const ink = chosen ? 'var(--s-select)' : col, [hs, he] = headsOf(a);
-                  const ends = [endShape(he, c.e, c.c, 11 * w), endShape(hs, c.s, c.c, 11 * w)];
+                  const ink = chosen ? 'var(--s-select)' : col, [hs, he] = headsOf(a), bs = headFor(thick, hs) * z, be = headFor(thick, he) * z;
+                  const ends = [endShape(he, c.e, c.c, be), endShape(hs, c.s, c.c, bs)];
                   return (
                     <>
-                      <path d={c.d} fill="none" stroke={ink} strokeWidth={w} strokeLinecap="round" strokeDasharray={a.dash ? `${6 * w} ${4 * w}` : undefined} />
+                      <path d={lineOf(c, covers(hs, bs), covers(he, be))} fill="none" stroke={ink} strokeWidth={w} strokeLinecap="round" strokeDasharray={a.dash ? `${(8 + 2 * thick) * z} ${(5 + 1.5 * thick) * z}` : undefined} />
                       {ends.map((sh, i) => (sh ? <path key={i} d={sh.d} fill={sh.fill ? ink : 'none'} stroke={ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
                     </>
                   );
@@ -938,7 +943,9 @@ export function Canvas() {
                     {(['from', 'to'] as const).map((k) => { const pt = k === 'from' ? c.s : c.e; return (
                       <circle key={k} cx={pt.x} cy={pt.y} r={5 / cam.k} fill="white" stroke="var(--s-select)" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'all', cursor: 'move' }} onPointerDown={(ev) => onArrow(ev, a.id, k)} />
                     ); })}
-                    <circle cx={c.mid.x} cy={c.mid.y} r={4.5 / cam.k} fill="var(--s-select)" stroke="white" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'all', cursor: 'grab' }} onPointerDown={(ev) => onArrow(ev, a.id, 'bend')}><title>Drag to bend</title></circle>
+                    {/* easier to catch than it looks; less so on a short arrow, where its ends are close by */}
+                    <circle data-bend cx={c.mid.x} cy={c.mid.y} r={Math.max(6, Math.min(14, Math.hypot(c.e.x - c.s.x, c.e.y - c.s.y) * cam.k * 0.2)) / cam.k} fill="transparent" style={{ pointerEvents: 'all', cursor: 'grab' }} onPointerDown={(ev) => onArrow(ev, a.id, 'bend')}><title>Drag to bend</title></circle>
+                    <circle cx={c.mid.x} cy={c.mid.y} r={5.5 / cam.k} fill="var(--s-select)" stroke="white" strokeWidth={1.5 / cam.k} style={{ pointerEvents: 'none' }} />
                   </>
                 ) : null}
               </g>

@@ -37,6 +37,30 @@ export function head(tip: Pt, from: Pt, size: number) {
   return `M ${p(-w)} L ${tip.x} ${tip.y} L ${p(w)}`;
 }
 
+/** How far along the curve (0 to 1) the point nearest to `p` is. */
+export function alongAt(k: { s: Pt; c: Pt; e: Pt }, p: Pt): number {
+  let best = 0.5, near = Infinity;
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40, u = 1 - t, x = u * u * k.s.x + 2 * u * t * k.c.x + t * t * k.e.x, y = u * u * k.s.y + 2 * u * t * k.c.y + t * t * k.e.y, d = Math.hypot(x - p.x, y - p.y);
+    if (d < near) { near = d; best = t; }
+  }
+  return best;
+}
+/** The line of an arrow, this much shorter at either end: a filled head covers the rest, and a thick line would stick out past its tip. */
+export function lineOf({ s, c, e }: { s: Pt; c: Pt; e: Pt }, off: number, offEnd: number): string {
+  const len = (Math.hypot(e.x - s.x, e.y - s.y) + Math.hypot(c.x - s.x, c.y - s.y) + Math.hypot(e.x - c.x, e.y - c.y)) / 2 || 1;
+  const a = Math.min(0.45, off / len), b = 1 - Math.min(0.45, offEnd / len);
+  const mix = (p: Pt, q: Pt, t: number): Pt => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }), on = (t: number) => mix(mix(s, c, t), mix(c, e, t), t);
+  const from = on(a), to = on(b), pull = mix(mix(s, c, a), mix(c, e, a), b);
+  return `M ${from.x} ${from.y} Q ${pull.x} ${pull.y} ${to.x} ${to.y}`;
+}
+/** How much of the line a head of this size covers. */
+export const covers = (kind: Head, size: number) => (kind === 'triangle' ? size * 0.7 : kind === 'dot' ? size * 0.32 : 0);
+/** How thick an arrow is when nobody's said, and the most it can be. */
+export const ARROW = 2, THICKEST = 16;
+/** A head for a line this thick: in keeping with it, and an open one a touch longer, as it looks smaller. */
+export const headFor = (thick: number, kind: Head = 'arrow') => (kind === 'arrow' ? 7 : 4.5) + thick * 3;
+
 /** The box round an arrow, for the bar over it. */
 export function arrowBox(a: El, rects: Record<string, Rect>): Rect {
   const { s, e, mid } = curveOf(a, rects);
