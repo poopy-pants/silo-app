@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silo, a home for everything that inspires you</title>
+<meta name="description" content="Silo keeps your pictures, colours and notes together, and gives you an endless canvas to lay them out on. Free and open source, for Mac, Windows and Linux.">
+<meta name="claude:search" content="The website for Silo, a free desktop app for collecting visual references and arranging them on an endless canvas. Visitors can drag pictures, notes and colours around a playable canvas, filter a picture library by tag, bend an arrow, fan out a stack, clip pieces from an example web page, and download the app. Moodboard, reference board, image library.">
+<meta property="og:title" content="Silo">
+<meta property="og:description" content="A home for everything that inspires you, and a canvas to think on. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://poopy-pants.github.io/silo-app/">
+<meta property="og:image" content="https://poopy-pants.github.io/silo-app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f4f3f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131a29" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script>try { const t = localStorage.getItem('silo-site-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <a class="brand" href="#top"><img src="icon.png" width="34" height="34" alt="">Silo</a>
+  <nav aria-label="On this page">
+    <a href="#library">Library</a>
+    <a href="#canvas">Canvas</a>
+    <a href="#clipper">Web clipper</a>
+  </nav>
+  <div class="end">
+    <a class="quiet" href="https://github.com/poopy-pants/silo-app">GitHub</a>
+    <button class="round" id="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button>
+    <a class="button small" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top" aria-label="Silo">
+  <svg class="wire" id="wire" aria-hidden="true"><path id="wire-line"/><path id="wire-head"/></svg>
+  <div class="pieces" id="pieces"></div>
+  <div class="say">
+    <h1><span><i>A home for</i></span> <span><i>everything that</i></span> <span><i>inspires you</i></span></h1>
+    <p>Silo keeps your pictures, colours and notes together, and gives you an endless canvas to lay them out on.</p>
+    <div class="go">
+      <a class="button" href="https://github.com/poopy-pants/silo-app/releases/latest" data-download>Download for free</a>
+      <a class="button plain" href="#library">Look around</a>
+    </div>
+  </div>
+  <div class="dock" role="toolbar" aria-label="Try the canvas">
+    <button id="tidy" class="main" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9.5" y="3" width="11.5" height="5.3" rx="1.4"/><rect x="3" y="9.4" width="11.5" height="5.3" rx="1.4"/><rect class="pop" x="15.7" y="9.4" width="5.3" height="5.3" rx="1.4"/><rect x="3" y="15.8" width="5.3" height="5.3" rx="1.4"/><rect x="9.3" y="15.8" width="5.3" height="5.3" rx="1.4"/></svg><span>Tidy up</span></button>
+    <span class="bar"></span>
+    <button data-add="note" aria-label="Add a note" title="Add a note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v9.5l-5.5 5.5H5z M19 14h-5.5v5.5 M8.5 9h7" class="line"/></svg></button>
+    <button data-add="colour" aria-label="Add a colour" title="Add a colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 4.5h13v15h-13z M5.5 14h13" class="line"/></svg></button>
+    <button data-add="picture" aria-label="Add a picture" title="Add a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5h15v14h-15z M5 16.5l4.5-4.5 3.5 3.5 2.5-2.5 4 4" class="line"/></svg></button>
+  </div>
+</section>
+
+<section class="words" aria-label="What goes in it">
+  <p id="words">Pictures <span class="in pic" data-in><img src="photos/armchair.webp" alt="" loading="lazy"><img src="photos/cactus.webp" alt="" loading="lazy"><img src="photos/waves.webp" alt="" loading="lazy"></span> you save, colours <span class="in chips" data-in><b></b><b></b><b></b></span> you love, notes <span class="in note" data-in>don’t forget</span> to yourself, and all the half‑formed ideas <span class="in squiggle" data-in><svg viewBox="0 0 120 46" aria-hidden="true"><path d="M4 30C18 4 30 4 32 22S50 44 56 24 78 8 84 24s10 12 26 2" /><path d="M99 18l12 7-9 11"/></svg></span> in between.</p>
+</section>
+
+<section class="room mint" id="library">
+  <div class="wrap head">
+    <h2>Keep it all.<br>Find it again.</h2>
+    <p>The library holds everything you collect: pictures, screenshots, PDFs, videos. Sort it into boards, tag it, and search by whatever you remember. Put a minus in front to leave something out.</p>
+  </div>
+  <div class="wrap">
+    <div class="finder">
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2" class="line"/><path d="M15.2 15.2L20 20" class="line"/></svg><input id="find" type="search" placeholder="Try: chair, or blue -building" autocomplete="off" spellcheck="false" aria-label="Search the example library"></label>
+      <div class="tags" id="tags"></div>
+      <output id="count" for="find"></output>
+    </div>
+    <div class="shelf" id="shelf"></div>
+  </div>
+</section>
+
+<section class="canvas" id="canvas">
+  <div class="wrap head side">
+    <h2>Then lay it all out</h2>
+    <p>The canvas never ends. Put things next to each other, move them around until it makes sense, and leave it for tomorrow. These four are yours to try.</p>
+  </div>
+  <div class="wrap bento">
+    <article class="tile stack-tile">
+      <div class="play" id="stack"></div>
+      <div class="cap"><h3>Stacks</h3><p>Lots of pictures in the room of one. Press it to see them side by side.</p></div>
+    </article>
+    <article class="tile arrow-tile">
+      <div class="play" id="arrow">
+        <svg aria-hidden="true"><path class="hit"/><path class="line"/><path class="tip"/></svg>
+        <div class="from"><img src="photos/chair.webp" alt="A black chair" loading="lazy" draggable="false"></div>
+        <div class="to">This one, in yellow?</div>
+        <button class="dot" aria-label="Bend the arrow. Use the up and down keys"></button>
+      </div>
+      <div class="cap"><h3>Arrows</h3><p>Join any two things. Pull the dot to bend it, and choose how thick it is.</p><label class="thick"><span>Thickness</span><input id="thick" type="range" min="1" max="14" value="4"></label></div>
+    </article>
+    <article class="tile colour-tile">
+      <div class="play" id="colours"></div>
+      <div class="cap"><h3>Colours from your pictures</h3><p>Open a picture and its palette sits beside it. Press a colour to copy it.</p></div>
+    </article>
+    <article class="tile grid-tile">
+      <div class="play" id="grid"></div>
+      <div class="cap"><h3>Grids</h3><p>They keep things tidy whatever you drop in. Pull the edge to change the columns.</p></div>
+    </article>
+  </div>
+  <div class="wrap rest">
+    <p class="big">Also on the canvas: documents, to-do lists, quotes, links, folders, and videos that play right where they are.</p>
+    <dl>
+      <div><dt>Workspaces</dt><dd>A canvas for every project, each with its own colour.</dd></div>
+      <div><dt>Zen mode</dt><dd>Only your work, over the whole screen.</dd></div>
+      <div><dt>Earlier versions</dt><dd>Silo keeps them as you go, so you can always step back.</dd></div>
+      <div><dt>Contact sheets</dt><dd>Send a selection out as one neat PDF or PNG.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="room butter real">
+  <div class="wrap head middle">
+    <h2>This is what it looks like</h2>
+    <p>Calm, quiet and out of your way. In light, or in dark.</p>
+  </div>
+  <figure class="screen" id="screen">
+    <img class="day" src="silo-light.webp" width="2000" height="1250" loading="lazy" alt="Silo’s canvas in light mode: a reading room project with photos, colours, a note, a to-do list, a grid, a stack and a folder">
+    <img class="night" src="silo-dark.webp" width="2000" height="1250" loading="lazy" alt="The same canvas in dark mode">
+  </figure>
+</section>
+
+<section class="clip" id="clipper">
+  <div class="wrap clip-grid">
+    <div class="copy">
+      <h2>Spotted something online? Clip it.</h2>
+      <p>The Silo Web Clipper opens over any website. Take a colour, a font, a picture or a few words, and send them straight to your canvas.</p>
+      <p class="try">Try it on this example shop: press anything you like.</p>
+      <div class="go">
+        <a class="button" href="https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch">Get it for Chrome</a>
+        <a class="button plain" href="https://addons.mozilla.org/firefox/addon/silo-web-clipper/">Get it for Firefox</a>
+      </div>
+      <p class="fine">Works in Arc, Brave, Edge and Zen too. No account and no tracking.</p>
+    </div>
+    <div class="web" id="web">
+      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>an example shop</span></div>
+      <div class="page">
+        <button class="c t1" data-clip="font">Made slowly, used daily</button>
+        <button class="c t2" data-clip="text">Cups and bowls thrown by hand, one at a time, in a small studio by the sea.</button>
+        <button class="c p1" data-clip="image" data-name="cups"><img src="photos/cups.webp" alt="Stoneware cups" loading="lazy"></button>
+        <button class="c p2" data-clip="image" data-name="plates"><img src="photos/plates.webp" alt="Blue plates" loading="lazy"></button>
+        <button class="c s1" data-clip="colour" style="--c:#C98C44" aria-label="The colour C98C44"></button>
+        <button class="c s2" data-clip="colour" style="--c:#53768D" aria-label="The colour 53768D"></button>
+      </div>
+      <aside class="tray" aria-live="polite">
+        <strong>Your clip</strong>
+        <div class="got" id="got"><em>Nothing yet</em></div>
+        <button class="button small" id="send" disabled>Send to Silo</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="room navy" id="download">
+  <div class="wrap yours">
+    <h2>It’s yours.<br>All of it.</h2>
+    <dl>
+      <div><dt>No account, no subscription</dt><dd>Download it, open it, use it. That’s all there is to it.</dd></div>
+      <div><dt>In folders you choose</dt><dd>Your library is on your own computer, or in iCloud Drive or Dropbox if you’d like it on more than one.</dd></div>
+      <div><dt>Open source</dt><dd>Every line of code is <a href="https://github.com/poopy-pants/silo-app">on GitHub</a> to read, change and share, under GPL-3.0.</dd></div>
+    </dl>
+  </div>
+
+  <div class="wrap get">
+    <div class="mark" id="mark" aria-hidden="true">
+      <span style="--i:0"><img src="photos/sofa.webp" alt="" loading="lazy"></span>
+      <span style="--i:1"><img src="photos/lake.webp" alt="" loading="lazy"></span>
+      <span class="last"></span>
+      <span style="--i:2"><img src="photos/poppies.webp" alt="" loading="lazy"></span>
+      <span style="--i:3"><img src="photos/arches.webp" alt="" loading="lazy"></span>
+    </div>
+    <div>
+      <h2>Get Silo</h2>
+      <p class="version" id="version">Free, for Mac, Windows and Linux.</p>
+      <ul class="systems" id="systems">
+        <li data-os="mac"><a href="https://github.com/poopy-pants/silo-app/releases/latest"><b>Mac</b><span>Apple Silicon and Intel</span></a></li>
+        <li data-os="windows"><a href="https://github.com/poopy-pants/silo-app/releases/latest"><b>Windows</b><span>Installer</span></a></li>
+        <li data-os="linux"><a href="https://github.com/poopy-pants/silo-app/releases/latest"><b>Linux</b><span>AppImage, or .deb</span></a></li>
+      </ul>
+      <details>
+        <summary>Opening it the first time on a Mac</summary>
+        <p>Your Mac will say it can’t check Silo for malware. That’s because Silo isn’t registered with Apple: that costs $99 a year, and Silo is free. You only have to allow it once.</p>
+        <ol>
+          <li>Open the download and drag Silo into Applications.</li>
+          <li>Open Silo. When the warning shows, click <b>Done</b>.</li>
+          <li>Open <b>System Settings → Privacy &amp; Security</b> and scroll down to Security.</li>
+          <li>Next to the message about Silo, click <b>Open Anyway</b>.</li>
+        </ol>
+        <p>Only download Silo from here or from its GitHub page.</p>
+      </details>
+    </div>
+  </div>
+
+  <footer class="wrap">
+    <span>© 2026 poopy-pants</span>
+    <a href="https://github.com/poopy-pants/silo-app">GitHub</a>
+    <a href="https://github.com/poopy-pants/silo-app/releases">All versions</a>
+    <a href="https://github.com/poopy-pants/silo-app/blob/main/LICENSE.txt">Licence</a>
+    <a href="https://github.com/poopy-pants/silo-app/blob/main/web-clipper/PRIVACY.md">Clipper privacy</a>
+    <span class="credit">Photos from <a href="https://unsplash.com">Unsplash</a></span>
+  </footer>
+</section>
+
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="site.js" defer></script>
+</body>
+</html>
