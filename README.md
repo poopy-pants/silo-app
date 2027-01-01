@@ -23,6 +23,7 @@
 - **Canvas and Library, one switch apart.** The **Library** keeps everything you collect. The **Canvas** is where you lay the work out. Flip between them with Cmd/Ctrl+1 and 2.
 - **Everything you need on the canvas.** Notes, text, pictures, grids, to-do lists, documents, colour swatches, links, quotes, arrows and folders.
 - **Grids that keep things tidy.** Drop things in and a line shows where they'll go. Pull an edge to span more rows or columns, and set the columns, spacing and corners.
+- **Videos play where they are.** Press play on a video or YouTube clip to watch it on the canvas, or double-click it for full screen.
 - **Stacks.** Put lots of pictures on top of each other so they take up the room of one. Double-click a stack to see them all side by side, over the whole window.
 - **Boards.** Sort your library into boards, with boards inside boards. Drag pictures over the Boards button and it opens, ready to drop them in.
 - **Folders on the canvas.** Drag things onto a folder to tuck them away, and drag them out again from inside it. Cut, copy and paste work between folders and workspaces too.
@@ -196,4 +197,8 @@ It's private by design: no account and no tracking, and your clip goes straight 
 
 ## License
 
-MIT. Free to use, change and share. See [LICENSE](LICENSE).
+Copyright © 2026 poopy-pants.
+
+Silo is free software under the [GNU General Public License, version 3](LICENSE.txt). You can use, change and share it, and if you share your own version, it has to stay open under the same license. It comes with no warranty.
+
+Versions up to 0.22.19 were released under the MIT License.

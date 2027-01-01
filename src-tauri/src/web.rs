@@ -70,10 +70,31 @@ pub fn youtube_poster(id: &str) -> Result<(Vec<u8>, String), String> {
 
 /// The page a YouTube video plays in, inside Silo: served from this computer, as YouTube only plays for a web address.
 pub fn player_page(path: &str) -> Option<String> {
-    let id = path.strip_prefix("/youtube/")?;
+    let rest = path.strip_prefix("/youtube/")?;
+    if let Some(id) = rest.strip_suffix("/plain") {
+        return is_video_id(id).then(|| plain_page(id));
+    }
+    let id = rest;
     is_video_id(id).then(|| format!(r#"<!doctype html><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Video</title>
 <style>html,body{{margin:0;height:100%;background:#000;overflow:hidden}}iframe{{border:0;width:100%;height:100%;display:block}}</style>
 <iframe src="https://www.youtube-nocookie.com/embed/{id}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>"#))
+}
+
+/// The same without any of YouTube's own buttons, for a video on the canvas: Silo has its own, and what they say is passed on to YouTube and back.
+fn plain_page(id: &str) -> String {
+    format!(r#"<!doctype html><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Video</title>
+<style>html,body{{margin:0;height:100%;background:#000;overflow:hidden}}iframe{{border:0;width:100%;height:100%;display:block}}</style>
+<body><script>
+const at = 'https://www.youtube-nocookie.com', f = document.createElement('iframe');
+f.allow = 'autoplay; encrypted-media; picture-in-picture';
+f.referrerPolicy = 'strict-origin-when-cross-origin';
+f.src = at + '/embed/{id}?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1&widgetid=1&origin=' + encodeURIComponent(location.origin);
+addEventListener('message', (e) => {{
+  if (e.source === f.contentWindow && e.origin === at) parent.postMessage(e.data, '*');
+  else if (e.source === parent && typeof e.data === 'string') f.contentWindow.postMessage(e.data, at);
+}});
+document.body.append(f);
+</script>"#)
 }
 
 pub fn address(s: &str) -> Option<Url> {

@@ -167,7 +167,12 @@ Added: Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+A select all, Cmd/Ctrl+F search, I detail
 | Moving images in Grid | the others make room; the order is remembered for each place | person, behaviour estimated |
 | A missing file | its small copy stays, with an orange dot at its top left; what can be done shows in full screen: found again, or taken off the board. Looked for when the window comes to the front, when an image is opened, and when the library's folder changes | person |
 | Grid layout | Columns to start with, and remembered | person |
-| YouTube videos | added from a link like any web image; shown as the video's picture with a play mark, and played in full screen | person |
+| YouTube videos | added from a link like any web image; shown as the video's picture with a play mark, and played in full screen, or where they lie on the canvas | person |
+| A video on the canvas | never plays by itself; its play mark plays it there, one at a time; double-click is full screen. Stops when it's closed, in another folder or under something that fills the window | person |
+| What's on a video that's playing on the canvas | while the mouse is on it or it's paused: play or pause, a bar to move along it, the time, the sound, and a button to stop. None of YouTube's own buttons or subtitles; those are in full screen | person |
+| Pressing a video that's playing on the canvas | pauses it or plays on; it's dragged and zoomed over like any picture. While YouTube shows something of its own, like an advert, and it's the one that's chosen, the presses go to YouTube | estimated |
+| A video at its end on the canvas | its picture again | estimated |
+| How big YouTube is drawn on the canvas | at least 1280 px wide and made smaller to fit, so its own words stay small | estimated |
 | Full screen button | bottom right: actual size, or fit to the screen | person |
 | Managing tags | in Settings under Tags: renaming, combining or deleting one changes it on every image, undo included | person |
 | Tagging automatically | up to 6 tags an image, from the Mac's own image recognition | person, amount estimated |

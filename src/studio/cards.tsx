@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { backend } from '../backend';
 import { useStore } from '../store';
 import { clock, isGif, isPdf, isVideo } from '../poster';
+import { Player, PlayMark } from './Player';
 import { colourName } from '../colours';
 import { readColour, shownAs } from './codes';
 import { ICONS, type IconName } from './icons';
@@ -297,7 +298,7 @@ export function placeIn(fw: number, fh: number, ratio: number, crop?: El['crop']
 
 function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
   const item = useStore((s) => (e.item ? s.items[e.item] : undefined));
-  const k = useStudio((s) => s.cam.k), cropping = useStudio((s) => s.cropping === e.id);
+  const k = useStudio((s) => s.cam.k), cropping = useStudio((s) => s.cropping === e.id), playing = useStudio((s) => s.playing === e.id);
   if (!item || item.trashed) {
     return (
       <div className="grid h-full place-items-center bg-(--s-shade)/[0.06] p-3 text-center text-small text-(--s-muted)">
@@ -317,12 +318,10 @@ function Picture({ e, r, editing }: { e: El; r: Rect; editing: boolean }) {
         <div className={`absolute inset-0 overflow-hidden ${cropping ? 'cursor-grab' : ''}`} style={{ borderRadius: 'inherit' }}>
           <img draggable={false} src={backend.url(item.id, big || isGif(item) ? 'full' : 'thumb')} alt={item.name} className="pointer-events-none absolute max-w-none select-none" style={{ width: at.w, height: at.h, left: at.left, top: at.top }} />
         </div>
-        {/* what it is, when it's more than a still: double-click plays it, or turns its pages */}
-        {!cropping && (isVideo(item) || item.embed) ? (
+        {/* what it is, when it's more than a still: its mark plays it here; double-click opens it full screen, or turns its pages */}
+        {playing && !cropping && !item.missing ? <Player e={e} r={r} item={item} /> : !cropping && (isVideo(item) || item.embed) ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
-            <span className="grid place-items-center rounded-full bg-black/45 text-white" style={{ width: Math.min(56, r.w / 3), height: Math.min(56, r.w / 3) }}>
-              <svg viewBox="0 0 24 24" width="45%" height="45%" aria-hidden><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-            </span>
+            <PlayMark e={e} r={r} />
             {item.duration ? <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-1.5 py-0.5 text-label tabular-nums text-white">{clock(item.duration)}</span> : null}
           </div>
         ) : null}

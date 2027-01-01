@@ -49,6 +49,8 @@ interface S {
   docked: boolean;
   /** the picture being cropped */
   cropping: string | null;
+  /** the video playing where it lies */
+  playing: string | null;
   saving: Saving;
   past: Doc[];
   future: Doc[];
@@ -86,7 +88,7 @@ export const useStudio = create<S>(() => ({
   canvas: { ...CANVAS_DEFAULTS, ...Object.fromEntries(Object.keys(CANVAS_DEFAULTS).filter((k) => k in prefs).map((k) => [k, prefs[k]])) },
   loaded: null, trouble: null, open: prefs.opensOn === 'canvas' ? true : prefs.opensOn === 'library' ? false : prefs.open ?? true, doc: blank(), space: HOME, cam: { x: 0, y: 0, k: 1 },
   cut: [], aim: null, over: null,
-  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, clusters: prefs.startClusters ?? false, drawer: prefs.drawer ?? false, clips: false, viewing: null, stack: null, onlyLiked: false, writing: null, docked: prefs.docked ?? false, cropping: null,
+  selection: [], editing: null, tool: 'select', magnet: prefs.magnet ?? true, clusters: prefs.startClusters ?? false, drawer: prefs.drawer ?? false, clips: false, viewing: null, playing: null, stack: null, onlyLiked: false, writing: null, docked: prefs.docked ?? false, cropping: null,
   saving: 'saved', past: [], future: [], filled: false,
   pen: { color: '#1d1d1f', size: 4, marker: false, erase: false, ...(prefs.pen ?? {}) }, overview: false,
 }));

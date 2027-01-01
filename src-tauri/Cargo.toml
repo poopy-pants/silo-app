@@ -2,7 +2,7 @@
 name = "silo"
 version = "0.21.5"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-only"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

@@ -160,6 +160,8 @@ export function Canvas() {
   const over = useStudio((s) => s.over), calm = useStore((s) => s.zen);
   const spaceKey = useRef(false), scrolled = useRef(0);
   const rects = useMemo(() => placed(doc.els, space), [doc.els, space]);
+  // drawn in the order they were made, as what's on top is told by its z-index: a video that's playing starts again when its place among the others changes
+  const drawn = useMemo(() => Object.values(doc.els).filter((e) => e.space === space).sort((a, b) => (a.in ? 1 : 0) - (b.in ? 1 : 0)), [doc.els, space]);
   const fitting = useFits(space); // while searching: what fits stays, the rest fades
   const here = useMemo(() => Object.values(doc.els).filter((e) => e.space === space).sort((a, b) => (a.in ? 1 : 0) - (b.in ? 1 : 0) || a.z - b.z), [doc.els, space]);
 
@@ -858,7 +860,7 @@ export function Canvas() {
           const r = shown(el)!, g = doc.els[el.in!], up = moving?.has(el.id) || moving?.has(g.id), high = up || landing?.ids.has(el.id);
           return <div key={`${el.id}:s`} data-cast={el.id} className="pointer-events-none absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: (high ? 100000 : 0) + g.z, boxShadow: 'var(--s-drop)', borderRadius: g.radius != null ? g.radius : 'var(--s-corner)', transition: drag && !columning ? PICK_UP : rides(el) ? `width 160ms ease, height 160ms ease, ${PUT_DOWN}` : `left 160ms ease, top 160ms ease, width 160ms ease, height 160ms ease, ${PUT_DOWN}`, opacity: fitting && !fitting.has(el.id) ? 0.12 : 1, ...raised(el), ...(up && drag?.kind === 'move' && drag.lift ? { boxShadow: 'var(--s-raised)' } : {}) }} />;
         })}
-        {here.map((el) => {
+        {drawn.map((el) => {
           if (el.kind === 'arrow') return null;
           const r = shown(el);
           if (!r) return null;

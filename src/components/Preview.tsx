@@ -12,6 +12,7 @@ import { INSPECTOR, RULES } from '../rules';
 import { closeImage, useStore } from '../store';
 import type { Item } from '../types';
 import { useSize } from './bits';
+import { tubeAt } from '../studio/Player';
 import { MissingNote, own, PageBar, Sheet } from './Media';
 import { SketchLines, SketchPad, SketchTools, useSketch } from './Sketch';
 
@@ -273,7 +274,7 @@ function Full({ item, closing, gone }: { item: Item; closing: boolean; gone: () 
           className="relative size-full max-w-none"
         />}
         {tube && !closing && (native ? !!player : true) && (
-          <iframe data-tube={tube} title={item.name} src={native ? `http://127.0.0.1:${player}/youtube/${tube}` : `https://www.youtube-nocookie.com/embed/${tube}?autoplay=1&rel=0`}
+          <iframe data-tube={tube} title={item.name} src={tubeAt(tube, player)}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setPlaying(tube)}
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
             className={`absolute inset-0 size-full bg-black transition-opacity duration-300 ${playing === tube ? 'opacity-100' : 'opacity-0'}`} style={{ borderRadius: RULES.fullCorner }} />

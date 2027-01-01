@@ -84,6 +84,9 @@ fn youtube_addresses_are_known() {
         assert_eq!(youtube(u), None, "{u}");
     }
     assert!(player_page("/youtube/aqz-KE-bpKQ").unwrap().contains("youtube-nocookie.com/embed/aqz-KE-bpKQ?"));
+    let plain = player_page("/youtube/aqz-KE-bpKQ/plain").unwrap();
+    assert!(plain.contains("/embed/aqz-KE-bpKQ?autoplay=1&controls=0") && plain.contains("enablejsapi=1"));
+    assert!(player_page("/youtube/<script>xx/plain").is_none() && player_page("/youtube/plain").is_none());
     assert!(player_page("/youtube/<script>xx").is_none() && player_page("/other").is_none());
 }
 
