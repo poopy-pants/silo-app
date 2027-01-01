@@ -1,7 +1,7 @@
 {
   "name": "silo",
   "private": true,
-  "version": "0.22.19",
+  "version": "0.22.20",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
