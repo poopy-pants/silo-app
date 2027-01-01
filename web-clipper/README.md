@@ -13,13 +13,13 @@ Is it in the way? Drag it by the top, or press the two arrows to send it to the 
 
 ## Install
 
-**Chrome, Arc, Brave, Edge:** [get it from the Chrome Web Store](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch).
+**Chrome, Brave, Edge:** [get it from the Chrome Web Store](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch).
 
 **Firefox, Zen:** [get it from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/silo-web-clipper/).
 
 To run it from this folder instead:
 
-### Chrome, Arc, Brave, Edge
+### Chrome, Brave, Edge
 
 1. Open `chrome://extensions` and turn on **Developer mode**, top right.
 2. Choose **Load unpacked** and pick this `web-clipper` folder.

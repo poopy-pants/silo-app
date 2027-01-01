@@ -12,6 +12,8 @@
 
 <p align="center">
   <a href="https://github.com/poopy-pants/silo-app/releases/latest"><b>⬇ Download for macOS, Windows or Linux</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://poopy-pants.github.io/silo-app/"><b>See the website</b></a>
 </p>
 
 <p align="center">
@@ -182,7 +184,7 @@ npm run tauri build  # build an installer for your current OS
 
 **Silo Web Clipper** is a browser extension that opens a small window over any website, so you can gather what inspires you and send it to your canvas.
 
-**[Get it for Chrome](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch)** (Arc, Brave and Edge too) or **[get it for Firefox](https://addons.mozilla.org/firefox/addon/silo-web-clipper/)** (Zen too).
+**[Get it for Chrome](https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch)** (Brave and Edge too) or **[get it for Firefox](https://addons.mozilla.org/firefox/addon/silo-web-clipper/)** (Zen too).
 
 - **Colour:** pick any colour with a magnifier, or take one the page already uses.
 - **Text:** drag over words, click a whole paragraph, or paste your own.

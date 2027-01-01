@@ -130,17 +130,22 @@
 <section class="clip" id="clipper">
   <div class="wrap clip-grid">
     <div class="copy">
+      <p class="what"><img src="icon.png" width="40" height="40" alt=""><span><b>Silo Web Clipper</b>A free extension for your browser</span></p>
       <h2>Spotted something online? Clip it.</h2>
-      <p>The Silo Web Clipper opens over any website. Take a colour, a font, a picture or a few words, and send them straight to your canvas.</p>
+      <p>It opens over any website you’re on. Take a colour, a font, a picture or a few words, and send them straight to your canvas.</p>
       <p class="try">Try it on this example shop: press anything you like.</p>
       <div class="go">
-        <a class="button" href="https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch">Get it for Chrome</a>
-        <a class="button plain" href="https://addons.mozilla.org/firefox/addon/silo-web-clipper/">Get it for Firefox</a>
+        <a class="button" href="https://chromewebstore.google.com/detail/silo-web-clipper/imclcbgbkgofhdpfkmboolghhkjdchch"><img src="browsers/chrome.png" width="26" height="26" alt="">Add to Chrome</a>
+        <a class="button plain" href="https://addons.mozilla.org/firefox/addon/silo-web-clipper/"><img src="browsers/firefox.png" width="26" height="26" alt="">Add to Firefox</a>
       </div>
-      <p class="fine">Works in Arc, Brave, Edge and Zen too. No account and no tracking.</p>
+      <p class="fine also">Also works in <span><img src="browsers/edge.png" width="22" height="22" alt="">Edge</span> <span><img src="browsers/brave.png" width="22" height="22" alt="">Brave</span> <span><img src="browsers/zen.png" width="22" height="22" alt="">Zen</span></p>
+      <p class="fine">No account and no tracking.</p>
     </div>
     <div class="web" id="web">
-      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>an example shop</span></div>
+      <div class="chrome" aria-hidden="true">
+        <div class="tabs"><i></i><i></i><i></i><b>An example shop</b></div>
+        <div class="bar"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" class="line"/></svg><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" class="line"/></svg><span>example-shop.com</span><em><img src="icon.png" width="24" height="24" alt=""></em></div>
+      </div>
       <div class="page">
         <button class="c t1" data-clip="font">Made slowly, used daily</button>
         <button class="c t2" data-clip="text">Cups and bowls thrown by hand, one at a time, in a small studio by the sea.</button>
@@ -150,7 +155,7 @@
         <button class="c s2" data-clip="colour" style="--c:#53768D" aria-label="The colour 53768D"></button>
       </div>
       <aside class="tray" aria-live="polite">
-        <strong>Your clip</strong>
+        <strong><img src="icon.png" width="28" height="28" alt="">Your clip</strong>
         <div class="got" id="got"><em>Nothing yet</em></div>
         <button class="button small" id="send" disabled>Send to Silo</button>
       </aside>
